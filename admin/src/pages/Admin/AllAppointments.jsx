@@ -1,9 +1,247 @@
-import React from 'react'
+import { useContext, useEffect, useMemo, useState } from 'react';
+import axios from 'axios';
+import { toast } from 'react-toastify';
+import { AdminContext } from '../../context/AdminContext';
+
+const formatDate = (date) => {
+  if (!date) return '—';
+  return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+};
+
+const getStatus = (appointment) => {
+  if (appointment.cancelled) return 'Cancelled';
+  if (appointment.isCompleted) return 'Completed';
+  return 'Upcoming';
+};
 
 const AllAppointments = () => {
-  return (
-    <div>AllAppointments</div>
-  )
-}
+  const { backendUrl, aToken } = useContext(AdminContext);
+  const [appointments, setAppointments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [search, setSearch] = useState('');
+  const [updatingId, setUpdatingId] = useState('');
 
-export default AllAppointments
+  useEffect(() => {
+    let active = true;
+    axios
+      .get(`${backendUrl}/api/admin/appointments`, { headers: { atoken: aToken } })
+      .then(({ data }) => {
+        if (!active) return;
+        if (data.success) {
+          setAppointments(data.appointments);
+        } else {
+          toast.error(data.message || 'Unable to load appointments.');
+        }
+      })
+      .catch((error) => {
+        if (active) toast.error(error.response?.data?.message || 'Unable to load appointments.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [aToken, backendUrl]);
+
+  const runAction = async (appointmentId, endpoint, updater) => {
+    setUpdatingId(appointmentId);
+    try {
+      const { data } = await axios.patch(
+        `${backendUrl}/api/admin/appointments/${appointmentId}/${endpoint}`,
+        {},
+        { headers: { atoken: aToken } }
+      );
+      if (!data.success) {
+        toast.error(data.message || 'Unable to update appointment.');
+        return;
+      }
+      setAppointments((current) =>
+        current.map((appointment) =>
+          appointment._id === appointmentId ? updater(appointment) : appointment
+        )
+      );
+      toast.success(data.message);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Unable to update appointment.');
+    } finally {
+      setUpdatingId('');
+    }
+  };
+
+  const visibleAppointments = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return appointments.filter((appointment) => {
+      const status = getStatus(appointment);
+      const matchesStatus = statusFilter === 'All' || status === statusFilter;
+      const matchesSearch =
+        !query ||
+        [
+          appointment.userData?.name,
+          appointment.userData?.email,
+          appointment.docData?.name,
+          appointment.docData?.speciality,
+        ].some((value) => value?.toLowerCase().includes(query));
+      return matchesStatus && matchesSearch;
+    });
+  }, [appointments, search, statusFilter]);
+
+  return (
+    <main className="m-5 w-full max-w-6xl">
+      <header className="mb-6">
+        <h1 className="text-2xl font-semibold text-gray-800">Appointments</h1>
+        <p className="mt-1 text-sm text-gray-500">Review patient bookings, record clinic payments, and update visit status.</p>
+      </header>
+
+      <section className="rounded-xl border bg-white shadow-sm">
+        <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
+          <label className="sr-only" htmlFor="appointment-search">Search appointments</label>
+          <input
+            id="appointment-search"
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search patient or doctor"
+            className="w-full rounded-lg border px-3 py-2 text-sm sm:max-w-xs"
+          />
+          <label className="flex items-center gap-2 text-sm text-gray-600">
+            Status
+            <select
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              className="rounded-lg border px-3 py-2"
+            >
+              {['All', 'Upcoming', 'Completed', 'Cancelled'].map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {loading ? (
+          <p className="py-12 text-center text-sm text-gray-500">Loading appointments…</p>
+        ) : visibleAppointments.length === 0 ? (
+          <p className="py-12 text-center text-sm text-gray-500">
+            {appointments.length ? 'No appointments match these filters.' : 'No appointments have been booked yet.'}
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[820px] text-left text-sm">
+              <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+                <tr>
+                  <th className="px-5 py-3 font-medium">Patient</th>
+                  <th className="px-5 py-3 font-medium">Doctor</th>
+                  <th className="px-5 py-3 font-medium">Appointment</th>
+                  <th className="px-5 py-3 font-medium">Fee</th>
+                  <th className="px-5 py-3 font-medium">Payment</th>
+                  <th className="px-5 py-3 font-medium">Status</th>
+                  <th className="px-5 py-3 font-medium">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {visibleAppointments.map((appointment) => {
+                  const status = getStatus(appointment);
+                  const isBusy = updatingId === appointment._id;
+                  return (
+                    <tr key={appointment._id} className="text-gray-700">
+                      <td className="px-5 py-4">
+                        <p className="font-medium text-gray-900">{appointment.userData?.name || 'Patient'}</p>
+                        <p className="text-xs text-gray-500">{appointment.userData?.email || '—'}</p>
+                      </td>
+                      <td className="px-5 py-4">
+                        <p className="font-medium text-gray-900">{appointment.docData?.name || 'Doctor'}</p>
+                        <p className="text-xs text-gray-500">{appointment.docData?.speciality || '—'}</p>
+                      </td>
+                      <td className="px-5 py-4">
+                        {formatDate(appointment.slotDate)}
+                        <br />
+                        <span className="text-xs text-gray-500">{appointment.slotTime}</span>
+                      </td>
+                      <td className="px-5 py-4">Rs. {appointment.amount}</td>
+                      <td className="px-5 py-4">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                            appointment.payment
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : 'bg-gray-100 text-gray-600'
+                          }`}
+                        >
+                          {appointment.payment ? 'Paid' : 'At clinic'}
+                        </span>
+                      </td>
+                      <td className="px-5 py-4">
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                            status === 'Cancelled'
+                              ? 'bg-red-50 text-red-700'
+                              : status === 'Completed'
+                                ? 'bg-green-50 text-green-700'
+                                : 'bg-blue-50 text-blue-700'
+                          }`}
+                        >
+                          {status}
+                        </span>
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="flex flex-wrap gap-2">
+                          {status === 'Upcoming' && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  runAction(appointment._id, 'complete', (a) => ({ ...a, isCompleted: true }))
+                                }
+                                disabled={isBusy}
+                                className="whitespace-nowrap rounded bg-primary px-2.5 py-1 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+                              >
+                                Complete
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (window.confirm('Cancel this appointment?')) {
+                                    runAction(appointment._id, 'cancel', (a) => ({ ...a, cancelled: true }));
+                                  }
+                                }}
+                                disabled={isBusy}
+                                className="whitespace-nowrap rounded border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          )}
+                          {!appointment.cancelled && !appointment.payment && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                runAction(appointment._id, 'pay', (a) => ({ ...a, payment: true }))
+                              }
+                              disabled={isBusy}
+                              className="whitespace-nowrap rounded border border-emerald-200 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
+                            >
+                              Mark Paid
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </main>
+  );
+};
+
+export default AllAppointments;

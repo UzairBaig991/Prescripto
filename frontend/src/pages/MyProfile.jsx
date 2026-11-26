@@ -1,325 +1,268 @@
-import React, { useState, useEffect, useContext } from 'react';
-import { assets } from '../assets/assets_frontend/assets';
-import { AppContext } from '../Context/AppContext';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
-import { toast } from 'react-toastify';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'react-toastify';
+import { AppContext } from '../Context/AppContext';
+import getAssetUrl from '../utils/imageUrl';
+import { assets } from '../assets/assets_frontend/assets';
+
+const emptyAddress = { line1: '', line2: '' };
 
 const MyProfile = () => {
   const { backendUrl, token, setToken } = useContext(AppContext);
   const navigate = useNavigate();
-
-  const [userData, setUserData] = useState({
-    name: "Tanveer Ahmed",
-    image: assets.profile_pic,
-    email: "richardjameswap@gmail.com",
-    phone: "+92 123 456 7890",
-    address: {
-      line1: "lane 8 misrial road ghoukh gujra",
-      line2: "street 13 G13/4 Islamabad",
-    },
-    gender: "Male",
-    dob: "2000-01-20"
-  });
-
+  const [userData, setUserData] = useState(null);
+  const [formData, setFormData] = useState(null);
   const [isEdit, setIsEdit] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [formData, setFormData] = useState({
-    name: userData.name,
-    phone: userData.phone,
-    address: userData.address,
-    gender: userData.gender,
-    dob: userData.dob,
-    image: null
-  });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
-  // Fetch user profile
-  const fetchProfile = async () => {
-    setLoading(true);
-    try {
-      console.log('Sending request with headers:', { Authorization: `Bearer ${token}` });
-      const { data } = await axios.get(`${backendUrl}/api/user/get-profile`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      console.log('Get profile response:', data);
-      if (data.success) {
-        setUserData(data.userData);
-        setFormData({
-          name: data.userData.name,
-          phone: data.userData.phone,
-          address: data.userData.address,
-          gender: data.userData.gender,
-          dob: data.userData.dob,
-          image: null
-        });
-      } else {
-        if (data.message === 'Unauthorized: User ID not found' || data.message === 'Invalid token') {
-          toast.error('Session expired. Please log in again.');
-          setToken(null);
-          navigate('/login');
-        } else {
-          toast.error(data.message);
-        }
-      }
-    } catch (error) {
-      const errorMsg = error.response?.data?.message || 'Failed to fetch profile';
-      console.log('Get profile error:', error.response?.data);
-      if (errorMsg === 'Unauthorized: User ID not found' || errorMsg === 'Invalid token' || errorMsg === 'No token provided') {
-        toast.error('Session expired. Please log in again.');
-        setToken(null);
-        navigate('/login');
-      } else {
-        toast.error(errorMsg);
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Handle form input changes
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    if (name.startsWith('address.')) {
-      const field = name.split('.')[1];
-      setFormData({
-        ...formData,
-        address: { ...formData.address, [field]: value }
-      });
-    } else {
-      setFormData({ ...formData, [name]: value });
-    }
-  };
-
-  // Handle image file change
-  const handleImageChange = (e) => {
-    const selectedImage = e.target.files[0];
-    setFormData({ ...formData, image: selectedImage });
-    console.log('Selected new image:', selectedImage ? selectedImage.name : 'None');
-  };
-
-  // Handle form submission to update profile
-  const handleSubmit = async () => {
-    if (!formData.name) {
-      toast.error('Name is required');
+  const loadProfile = useCallback(async () => {
+    if (!token) {
+      navigate('/login', { replace: true });
       return;
     }
 
     setLoading(true);
-    const formDataToSend = new FormData();
-    formDataToSend.append('name', formData.name);
-    formDataToSend.append('phone', formData.phone);
-    formDataToSend.append('address', JSON.stringify(formData.address));
-    formDataToSend.append('gender', formData.gender);
-    formDataToSend.append('dob', formData.dob);
-    if (formData.image) {
-      formDataToSend.append('image', formData.image);
-    }
-
     try {
-      const { data } = await axios.post(`${backendUrl}/api/user/update-profile`, formDataToSend, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'multipart/form-data'
-        }
+      const { data } = await axios.get(`${backendUrl}/api/user/get-profile`, {
+        headers: { Authorization: `Bearer ${token}` },
       });
-      console.log('Update profile response:', data);
-      if (data.success) {
-        toast.success('Profile updated successfully!');
-        const updatedUserData = {
-          ...data.userData,
-          image: data.userData.image ? `${backendUrl}${data.userData.image}` : assets.profile_pic
-        };
-        setUserData(updatedUserData);
-        console.log('Updated userData.image:', updatedUserData.image);
-        setFormData({
-          name: data.userData.name,
-          phone: data.userData.phone,
-          address: data.userData.address,
-          gender: data.userData.gender,
-          dob: data.userData.dob,
-          image: null
-        });
-        setIsEdit(false);
-      } else {
-        if (data.message === 'Unauthorized: User ID not found' || data.message === 'Invalid token') {
-          toast.error('Session expired. Please log in again.');
-          setToken(null);
-          navigate('/login');
-        } else {
-          toast.error(data.message);
-        }
+      if (!data.success) {
+        toast.error(data.message || 'Unable to load your profile.');
+        return;
       }
+
+      const profile = {
+        ...data.userData,
+        image: getAssetUrl(data.userData.image, backendUrl) || assets.profile_pic,
+        address: data.userData.address || emptyAddress,
+      };
+      setUserData(profile);
+      setFormData({
+        name: profile.name || '',
+        phone: profile.phone || '',
+        address: profile.address,
+        gender: profile.gender || 'Not Selected',
+        dob: profile.dob === 'Not Selected' ? '' : profile.dob || '',
+        image: null,
+      });
     } catch (error) {
-      const errorMsg = error.response?.data?.message || 'Failed to update profile';
-      console.log('Update profile error:', error.response?.data);
-      if (errorMsg === 'Unauthorized: User ID not found' || errorMsg === 'Invalid token' || errorMsg === 'No token provided') {
-        toast.error('Session expired. Please log in again.');
+      const status = error.response?.status;
+      toast.error(error.response?.data?.message || 'Unable to load your profile.');
+      if (status === 401) {
         setToken(null);
-        navigate('/login');
-      } else {
-        toast.error(errorMsg);
+        navigate('/login', { replace: true });
       }
     } finally {
       setLoading(false);
     }
-  };
+  }, [backendUrl, navigate, setToken, token]);
 
   useEffect(() => {
-    console.log('Token from AppContext:', token);
-    console.log('Token from localStorage:', localStorage.getItem('token'));
-    if (token) {
-      fetchProfile();
-    } else {
-      toast.error('Please log in to view your profile.');
-      navigate('/login');
+    loadProfile();
+  }, [loadProfile]);
+
+  const imagePreview = useMemo(
+    () => formData?.image ? URL.createObjectURL(formData.image) : null,
+    [formData?.image]
+  );
+  useEffect(() => () => {
+    if (imagePreview) URL.revokeObjectURL(imagePreview);
+  }, [imagePreview]);
+
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+    setFormData((current) => {
+      if (name.startsWith('address.')) {
+        const field = name.split('.')[1];
+        return { ...current, address: { ...current.address, [field]: value } };
+      }
+      return { ...current, [name]: value };
+    });
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (!formData.name.trim()) {
+      toast.error('Please enter your name.');
+      return;
     }
-  }, [token, navigate]);
+
+    setSaving(true);
+    const payload = new FormData();
+    payload.append('name', formData.name.trim());
+    payload.append('phone', formData.phone);
+    payload.append('address', JSON.stringify(formData.address));
+    payload.append('gender', formData.gender);
+    payload.append('dob', formData.dob);
+    if (formData.image) payload.append('image', formData.image);
+
+    try {
+      const { data } = await axios.post(`${backendUrl}/api/user/update-profile`, payload, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!data.success) {
+        toast.error(data.message || 'Unable to save your profile.');
+        return;
+      }
+
+      const profile = {
+        ...data.userData,
+        image: getAssetUrl(data.userData.image, backendUrl) || assets.profile_pic,
+        address: data.userData.address || emptyAddress,
+      };
+      setUserData(profile);
+      setFormData({
+        name: profile.name || '',
+        phone: profile.phone || '',
+        address: profile.address,
+        gender: profile.gender || 'Not Selected',
+        dob: profile.dob === 'Not Selected' ? '' : profile.dob || '',
+        image: null,
+      });
+      setIsEdit(false);
+      toast.success('Profile updated.');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Unable to save your profile.');
+      if (error.response?.status === 401) {
+        setToken(null);
+        navigate('/login', { replace: true });
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return <p className="py-16 text-center text-gray-500">Loading your profile…</p>;
+  }
+  if (!userData || !formData) {
+    return (
+      <div className="py-16 text-center">
+        <p className="text-gray-700">Your profile could not be loaded.</p>
+        <button type="button" onClick={loadProfile} className="mt-3 text-primary underline">Try again</button>
+      </div>
+    );
+  }
 
   return (
-    <div className="max-w-lg flex flex-col gap-2 text-sm">
-      <div className="relative w-36 h-36">
-        {isEdit ? (
-          <label htmlFor="image">
-            <div className="inline-block relative cursor-pointer">
-              <img
-                className="w-36 h-36 rounded opacity-75"
-                src={formData.image ? URL.createObjectURL(formData.image) : userData.image}
-                alt=""
-                onError={(e) => {
-                  console.log('Failed to load profile image:', formData.image ? 'Preview' : userData.image);
-                  e.target.src = assets.profile_pic;
-                }}
-              />
-              {/* Overlay to indicate editability */}
-              <div className="absolute inset-0 flex items-center justify-center bg-black bg-opacity-30 rounded">
-                <img src={assets.upload_icon} alt="Upload" className="w-8 h-8 opacity-80" />
-              </div>
-            </div>
-            <input
-              onChange={handleImageChange}
-              type="file"
-              id="image"
-              accept="image/*"
-              hidden
-            />
-          </label>
-        ) : (
+    <form onSubmit={handleSubmit} className="mx-auto my-10 flex max-w-2xl flex-col gap-5">
+      <div className="flex items-center gap-5">
+        <label htmlFor="profile-image" className={isEdit ? 'cursor-pointer' : ''}>
           <img
-            className="w-36 h-36 rounded object-cover"
-            src={userData.image}
-            alt=""
-            onError={(e) => {
-              console.log('Failed to load profile image:', userData.image);
-              e.target.src = assets.profile_pic;
-            }}
+            src={imagePreview || userData.image}
+            className="h-28 w-28 rounded-full object-cover"
+            alt="Profile"
+            onError={(event) => { event.currentTarget.src = assets.profile_pic; }}
           />
+        </label>
+        {isEdit && (
+          <div>
+            <label htmlFor="profile-image" className="cursor-pointer font-medium text-primary">Change photo</label>
+            <input id="profile-image" type="file" accept="image/*" className="sr-only" onChange={(event) => {
+              const image = event.target.files?.[0] || null;
+              if (image && image.size > 5 * 1024 * 1024) {
+                toast.error('Please choose an image smaller than 5 MB.');
+                return;
+              }
+              setFormData((current) => ({ ...current, image }));
+            }} />
+            <p className="mt-1 text-xs text-gray-500">JPEG or PNG, up to 5 MB</p>
+          </div>
         )}
       </div>
 
-      {isEdit ? (
-        <input
-          className="bg-gray-50 text-3xl font-medium max-w-60 mt-4"
-          type="text"
-          name="name"
-          value={formData.name}
-          onChange={handleChange}
-        />
-      ) : (
-        <p className="font-medium text-3xl text-neutral-800 mt-4">{userData.name}</p>
-      )}
-
-      <hr className="bg-zinc-400 h-[1px] border-none" />
       <div>
-        <p className="text-neutral-500 underline mt-3">CONTACT INFORMATION</p>
-        <div className="grid grid-cols-[1fr_3fr] gap-y-2.5 mt-3 text-neutral-700">
-          <p className="font-medium">Email id:</p>
-          <p className="text-blue-500">{userData.email}</p>
-          <p className="font-medium">Phone:</p>
-          {isEdit ? (
-            <input
-              className="bg-gray-100 max-w-52"
-              type="text"
-              name="phone"
-              value={formData.phone}
-              onChange={handleChange}
-            />
-          ) : (
-            <p className="text-blue-400">{userData.phone}</p>
-          )}
-          <p className="font-medium">Address:</p>
-          {isEdit ? (
-            <div>
-              <input
-                className="bg-gray-50"
-                name="address.line1"
-                value={formData.address.line1}
-                onChange={handleChange}
-              />
-              <br />
-              <input
-                className="bg-gray-50"
-                name="address.line2"
-                value={formData.address.line2}
-                onChange={handleChange}
-              />
-            </div>
-          ) : (
-            <p className="text-gray-500">
-              {userData.address.line1}
-              <br />
-              {userData.address.line2}
-            </p>
-          )}
-        </div>
-        <p className="text-neutral-500 underline mt-3">BASIC INFORMATION</p>
-        <div className="grid grid-cols-[1fr_3fr] gap-y-2.5 mt-3 text-neutral-700">
-          <p className="font-medium">Gender:</p>
-          {isEdit ? (
-            <select
-              className="max-w-20 bg-gray-100"
-              name="gender"
-              value={formData.gender}
-              onChange={handleChange}
-            >
-              <option value="Male">Male</option>
-              <option value="Female">Female</option>
-            </select>
-          ) : (
-            <p className="text-gray-400">{userData.gender}</p>
-          )}
-          <p className="font-medium">Birthday:</p>
-          {isEdit ? (
-            <input
-              className="max-w-28 bg-gray-100"
-              type="date"
-              name="dob"
-              value={formData.dob}
-              onChange={handleChange}
-            />
-          ) : (
-            <p className="text-gray-400">{userData.dob}</p>
-          )}
-        </div>
+        <h1 className="text-2xl font-semibold text-gray-900">
+          {isEdit ? 'Edit your profile' : userData.name}
+        </h1>
+        {!isEdit && <p className="mt-1 text-sm text-gray-500">Keep your contact details up to date.</p>}
       </div>
-      <div className="mt-10">
+
+      <section className="rounded-xl border bg-white p-5">
+        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-gray-500">Contact information</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="text-sm text-gray-600">
+            Full name
+            {isEdit ? (
+              <input name="name" value={formData.name} onChange={handleChange} required className="mt-1 w-full rounded border px-3 py-2 text-gray-900" />
+            ) : <span className="mt-1 block font-medium text-gray-900">{userData.name}</span>}
+          </label>
+          <label className="text-sm text-gray-600">
+            Email address
+            <span className="mt-1 block font-medium text-gray-900">{userData.email}</span>
+          </label>
+          <label className="text-sm text-gray-600">
+            Phone
+            {isEdit ? (
+              <input name="phone" value={formData.phone} onChange={handleChange} className="mt-1 w-full rounded border px-3 py-2 text-gray-900" />
+            ) : <span className="mt-1 block font-medium text-gray-900">{userData.phone || 'Not provided'}</span>}
+          </label>
+          <label className="text-sm text-gray-600">
+            Address line 1
+            {isEdit ? (
+              <input name="address.line1" value={formData.address.line1 || ''} onChange={handleChange} className="mt-1 w-full rounded border px-3 py-2 text-gray-900" />
+            ) : <span className="mt-1 block font-medium text-gray-900">{userData.address.line1 || 'Not provided'}</span>}
+          </label>
+          <label className="text-sm text-gray-600">
+            Address line 2
+            {isEdit ? (
+              <input name="address.line2" value={formData.address.line2 || ''} onChange={handleChange} className="mt-1 w-full rounded border px-3 py-2 text-gray-900" />
+            ) : <span className="mt-1 block font-medium text-gray-900">{userData.address.line2 || 'Not provided'}</span>}
+          </label>
+        </div>
+      </section>
+
+      <section className="rounded-xl border bg-white p-5">
+        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-gray-500">Personal information</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="text-sm text-gray-600">
+            Gender
+            {isEdit ? (
+              <select name="gender" value={formData.gender} onChange={handleChange} className="mt-1 w-full rounded border px-3 py-2 text-gray-900">
+                <option value="Not Selected">Prefer not to say</option>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+              </select>
+            ) : <span className="mt-1 block font-medium text-gray-900">{userData.gender || 'Not provided'}</span>}
+          </label>
+          <label className="text-sm text-gray-600">
+            Date of birth
+            {isEdit ? (
+              <input type="date" name="dob" value={formData.dob} onChange={handleChange} className="mt-1 w-full rounded border px-3 py-2 text-gray-900" />
+            ) : <span className="mt-1 block font-medium text-gray-900">{userData.dob && userData.dob !== 'Not Selected' ? userData.dob : 'Not provided'}</span>}
+          </label>
+        </div>
+      </section>
+
+      <div className="flex gap-3">
         {isEdit ? (
-          <button
-            className="border border-primary px-8 py-2 rounded-full hover:bg-primary hover:text-white transition-all"
-            onClick={handleSubmit}
-            disabled={loading}
-          >
-            {loading ? 'Saving...' : 'Save information'}
-          </button>
+          <>
+            <button type="submit" disabled={saving} className="rounded-full bg-primary px-6 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60">
+              {saving ? 'Saving…' : 'Save changes'}
+            </button>
+            <button type="button" disabled={saving} onClick={() => {
+              setFormData({
+                name: userData.name || '',
+                phone: userData.phone || '',
+                address: userData.address || emptyAddress,
+                gender: userData.gender || 'Not Selected',
+                dob: userData.dob === 'Not Selected' ? '' : userData.dob || '',
+                image: null,
+              });
+              setIsEdit(false);
+            }} className="rounded-full border px-6 py-2.5 text-sm text-gray-700">
+              Discard
+            </button>
+          </>
         ) : (
-          <button
-            className="border border-primary px-8 py-2 rounded-full hover:bg-primary hover:text-white transition-all"
-            onClick={() => setIsEdit(true)}
-          >
-            Edit
+          <button type="button" onClick={() => setIsEdit(true)} className="rounded-full border border-primary px-6 py-2.5 text-sm font-medium text-primary hover:bg-indigo-50">
+            Edit profile
           </button>
         )}
       </div>
-    </div>
+    </form>
   );
 };
 

@@ -1,16 +1,18 @@
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import { fileURLToPath } from "url";
+
+const uploadsDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../uploads");
 
 // Define storage for uploaded files
 const storage = multer.diskStorage({
     destination: function (req, file, callback) {
-        const uploadDir = "uploads/";
         // Create uploads directory if it doesn't exist
-        if (!fs.existsSync(uploadDir)) {
-            fs.mkdirSync(uploadDir, { recursive: true });
+        if (!fs.existsSync(uploadsDirectory)) {
+            fs.mkdirSync(uploadsDirectory, { recursive: true });
         }
-        callback(null, uploadDir); // Save files in 'uploads/' folder
+        callback(null, uploadsDirectory);
     },
     filename: function (req, file, callback) {
         // Generate unique filename with timestamp

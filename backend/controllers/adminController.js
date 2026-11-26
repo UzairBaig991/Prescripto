@@ -1,23 +1,26 @@
 import validator from 'validator';
 import bcrypt from 'bcrypt';
-import doctorModel from '../models/doctorModel.js';
 import jwt from 'jsonwebtoken';
-import { sendDoctorWelcomeEmail } from '../utils/emailConfig.js';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
+import mongoose from 'mongoose';
+import doctorModel from '../models/doctorModel.js';
+import appointmentModel from '../models/appointmentModel.js';
+import userModel from '../models/userModel.js';
+import { sendDoctorWelcomeEmail } from '../utils/emailConfig.js';
 
-// Valid degrees for validation
-const validDegrees = [
-  'MBBS',
-  'MD',
-  'DO',
-  'BDS',
-  'MS',
-  'DNB',
-  'FCPS',
-  'PhD',
-  'DM',
-];
+const validDegrees = ['MBBS', 'MD', 'DO', 'BDS', 'MS', 'DNB', 'FCPS', 'PhD', 'DM'];
+const uploadsDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../uploads');
+
+const getUploadedImagePath = (image) => {
+  if (!image) return null;
+  const normalizedPath = image.replace(/\\/g, '/');
+  if (!normalizedPath.toLowerCase().includes('/uploads/') && !normalizedPath.toLowerCase().startsWith('uploads/')) {
+    return null;
+  }
+  return path.join(uploadsDirectory, path.basename(normalizedPath));
+};
 
 // API for adding doctor
 const addDoctor = async (req, res) => {
@@ -26,57 +29,62 @@ const addDoctor = async (req, res) => {
     const imageFile = req.file;
 
     if (!name || !email || !password || !speciality || !degree || !experience || !about || !fees || !address || !imageFile) {
-      return res.json({ success: false, message: 'Missing Details' });
+      return res.status(400).json({ success: false, message: 'Missing Details' });
     }
 
-    if (!validator.isEmail(email)) {
-      return res.json({ success: false, message: 'Please enter a valid email' });
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!validator.isEmail(normalizedEmail)) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid email' });
     }
 
     if (password.length < 8) {
-      return res.json({ success: false, message: 'Please enter a strong password' });
+      return res.status(400).json({ success: false, message: 'Password must be at least 8 characters' });
     }
 
     if (!validDegrees.includes(degree)) {
-      return res.json({ success: false, message: 'Invalid degree selected' });
+      return res.status(400).json({ success: false, message: 'Invalid degree selected' });
     }
 
-    const existingDoctor = await doctorModel.findOne({ email });
+    const existingDoctor = await doctorModel.findOne({ email: normalizedEmail });
     if (existingDoctor) {
-      return res.json({ success: false, message: 'Email already registered' });
+      return res.status(409).json({ success: false, message: 'Email already registered' });
     }
 
-    const imagePath = req.file.path.replace(/\\/g, '/');
-
+    const imagePath = `/uploads/${path.basename(req.file.path)}`;
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    const doctorData = {
-      name,
-      email,
+    const parsedAddress = typeof address === 'string' ? JSON.parse(address) : address;
+
+    const newDoctor = new doctorModel({
+      name: name.trim(),
+      email: normalizedEmail,
       image: imagePath,
       password: hashedPassword,
       speciality,
       degree,
       experience,
-      about,
-      fees,
-      address: JSON.parse(address),
+      about: about.trim(),
+      fees: Number(fees),
+      address: parsedAddress,
       date: Date.now(),
-    };
-
-    const newDoctor = new doctorModel(doctorData);
+    });
     await newDoctor.save();
 
-    const emailSent = await sendDoctorWelcomeEmail(email, name, password);
-    if (!emailSent) {
-      return res.json({ success: false, message: 'Doctor added, but failed to send welcome email' });
+    let emailSent = false;
+    if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
+      emailSent = await sendDoctorWelcomeEmail(normalizedEmail, name.trim(), password);
     }
 
-    res.json({ success: true, message: 'Doctor Added' });
+    res.status(201).json({
+      success: true,
+      message: emailSent
+        ? 'Doctor added and welcome email sent'
+        : 'Doctor added (welcome email was skipped or could not be sent)',
+    });
   } catch (error) {
     console.error('Error in addDoctor:', error.message);
-    res.json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -86,25 +94,29 @@ const loginAdmin = async (req, res) => {
     const { email, password } = req.body;
 
     if (email === process.env.ADMIN_EMAIL && password === process.env.ADMIN_PASSWORD) {
-      const token = jwt.sign(email + password, process.env.JWT_SECRET);
+      const token = jwt.sign(
+        { role: 'admin', email },
+        process.env.JWT_SECRET,
+        { expiresIn: '7d' }
+      );
       res.json({ success: true, token });
     } else {
-      res.json({ success: false, message: 'Invalid credentials' });
+      res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
   } catch (error) {
     console.error('Error in loginAdmin:', error.message);
-    res.json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
 // API to fetch all doctors
 const getDoctors = async (req, res) => {
   try {
-    const doctors = await doctorModel.find({}).select('-password');
+    const doctors = await doctorModel.find({}).select('-password').sort({ date: -1 });
     res.json({ success: true, doctors });
   } catch (error) {
     console.error('Error in getDoctors:', error.message);
-    res.json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -114,11 +126,11 @@ const deleteDoctor = async (req, res) => {
     const { id } = req.params;
     const doctor = await doctorModel.findById(id);
     if (!doctor) {
-      return res.json({ success: false, message: 'Doctor not found' });
+      return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
 
-    const imagePath = path.join(process.cwd(), doctor.image);
-    if (fs.existsSync(imagePath)) {
+    const imagePath = getUploadedImagePath(doctor.image);
+    if (imagePath && fs.existsSync(imagePath)) {
       fs.unlinkSync(imagePath);
     }
 
@@ -126,7 +138,7 @@ const deleteDoctor = async (req, res) => {
     res.json({ success: true, message: 'Doctor deleted successfully' });
   } catch (error) {
     console.error('Error in deleteDoctor:', error.message);
-    res.json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -139,49 +151,49 @@ const updateDoctor = async (req, res) => {
 
     const doctor = await doctorModel.findById(id);
     if (!doctor) {
-      return res.json({ success: false, message: 'Doctor not found' });
+      return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
 
     if (!name || !email || !speciality || !degree || !experience || !about || !fees || !address) {
-      return res.json({ success: false, message: 'Missing Details' });
+      return res.status(400).json({ success: false, message: 'Missing Details' });
     }
 
-    if (!validator.isEmail(email)) {
-      return res.json({ success: false, message: 'Please enter a valid email' });
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!validator.isEmail(normalizedEmail)) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid email' });
     }
 
     if (!validDegrees.includes(degree)) {
-      return res.json({ success: false, message: 'Invalid degree selected' });
+      return res.status(400).json({ success: false, message: 'Invalid degree selected' });
     }
 
-    const existingDoctor = await doctorModel.findOne({ email, _id: { $ne: id } });
+    const existingDoctor = await doctorModel.findOne({ email: normalizedEmail, _id: { $ne: id } });
     if (existingDoctor) {
-      return res.json({ success: false, message: 'Email already registered' });
+      return res.status(409).json({ success: false, message: 'Email already registered' });
     }
 
-    doctor.name = name;
-    doctor.email = email;
+    doctor.name = name.trim();
+    doctor.email = normalizedEmail;
     doctor.speciality = speciality;
     doctor.degree = degree;
     doctor.experience = experience;
-    doctor.about = about;
+    doctor.about = about.trim();
     doctor.fees = Number(fees);
-    doctor.address = JSON.parse(address);
+    doctor.address = typeof address === 'string' ? JSON.parse(address) : address;
 
-    if (imageFile) {
-      const oldImagePath = path.join(process.cwd(), doctor.image);
-      if (fs.existsSync(oldImagePath)) {
-        fs.unlinkSync(oldImagePath);
-      }
-      doctor.image = req.file.path.replace(/\\/g, '/');
-    }
+    const oldImagePath = getUploadedImagePath(doctor.image);
+    if (imageFile) doctor.image = `/uploads/${path.basename(imageFile.path)}`;
 
     await doctor.save();
+    if (imageFile && oldImagePath && fs.existsSync(oldImagePath)) {
+      fs.unlinkSync(oldImagePath);
+    }
+
     const updatedDoctor = await doctorModel.findById(id).select('-password');
     res.json({ success: true, message: 'Doctor updated successfully', doctor: updatedDoctor });
   } catch (error) {
     console.error('Error in updateDoctor:', error.message);
-    res.json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -193,18 +205,209 @@ const toggleAvailability = async (req, res) => {
 
     const doctor = await doctorModel.findById(id);
     if (!doctor) {
-      return res.json({ success: false, message: 'Doctor not found' });
+      return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
 
-    doctor.available = available;
+    doctor.available = Boolean(available);
     await doctor.save();
 
     const updatedDoctor = await doctorModel.findById(id).select('-password');
     res.json({ success: true, message: 'Availability updated successfully', doctor: updatedDoctor });
   } catch (error) {
     console.error('Error in toggleAvailability:', error.message);
-    res.json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
-export { addDoctor, loginAdmin, getDoctors, deleteDoctor, updateDoctor, toggleAvailability };
+// API for admin dashboard analytics
+const getDashboardData = async (req, res) => {
+  try {
+    const [
+      doctors,
+      patients,
+      allAppointments,
+      recentAppointments,
+    ] = await Promise.all([
+      doctorModel.find().select('name speciality available rating reviewCount'),
+      userModel.countDocuments(),
+      appointmentModel.find().select('docId docData amount payment isCompleted cancelled'),
+      appointmentModel.find().sort({ date: -1 }).limit(6),
+    ]);
+
+    let completedAppointments = 0;
+    let cancelledAppointments = 0;
+    let upcomingAppointments = 0;
+    let revenue = 0;
+    const specialityMap = new Map();
+    const doctorBookingsMap = new Map();
+
+    for (const appt of allAppointments) {
+      if (appt.cancelled) {
+        cancelledAppointments += 1;
+      } else if (appt.isCompleted) {
+        completedAppointments += 1;
+      } else {
+        upcomingAppointments += 1;
+      }
+
+      if (!appt.cancelled && (appt.payment || appt.isCompleted)) {
+        revenue += Number(appt.amount) || 0;
+      }
+
+      const spec = appt.docData?.speciality || 'Other';
+      specialityMap.set(spec, (specialityMap.get(spec) || 0) + 1);
+
+      if (appt.docId) {
+        const entry = doctorBookingsMap.get(appt.docId) || {
+          docId: appt.docId,
+          name: appt.docData?.name || 'Doctor',
+          speciality: spec,
+          bookings: 0,
+        };
+        entry.bookings += 1;
+        doctorBookingsMap.set(appt.docId, entry);
+      }
+    }
+
+    const specialityBreakdown = Array.from(specialityMap.entries())
+      .map(([speciality, count]) => ({ speciality, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 6);
+
+    const topDoctors = Array.from(doctorBookingsMap.values())
+      .sort((a, b) => b.bookings - a.bookings)
+      .slice(0, 5);
+
+    const ratedDoctors = doctors.filter((doc) => doc.reviewCount > 0);
+    const averageRating = ratedDoctors.length
+      ? Number((ratedDoctors.reduce((sum, d) => sum + (d.rating || 0), 0) / ratedDoctors.length).toFixed(1))
+      : 0;
+
+    res.json({
+      success: true,
+      dashboardData: {
+        doctors: doctors.length,
+        availableDoctors: doctors.filter((d) => d.available).length,
+        patients,
+        appointments: allAppointments.length,
+        upcomingAppointments,
+        completedAppointments,
+        cancelledAppointments,
+        revenue,
+        averageRating,
+        specialityBreakdown,
+        topDoctors,
+        recentAppointments,
+      },
+    });
+  } catch (error) {
+    console.error('Error in getDashboardData:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const getAppointments = async (req, res) => {
+  try {
+    const appointments = await appointmentModel.find().sort({ date: -1 }).limit(200);
+    res.json({ success: true, appointments });
+  } catch (error) {
+    console.error('Error in getAppointments:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const markAppointmentCompleted = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid appointment ID' });
+    }
+    const appointment = await appointmentModel.findById(req.params.id);
+    if (!appointment) {
+      return res.status(404).json({ success: false, message: 'Appointment not found' });
+    }
+    if (appointment.cancelled) {
+      return res.status(409).json({ success: false, message: 'Cancelled appointments cannot be completed' });
+    }
+    if (appointment.isCompleted) {
+      return res.status(409).json({ success: false, message: 'Appointment is already completed' });
+    }
+
+    appointment.isCompleted = true;
+    await appointment.save();
+    res.json({ success: true, message: 'Appointment marked as completed' });
+  } catch (error) {
+    console.error('Error in markAppointmentCompleted:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const cancelAppointmentAdmin = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid appointment ID' });
+    }
+    const appointment = await appointmentModel.findOneAndUpdate(
+      { _id: req.params.id, cancelled: false, isCompleted: false },
+      { cancelled: true },
+      { new: true }
+    );
+
+    if (!appointment) {
+      const existing = await appointmentModel.findById(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ success: false, message: 'Appointment not found' });
+      }
+      return res.status(409).json({
+        success: false,
+        message: existing.cancelled ? 'Appointment is already cancelled' : 'Completed appointments cannot be cancelled',
+      });
+    }
+
+    const slotField = `slots_booked.${appointment.slotDate}`;
+    await doctorModel.updateOne(
+      { _id: appointment.docId },
+      { $pull: { [slotField]: appointment.slotTime } }
+    );
+
+    res.json({ success: true, message: 'Appointment cancelled' });
+  } catch (error) {
+    console.error('Error in cancelAppointmentAdmin:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const markAppointmentPaid = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid appointment ID' });
+    }
+    const appointment = await appointmentModel.findById(req.params.id);
+    if (!appointment) {
+      return res.status(404).json({ success: false, message: 'Appointment not found' });
+    }
+    if (appointment.cancelled) {
+      return res.status(409).json({ success: false, message: 'Cancelled appointments cannot be marked paid' });
+    }
+
+    appointment.payment = true;
+    await appointment.save();
+    res.json({ success: true, message: 'Clinic payment recorded' });
+  } catch (error) {
+    console.error('Error in markAppointmentPaid:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export {
+  addDoctor,
+  loginAdmin,
+  getDoctors,
+  deleteDoctor,
+  updateDoctor,
+  toggleAvailability,
+  getDashboardData,
+  getAppointments,
+  markAppointmentCompleted,
+  cancelAppointmentAdmin,
+  markAppointmentPaid,
+};
