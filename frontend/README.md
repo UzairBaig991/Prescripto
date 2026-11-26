@@ -1,12 +1,7 @@
-# React + Vite
+# Prescripto patient website
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The patient-facing React app for doctor discovery, profiles, and appointment booking.
 
-Currently, two official plugins are available:
+For setup, environment variables, and API details, see the [project README](../README.md).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript and enable type-aware lint rules. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Run locally with `npm install` and `npm run dev`. Configure `VITE_BACKEND_URL` in `.env` to point to the API.

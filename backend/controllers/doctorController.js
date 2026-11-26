@@ -1,45 +1,285 @@
-// import doctorModel from "../models/doctorModel.js"
-
-// const doctorList = async (req,res) => {
-//     try {
-
-//         const doctors = await doctorModel.find({}).select(['-password', '-email'])
-//         res.json({success:true,doctors})
-//     } catch (error)
-//     {
-//         console.log(error)
-//         res.json({success:false,message:error.message})
-
-//     }
-// }
-// export {doctorList}
-
+import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 import doctorModel from '../models/doctorModel.js';
+import appointmentModel from '../models/appointmentModel.js';
+import reviewModel from '../models/reviewModel.js';
 
-// API to list all doctors
+// Public API to list all doctors
 const doctorList = async (req, res) => {
   try {
     const doctors = await doctorModel.find().select('-password');
     res.json({ success: true, doctors });
   } catch (error) {
-    console.log(error);
-    res.json({ success: false, message: error.message });
+    console.error('Error in doctorList:', error.message);
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
-// API to get a doctor's booked slots
+// Public API to get a doctor's booked slots
 const getDoctorSlots = async (req, res) => {
   try {
     const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid doctor ID' });
+    }
     const doctor = await doctorModel.findById(id).select('slots_booked');
     if (!doctor) {
-      return res.json({ success: false, message: 'Doctor not found' });
+      return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
-    res.json({ success: true, slots_booked: doctor.slots_booked });
+    res.json({ success: true, slots_booked: doctor.slots_booked || {} });
   } catch (error) {
-    console.log(error);
-    res.json({ success: false, message: error.message });
+    console.error('Error in getDoctorSlots:', error.message);
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
-export { doctorList, getDoctorSlots };
+// Public API to get reviews for a doctor
+const getDoctorReviews = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid doctor ID' });
+    }
+    const reviews = await reviewModel.find({ doctorId: id }).sort({ createdAt: -1 }).limit(50);
+    res.json({ success: true, reviews });
+  } catch (error) {
+    console.error('Error in getDoctorReviews:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Doctor login
+const loginDoctor = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    if (!email || !password) {
+      return res.status(400).json({ success: false, message: 'Email and password are required' });
+    }
+
+    const doctor = await doctorModel.findOne({ email: email.trim().toLowerCase() });
+    if (!doctor) {
+      return res.status(401).json({ success: false, message: 'Invalid credentials' });
+    }
+
+    const isMatch = await bcrypt.compare(password, doctor.password);
+    if (!isMatch) {
+      return res.status(401).json({ success: false, message: 'Invalid credentials' });
+    }
+
+    const token = jwt.sign(
+      { id: doctor._id, role: 'doctor' },
+      process.env.JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    res.json({ success: true, token });
+  } catch (error) {
+    console.error('Error in loginDoctor:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Doctor dashboard stats
+const getDoctorDashboard = async (req, res) => {
+  try {
+    const docId = req.docId;
+    const [doctor, appointments] = await Promise.all([
+      doctorModel.findById(docId).select('-password'),
+      appointmentModel.find({ docId }).sort({ date: -1 }),
+    ]);
+
+    if (!doctor) {
+      return res.status(404).json({ success: false, message: 'Doctor not found' });
+    }
+
+    let earnings = 0;
+    let completed = 0;
+    let upcoming = 0;
+    let cancelled = 0;
+    const uniquePatients = new Set();
+
+    for (const appt of appointments) {
+      uniquePatients.add(appt.userId);
+      if (appt.cancelled) {
+        cancelled += 1;
+      } else if (appt.isCompleted) {
+        completed += 1;
+        earnings += Number(appt.amount) || 0;
+      } else {
+        upcoming += 1;
+        if (appt.payment) earnings += Number(appt.amount) || 0;
+      }
+    }
+
+    res.json({
+      success: true,
+      dashboardData: {
+        doctorName: doctor.name,
+        speciality: doctor.speciality,
+        available: doctor.available,
+        rating: doctor.rating || 0,
+        reviewCount: doctor.reviewCount || 0,
+        earnings,
+        appointments: appointments.length,
+        upcoming,
+        completed,
+        cancelled,
+        patients: uniquePatients.size,
+        latestAppointments: appointments.slice(0, 6),
+      },
+    });
+  } catch (error) {
+    console.error('Error in getDoctorDashboard:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Doctor's appointments list
+const getDoctorAppointments = async (req, res) => {
+  try {
+    const appointments = await appointmentModel.find({ docId: req.docId }).sort({ date: -1 }).limit(150);
+    res.json({ success: true, appointments });
+  } catch (error) {
+    console.error('Error in getDoctorAppointments:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Doctor completes appointment and optionally issues a digital prescription
+const completeDoctorAppointment = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid appointment ID' });
+    }
+
+    const appointment = await appointmentModel.findOne({ _id: id, docId: req.docId });
+    if (!appointment) {
+      return res.status(404).json({ success: false, message: 'Appointment not found' });
+    }
+    if (appointment.cancelled) {
+      return res.status(409).json({ success: false, message: 'Cancelled appointments cannot be completed' });
+    }
+
+    const { diagnosis = '', medicines = [], notes = '', followUpDate = '' } = req.body || {};
+    const cleanedMedicines = Array.isArray(medicines)
+      ? medicines.map((m) => String(m).trim()).filter(Boolean)
+      : String(medicines)
+          .split('\n')
+          .map((m) => m.trim())
+          .filter(Boolean);
+
+    appointment.isCompleted = true;
+    if (diagnosis.trim() || cleanedMedicines.length > 0 || notes.trim() || followUpDate.trim()) {
+      appointment.prescription = {
+        diagnosis: diagnosis.trim(),
+        medicines: cleanedMedicines,
+        notes: notes.trim(),
+        followUpDate: followUpDate.trim(),
+        issuedAt: new Date(),
+      };
+    }
+
+    await appointment.save();
+    res.json({
+      success: true,
+      message: 'Appointment completed',
+      appointment,
+    });
+  } catch (error) {
+    console.error('Error in completeDoctorAppointment:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Doctor cancels an appointment and frees the slot
+const cancelDoctorAppointment = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid appointment ID' });
+    }
+
+    const appointment = await appointmentModel.findOneAndUpdate(
+      { _id: id, docId: req.docId, cancelled: false, isCompleted: false },
+      { cancelled: true },
+      { new: true }
+    );
+
+    if (!appointment) {
+      return res.status(404).json({ success: false, message: 'Upcoming appointment not found' });
+    }
+
+    const slotField = `slots_booked.${appointment.slotDate}`;
+    await doctorModel.updateOne(
+      { _id: req.docId },
+      { $pull: { [slotField]: appointment.slotTime } }
+    );
+
+    res.json({ success: true, message: 'Appointment cancelled' });
+  } catch (error) {
+    console.error('Error in cancelDoctorAppointment:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Doctor profile get
+const getDoctorProfile = async (req, res) => {
+  try {
+    const profileData = await doctorModel.findById(req.docId).select('-password');
+    if (!profileData) {
+      return res.status(404).json({ success: false, message: 'Doctor not found' });
+    }
+    res.json({ success: true, profileData });
+  } catch (error) {
+    console.error('Error in getDoctorProfile:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Doctor profile update
+const updateDoctorProfile = async (req, res) => {
+  try {
+    const { fees, address, available, about } = req.body;
+    const updates = {};
+    if (fees !== undefined && !Number.isNaN(Number(fees)) && Number(fees) >= 0) {
+      updates.fees = Number(fees);
+    }
+    if (address && typeof address === 'object') {
+      updates.address = address;
+    }
+    if (typeof available === 'boolean') {
+      updates.available = available;
+    }
+    if (typeof about === 'string' && about.trim()) {
+      updates.about = about.trim();
+    }
+
+    const profileData = await doctorModel
+      .findByIdAndUpdate(req.docId, updates, { new: true })
+      .select('-password');
+
+    if (!profileData) {
+      return res.status(404).json({ success: false, message: 'Doctor not found' });
+    }
+
+    res.json({ success: true, message: 'Profile updated', profileData });
+  } catch (error) {
+    console.error('Error in updateDoctorProfile:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export {
+  doctorList,
+  getDoctorSlots,
+  getDoctorReviews,
+  loginDoctor,
+  getDoctorDashboard,
+  getDoctorAppointments,
+  completeDoctorAppointment,
+  cancelDoctorAppointment,
+  getDoctorProfile,
+  updateDoctorProfile,
+};

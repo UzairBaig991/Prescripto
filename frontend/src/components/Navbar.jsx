@@ -6,13 +6,16 @@ import { AppContext } from '../Context/AppContext';
 const Navbar = () => {
   const navigate = useNavigate();
 
-  const {token,setToken} = useContext(AppContext)
+  const { token, setToken } = useContext(AppContext)
 
   const [showMenu, setShowMenu] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
 
   const logout = () => {
-    setToken(false)
-    localStorage.removeItem('token')
+    setToken(null)
+    setShowProfileMenu(false)
+    setShowMenu(false)
+    navigate('/')
   }
 
   return (
@@ -37,19 +40,20 @@ const Navbar = () => {
         </NavLink>
       </ul>
       <div className='flex items-center gap-4'>
-      { 
-  token 
-    ? <div className='flex items-center gap-2 cursor-pointer group relative'>
-       <img className='w-8 rounded-full' src={assets.profile_pic} alt="" />
-       <img className='w-2.5' src={assets.dropdown_icon} alt="" />
-       <div className='absolute top-0 right-0 pt-14 text-base font-medium text-gray-600 z-20 hidden group-hover:block'>
+      {
+      token
+        ? <div className='relative hidden items-center gap-2 md:flex'>
+           <button type='button' onClick={() => setShowProfileMenu((visible) => !visible)} aria-expanded={showProfileMenu} className='flex items-center gap-2'>
+             <img className='w-8 rounded-full' src={assets.profile_pic} alt="" />
+             <img className='w-2.5' src={assets.dropdown_icon} alt="" />
+           </button>
+           <div className={`absolute right-0 top-full z-20 pt-3 text-base font-medium text-gray-600 ${showProfileMenu ? 'block' : 'hidden'}`}>
         <div className='min-w-48 bg-stone-100 rounded flex flex-col gap-4 p-4'>
-  <p onClick={()=>navigate('my-profile')} className='hover:text-black cursor-pointer'>My Profile</p>
-  <p onClick={()=>navigate('my-appointment')}className='hover:text-black cursor-pointer'>My Appointments</p>
-  <p onClick={logout} className='hover:text-black cursor-pointer'>Logout</p>
+      <button type='button' onClick={()=>{ navigate('/my-profile'); setShowProfileMenu(false); }} className='text-left hover:text-black'>My Profile</button>
+      <button type='button' onClick={()=>{ navigate('/my-appointment'); setShowProfileMenu(false); }} className='text-left hover:text-black'>My Appointments</button>
+      <button type='button' onClick={logout} className='text-left hover:text-black'>Logout</button>
 </div>
 </div>
-
     </div> 
     : <button onClick={() => navigate('/login')} className='bg-primary text-white px-8 py-3 rounded-full font-light '> 
         Create account 
@@ -63,7 +67,7 @@ const Navbar = () => {
     <img className='w-7' onClick={() => setShowMenu(false)} src={assets.cross_icon} alt="" />
   </div>
   <ul className='flex flex-col items-center gap-2 mt-5 px-5 text-lg font-medium'>
-  <NavLink onClick={() => setShowMenu(false)} to='/home'>
+  <NavLink onClick={() => setShowMenu(false)} to='/'>
     <p className='px-4 py-2 rounded inline-block'>Home</p>
   </NavLink>
   <NavLink onClick={() => setShowMenu(false)} to='/doctors'>
@@ -75,6 +79,15 @@ const Navbar = () => {
   <NavLink onClick={() => setShowMenu(false)} to='/contact'>
     <p className='px-4 py-2 rounded inline-block'>CONTACT</p>
   </NavLink>
+  {token && <>
+    <NavLink onClick={() => setShowMenu(false)} to='/my-profile'>
+      <p className='px-4 py-2 rounded inline-block'>MY PROFILE</p>
+    </NavLink>
+    <NavLink onClick={() => setShowMenu(false)} to='/my-appointment'>
+      <p className='px-4 py-2 rounded inline-block'>MY APPOINTMENTS</p>
+    </NavLink>
+    <button type='button' onClick={logout} className='px-4 py-2'>LOG OUT</button>
+  </>}
 </ul>
 </div>
 

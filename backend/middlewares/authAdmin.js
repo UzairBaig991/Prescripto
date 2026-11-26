@@ -1,26 +1,28 @@
-import jwt from 'jsonwebtoken'
+import jwt from 'jsonwebtoken';
 
-//admin authentication middleware
-
-const authAdmin = async (req,res,next) => {
-    try {
-
-        const {atoken} = req.headers
-        if(!atoken) {
-            return res.json({success:faalse,message:'Not Authorized Login Again'})
-        }
-        const token_decode = jwt.verify(atoken,process.env.JWT_SECRET)
-        
-        if(token_decode != process.env.ADMIN_EMAIL + process.env.ADMIN_PASSWORD) {
-            return res.json({success:faalse,message:'Not Authorized Login Again'})
-        }
-         
-        next()
-          
-    } catch (error) {
-        console.log(error)
-        res.json({success:false,message:error.message})
+// Admin authentication middleware
+const authAdmin = async (req, res, next) => {
+  try {
+    const { atoken } = req.headers;
+    if (!atoken) {
+      return res.status(401).json({ success: false, message: 'Not Authorized. Please log in again.' });
     }
-}
 
-export default authAdmin
+    const decoded = jwt.verify(atoken, process.env.JWT_SECRET);
+    const isValidPayload =
+      (typeof decoded === 'object' &&
+        decoded?.role === 'admin' &&
+        decoded?.email === process.env.ADMIN_EMAIL) ||
+      decoded === process.env.ADMIN_EMAIL + process.env.ADMIN_PASSWORD;
+
+    if (!isValidPayload) {
+      return res.status(401).json({ success: false, message: 'Not Authorized. Please log in again.' });
+    }
+
+    next();
+  } catch (error) {
+    res.status(401).json({ success: false, message: 'Invalid or expired admin token' });
+  }
+};
+
+export default authAdmin;
