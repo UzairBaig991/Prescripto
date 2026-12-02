@@ -9,6 +9,9 @@ import {
   rescheduleAppointment,
   cancelAppointment,
   submitReview,
+  toggleFavoriteDoctor,
+  changeUserPassword,
+  submitContactMessage,
   payAppointment,
 } from '../controllers/userController.js';
 import authUser from '../middlewares/userAuth.js';
@@ -18,8 +21,11 @@ const userRouter = express.Router();
 
 userRouter.post('/register', registerUser);
 userRouter.post('/login', loginUser);
+userRouter.post('/contact', submitContactMessage);
 userRouter.get('/get-profile', authUser, getProfile);
 userRouter.post('/update-profile', authUser, upload.single('image'), updateProfile);
+userRouter.post('/change-password', authUser, changeUserPassword);
+userRouter.post('/favorites/toggle', authUser, toggleFavoriteDoctor);
 userRouter.post('/book-appointment', authUser, bookAppointment);
 userRouter.get('/my-appointments', authUser, getUserAppointments);
 userRouter.post('/reschedule-appointment', authUser, rescheduleAppointment);

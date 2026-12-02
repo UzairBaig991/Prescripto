@@ -11,6 +11,8 @@ import Dashboard from './pages/Admin/Dashboard';
 import AllAppointments from './pages/Admin/AllAppointments';
 import AddDoctor from './pages/Admin/AddDoctor';
 import DoctorsList from './pages/Admin/DoctorsList';
+import PatientsList from './pages/Admin/PatientsList';
+import Messages from './pages/Admin/Messages';
 import DoctorDashboard from './pages/Doctor/DoctorDashboard';
 import DoctorAppointments from './pages/Doctor/DoctorAppointments';
 import DoctorProfile from './pages/Doctor/DoctorProfile';
@@ -42,6 +44,8 @@ const App = () => {
               <Route path="/all-appointments" element={<AllAppointments />} />
               <Route path="/add-doctor" element={<AddDoctor />} />
               <Route path="/doctor-list" element={<DoctorsList />} />
+              <Route path="/patients" element={<PatientsList />} />
+              <Route path="/messages" element={<Messages />} />
               <Route path="*" element={<Navigate to="/admin-dashboard" replace />} />
             </>
           ) : (

@@ -18,7 +18,8 @@ const Appointment = () => {
   const { docId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { doctors, doctorsLoading, getDoctorsData, currencySymbol, backendUrl, token } = useContext(AppContext);
+  const { doctors, doctorsLoading, getDoctorsData, currencySymbol, backendUrl, token, favorites, toggleFavorite } = useContext(AppContext);
+  const isSaved = favorites.includes(String(docId));
 
   const [selectedDay, setSelectedDay] = useState(0);
   const [selectedTime, setSelectedTime] = useState('');
@@ -190,11 +191,24 @@ const Appointment = () => {
               <h1 className="text-2xl font-semibold text-gray-900">{docInfo.name}</h1>
               <img src={assets.verified_icon} className="w-5 h-5" alt="Verified doctor" />
             </div>
-            {docInfo.reviewCount > 0 && (
-              <span className="rounded-full bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700">
-                ★ {docInfo.rating} ({docInfo.reviewCount} {docInfo.reviewCount === 1 ? 'review' : 'reviews'})
-              </span>
-            )}
+            <div className="flex items-center gap-2">
+              {docInfo.reviewCount > 0 && (
+                <span className="rounded-full bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700">
+                  ★ {docInfo.rating} ({docInfo.reviewCount} {docInfo.reviewCount === 1 ? 'review' : 'reviews'})
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => toggleFavorite(docInfo._id)}
+                className={`rounded-full border px-3.5 py-1 text-xs font-medium transition ${
+                  isSaved
+                    ? 'border-red-200 bg-red-50 text-red-600'
+                    : 'border-gray-300 text-gray-600 hover:border-red-300 hover:text-red-500'
+                }`}
+              >
+                {isSaved ? '♥ Saved' : '♡ Save Doctor'}
+              </button>
+            </div>
           </div>
           <p className="mt-1 text-gray-600">
             {docInfo.degree} · {docInfo.speciality}

@@ -10,6 +10,7 @@ import {
   cancelDoctorAppointment,
   getDoctorProfile,
   updateDoctorProfile,
+  changeDoctorPassword,
 } from '../controllers/doctorController.js';
 import authDoctor from '../middlewares/authDoctor.js';
 
@@ -28,5 +29,6 @@ doctorRouter.patch('/appointments/:id/complete', authDoctor, completeDoctorAppoi
 doctorRouter.patch('/appointments/:id/cancel', authDoctor, cancelDoctorAppointment);
 doctorRouter.get('/profile', authDoctor, getDoctorProfile);
 doctorRouter.patch('/profile', authDoctor, updateDoctorProfile);
+doctorRouter.post('/change-password', authDoctor, changeDoctorPassword);
 
 export default doctorRouter;

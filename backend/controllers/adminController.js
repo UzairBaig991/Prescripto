@@ -8,6 +8,7 @@ import mongoose from 'mongoose';
 import doctorModel from '../models/doctorModel.js';
 import appointmentModel from '../models/appointmentModel.js';
 import userModel from '../models/userModel.js';
+import contactModel from '../models/contactModel.js';
 import { sendDoctorWelcomeEmail } from '../utils/emailConfig.js';
 
 const validDegrees = ['MBBS', 'MD', 'DO', 'BDS', 'MS', 'DNB', 'FCPS', 'PhD', 'DM'];
@@ -398,6 +399,62 @@ const markAppointmentPaid = async (req, res) => {
   }
 };
 
+// API to fetch all registered patients with appointment counts
+const getPatients = async (req, res) => {
+  try {
+    const [patients, counts] = await Promise.all([
+      userModel.find({}).select('-password').sort({ createdAt: -1 }).limit(200),
+      appointmentModel.aggregate([
+        { $group: { _id: '$userId', total: { $sum: 1 }, completed: { $sum: { $cond: ['$isCompleted', 1, 0] } } } },
+      ]),
+    ]);
+
+    const countMap = new Map(counts.map((c) => [String(c._id), c]));
+    const enriched = patients.map((p) => {
+      const stats = countMap.get(String(p._id)) || { total: 0, completed: 0 };
+      return {
+        ...p.toObject(),
+        totalAppointments: stats.total,
+        completedAppointments: stats.completed,
+      };
+    });
+
+    res.json({ success: true, patients: enriched });
+  } catch (error) {
+    console.error('Error in getPatients:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// API to fetch contact/support messages
+const getContactMessages = async (req, res) => {
+  try {
+    const messages = await contactModel.find({}).sort({ createdAt: -1 }).limit(100);
+    res.json({ success: true, messages });
+  } catch (error) {
+    console.error('Error in getContactMessages:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// API to resolve/reopen a contact message
+const updateMessageStatus = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid message ID' });
+    }
+    const status = req.body?.status === 'open' ? 'open' : 'resolved';
+    const message = await contactModel.findByIdAndUpdate(req.params.id, { status }, { new: true });
+    if (!message) {
+      return res.status(404).json({ success: false, message: 'Message not found' });
+    }
+    res.json({ success: true, message: `Inquiry marked as ${status}`, inquiry: message });
+  } catch (error) {
+    console.error('Error in updateMessageStatus:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 export {
   addDoctor,
   loginAdmin,
@@ -410,4 +467,7 @@ export {
   markAppointmentCompleted,
   cancelAppointmentAdmin,
   markAppointmentPaid,
+  getPatients,
+  getContactMessages,
+  updateMessageStatus,
 };

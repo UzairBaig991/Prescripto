@@ -16,6 +16,11 @@ const DoctorProfile = () => {
   const [line1, setLine1] = useState('');
   const [line2, setLine2] = useState('');
 
+  // Password change state
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
+
   useEffect(() => {
     let active = true;
     axios
@@ -70,6 +75,33 @@ const DoctorProfile = () => {
       toast.error(error.response?.data?.message || 'Unable to update profile.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handlePasswordChange = async (event) => {
+    event.preventDefault();
+    if (newPassword.length < 8) {
+      toast.error('New password must be at least 8 characters.');
+      return;
+    }
+    setChangingPassword(true);
+    try {
+      const { data } = await axios.post(
+        `${backendUrl}/api/doctor/change-password`,
+        { currentPassword, newPassword },
+        { headers: { dtoken: dToken } }
+      );
+      if (data.success) {
+        toast.success('Password updated successfully.');
+        setCurrentPassword('');
+        setNewPassword('');
+      } else {
+        toast.error(data.message || 'Unable to change password.');
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Unable to change password.');
+    } finally {
+      setChangingPassword(false);
     }
   };
 
@@ -168,6 +200,43 @@ const DoctorProfile = () => {
           className="rounded-full bg-primary px-8 py-2.5 text-sm font-medium text-white hover:opacity-95 disabled:opacity-60"
         >
           {saving ? 'Saving…' : 'Save Changes'}
+        </button>
+      </form>
+
+      <form onSubmit={handlePasswordChange} className="mt-6 rounded-xl border bg-white p-6 shadow-sm space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold text-gray-800">Change Password</h2>
+          <p className="text-xs text-gray-500">Keep your doctor portal account secure with a strong password.</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 text-sm">
+          <div>
+            <label className="block font-medium text-gray-700">Current Password</label>
+            <input
+              type="password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              required
+              className="mt-1 w-full rounded-lg border px-3 py-2"
+            />
+          </div>
+          <div>
+            <label className="block font-medium text-gray-700">New Password (min 8 chars)</label>
+            <input
+              type="password"
+              minLength={8}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              required
+              className="mt-1 w-full rounded-lg border px-3 py-2"
+            />
+          </div>
+        </div>
+        <button
+          type="submit"
+          disabled={changingPassword}
+          className="rounded-full border border-primary px-6 py-2 text-sm font-medium text-primary hover:bg-indigo-50 disabled:opacity-60"
+        >
+          {changingPassword ? 'Updating…' : 'Update Password'}
         </button>
       </form>
     </main>

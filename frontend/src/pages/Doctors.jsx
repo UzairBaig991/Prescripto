@@ -1,5 +1,5 @@
 import { useContext, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AppContext } from '../Context/AppContext';
 import getAssetUrl from '../utils/imageUrl';
 import { assets } from '../assets/assets_frontend/assets';
@@ -11,11 +11,13 @@ const parseExperienceYears = (exp) => {
 
 const Doctors = () => {
   const { speciality } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { doctors, doctorsLoading, currencySymbol, backendUrl } = useContext(AppContext);
+  const { doctors, doctorsLoading, currencySymbol, backendUrl, favorites, toggleFavorite, token } = useContext(AppContext);
   const [showFilter, setShowFilter] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '');
   const [availableOnly, setAvailableOnly] = useState(false);
+  const [savedOnly, setSavedOnly] = useState(false);
   const [sortBy, setSortBy] = useState('recommended');
 
   const specialities = useMemo(
@@ -28,6 +30,7 @@ const Doctors = () => {
     const list = doctors.filter((doctor) => {
       if (speciality && doctor.speciality !== speciality) return false;
       if (availableOnly && !doctor.available) return false;
+      if (savedOnly && !favorites.includes(String(doctor._id))) return false;
       if (!query) return true;
       return [doctor.name, doctor.speciality, doctor.degree, doctor.about].some((val) =>
         val?.toLowerCase().includes(query)
@@ -47,7 +50,7 @@ const Doctors = () => {
       return [...list].sort((a, b) => parseExperienceYears(b.experience) - parseExperienceYears(a.experience));
     }
     return list;
-  }, [availableOnly, doctors, searchQuery, sortBy, speciality]);
+  }, [availableOnly, doctors, favorites, savedOnly, searchQuery, sortBy, speciality]);
 
   const openDoctor = (doctorId) => {
     navigate(`/appointment/${doctorId}`);
@@ -93,6 +96,17 @@ const Doctors = () => {
             />
             Available only
           </label>
+          {token && (
+            <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={savedOnly}
+                onChange={(e) => setSavedOnly(e.target.checked)}
+                className="h-4 w-4 accent-primary"
+              />
+              Saved only
+            </label>
+          )}
         </div>
       </div>
 
@@ -158,42 +172,65 @@ const Doctors = () => {
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredDoctors.map((doctor) => (
-                <button
-                  type="button"
-                  key={doctor._id}
-                  onClick={() => openDoctor(doctor._id)}
-                  className="overflow-hidden rounded-xl border border-indigo-100 bg-white text-left transition hover:-translate-y-1 hover:shadow-md"
-                >
-                  <img
-                    className="h-52 w-full bg-indigo-50 object-cover"
-                    src={getAssetUrl(doctor.image, backendUrl) || assets.profile_pic}
-                    alt={doctor.name}
-                    onError={(event) => {
-                      event.currentTarget.src = assets.profile_pic;
+              {filteredDoctors.map((doctor) => {
+                const isSaved = favorites.includes(String(doctor._id));
+                return (
+                  <div
+                    key={doctor._id}
+                    onClick={() => openDoctor(doctor._id)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        openDoctor(doctor._id);
+                      }
                     }}
-                  />
-                  <div className="p-4">
-                    <div className="mb-1 flex items-center justify-between text-xs">
-                      <span className={`flex items-center gap-1.5 ${doctor.available ? 'text-green-600' : 'text-gray-500'}`}>
-                        <span className={`h-2 w-2 rounded-full ${doctor.available ? 'bg-green-500' : 'bg-gray-400'}`} />
-                        {doctor.available ? 'Available' : 'Unavailable'}
-                      </span>
-                      {doctor.reviewCount > 0 && (
-                        <span className="font-medium text-amber-600">
-                          ★ {doctor.rating} ({doctor.reviewCount})
+                    className="relative overflow-hidden rounded-xl border border-indigo-100 bg-white text-left transition hover:-translate-y-1 hover:shadow-md cursor-pointer"
+                  >
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleFavorite(doctor._id);
+                      }}
+                      aria-label={isSaved ? 'Remove from saved doctors' : 'Save doctor'}
+                      className={`absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 shadow transition hover:scale-105 ${
+                        isSaved ? 'text-red-500' : 'text-gray-400 hover:text-red-400'
+                      }`}
+                    >
+                      {isSaved ? '♥' : '♡'}
+                    </button>
+                    <img
+                      className="h-52 w-full bg-indigo-50 object-cover"
+                      src={getAssetUrl(doctor.image, backendUrl) || assets.profile_pic}
+                      alt={doctor.name}
+                      onError={(event) => {
+                        event.currentTarget.src = assets.profile_pic;
+                      }}
+                    />
+                    <div className="p-4">
+                      <div className="mb-1 flex items-center justify-between text-xs">
+                        <span className={`flex items-center gap-1.5 ${doctor.available ? 'text-green-600' : 'text-gray-500'}`}>
+                          <span className={`h-2 w-2 rounded-full ${doctor.available ? 'bg-green-500' : 'bg-gray-400'}`} />
+                          {doctor.available ? 'Available' : 'Unavailable'}
                         </span>
-                      )}
-                    </div>
-                    <h2 className="font-semibold text-gray-900">{doctor.name}</h2>
-                    <p className="text-sm text-gray-600">{doctor.speciality}</p>
-                    <div className="mt-2 flex items-center justify-between text-xs text-gray-500">
-                      <span>{doctor.degree} · {doctor.experience}</span>
-                      <span className="font-semibold text-gray-800">{currencySymbol} {doctor.fees}</span>
+                        {doctor.reviewCount > 0 && (
+                          <span className="font-medium text-amber-600">
+                            ★ {doctor.rating} ({doctor.reviewCount})
+                          </span>
+                        )}
+                      </div>
+                      <h2 className="font-semibold text-gray-900">{doctor.name}</h2>
+                      <p className="text-sm text-gray-600">{doctor.speciality}</p>
+                      <div className="mt-2 flex items-center justify-between text-xs text-gray-500">
+                        <span>{doctor.degree} · {doctor.experience}</span>
+                        <span className="font-semibold text-gray-800">{currencySymbol} {doctor.fees}</span>
+                      </div>
                     </div>
                   </div>
-                </button>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
