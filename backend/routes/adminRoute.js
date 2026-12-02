@@ -11,6 +11,9 @@ import {
   markAppointmentCompleted,
   cancelAppointmentAdmin,
   markAppointmentPaid,
+  getPatients,
+  getContactMessages,
+  updateMessageStatus,
 } from '../controllers/adminController.js';
 import upload from '../middlewares/multer.js';
 import authAdmin from '../middlewares/authAdmin.js';
@@ -28,5 +31,8 @@ adminRouter.patch('/appointments/:id/pay', authAdmin, markAppointmentPaid);
 adminRouter.delete('/delete-doctor/:id', authAdmin, deleteDoctor);
 adminRouter.patch('/update-doctor/:id', authAdmin, upload.single('image'), updateDoctor);
 adminRouter.patch('/toggle-availability/:id', authAdmin, toggleAvailability);
+adminRouter.get('/patients', authAdmin, getPatients);
+adminRouter.get('/messages', authAdmin, getContactMessages);
+adminRouter.patch('/messages/:id/status', authAdmin, updateMessageStatus);
 
 export default adminRouter;

@@ -1,6 +1,8 @@
 import { Routes, Route } from 'react-router-dom';
+import { ToastContainer } from 'react-toastify';
 import './index.css';
 import Navbar from './components/Navbar';
+import Footer from './components/Footer';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import About from './pages/About';
@@ -8,13 +10,13 @@ import Contact from './pages/Contact';
 import MyProfile from './pages/MyProfile';
 import MyAppointments from './pages/MyAppointments';
 import Appointment from './pages/Appointment';
-import Footer from './components/Footer';
 import Doctors from './pages/Doctors';
-import { ToastContainer } from 'react-toastify';
+import SavedDoctors from './pages/SavedDoctors';
+import NotFound from './pages/NotFound';
 
 const App = () => {
   return (
-    <div className = 'mx-4 sm:mx-[10%]'>
+    <div className="mx-4 sm:mx-[10%]">
       <ToastContainer />
       <Navbar />
       <Routes>
@@ -26,10 +28,12 @@ const App = () => {
         <Route path="/contact" element={<Contact />} />
         <Route path="/my-profile" element={<MyProfile />} />
         <Route path="/my-appointment" element={<MyAppointments />} />
-       <Route path='/appointment/:docId' element={<Appointment />} />
+        <Route path="/saved-doctors" element={<SavedDoctors />} />
+        <Route path="/appointment/:docId" element={<Appointment />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
       <Footer />
-      </div>
+    </div>
   );
 };
 

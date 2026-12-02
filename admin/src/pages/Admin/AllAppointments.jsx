@@ -92,11 +92,48 @@ const AllAppointments = () => {
     });
   }, [appointments, search, statusFilter]);
 
+  const exportCsv = () => {
+    if (!visibleAppointments.length) {
+      toast.info('No appointments to export.');
+      return;
+    }
+    const escapeCell = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const headers = ['Patient', 'Patient Email', 'Doctor', 'Speciality', 'Date', 'Time', 'Fee (Rs.)', 'Payment', 'Status'];
+    const rows = visibleAppointments.map((a) => [
+      a.userData?.name || 'Patient',
+      a.userData?.email || '',
+      a.docData?.name || 'Doctor',
+      a.docData?.speciality || '',
+      a.slotDate || '',
+      a.slotTime || '',
+      a.amount ?? 0,
+      a.payment ? 'Paid' : 'At clinic',
+      getStatus(a),
+    ]);
+    const csv = [headers, ...rows].map((row) => row.map(escapeCell).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `prescripto-appointments-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <main className="m-5 w-full max-w-6xl">
-      <header className="mb-6">
-        <h1 className="text-2xl font-semibold text-gray-800">Appointments</h1>
-        <p className="mt-1 text-sm text-gray-500">Review patient bookings, record clinic payments, and update visit status.</p>
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-gray-800">Appointments</h1>
+          <p className="mt-1 text-sm text-gray-500">Review patient bookings, record clinic payments, and update visit status.</p>
+        </div>
+        <button
+          type="button"
+          onClick={exportCsv}
+          className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
+        >
+          Export CSV
+        </button>
       </header>
 
       <section className="rounded-xl border bg-white shadow-sm">

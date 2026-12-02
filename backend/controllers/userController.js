@@ -6,6 +6,7 @@ import userModel from '../models/userModel.js';
 import doctorModel from '../models/doctorModel.js';
 import appointmentModel from '../models/appointmentModel.js';
 import reviewModel from '../models/reviewModel.js';
+import contactModel from '../models/contactModel.js';
 
 const validateSlot = (slotDate, slotTime) => {
   const hasDateFormat = /^\d{4}-\d{2}-\d{2}$/.test(slotDate || '');
@@ -117,7 +118,7 @@ const updateProfile = async (req, res) => {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
-    const { name, phone, address, dob, gender } = req.body;
+    const { name, phone, address, dob, gender, bloodGroup, allergies, chronicConditions, emergencyContact } = req.body;
     const imageFile = req.file;
 
     let parsedAddress = user.address;
@@ -129,12 +130,29 @@ const updateProfile = async (req, res) => {
       }
     }
 
+    let parsedEmergencyContact = user.emergencyContact || { name: '', phone: '' };
+    if (emergencyContact) {
+      try {
+        parsedEmergencyContact =
+          typeof emergencyContact === 'string' ? JSON.parse(emergencyContact) : emergencyContact;
+      } catch {
+        return res.status(400).json({ success: false, message: 'Invalid emergency contact format' });
+      }
+    }
+
     const updatedData = {
       name: name?.trim() || user.name,
       phone: phone ?? user.phone,
       address: parsedAddress,
       dob: dob ?? user.dob,
       gender: gender || user.gender,
+      bloodGroup: bloodGroup !== undefined ? String(bloodGroup).trim() : user.bloodGroup,
+      allergies: allergies !== undefined ? String(allergies).trim().slice(0, 400) : user.allergies,
+      chronicConditions:
+        chronicConditions !== undefined
+          ? String(chronicConditions).trim().slice(0, 400)
+          : user.chronicConditions,
+      emergencyContact: parsedEmergencyContact,
       image: imageFile ? `/uploads/${imageFile.filename}` : user.image,
     };
 
@@ -397,6 +415,99 @@ const submitReview = async (req, res) => {
   }
 };
 
+// Toggle favorite/saved doctor
+const toggleFavoriteDoctor = async (req, res) => {
+  try {
+    const { docId } = req.body;
+    if (!mongoose.Types.ObjectId.isValid(docId)) {
+      return res.status(400).json({ success: false, message: 'Invalid doctor ID' });
+    }
+
+    const user = await userModel.findById(req.userId);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    const currentFavorites = (user.favorites || []).map((id) => String(id));
+    const alreadySaved = currentFavorites.includes(docId);
+
+    const updatedUser = await userModel
+      .findByIdAndUpdate(
+        req.userId,
+        alreadySaved ? { $pull: { favorites: docId } } : { $addToSet: { favorites: docId } },
+        { new: true }
+      )
+      .select('favorites');
+
+    res.json({
+      success: true,
+      saved: !alreadySaved,
+      favorites: (updatedUser?.favorites || []).map((id) => String(id)),
+      message: alreadySaved ? 'Removed from saved doctors' : 'Added to saved doctors',
+    });
+  } catch (error) {
+    console.error('Error in toggleFavoriteDoctor:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Patient password change
+const changeUserPassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ success: false, message: 'Current and new password are required' });
+    }
+    if (newPassword.length < 8) {
+      return res.status(400).json({ success: false, message: 'New password must be at least 8 characters' });
+    }
+
+    const user = await userModel.findById(req.userId);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, user.password);
+    if (!isMatch) {
+      return res.status(401).json({ success: false, message: 'Current password is incorrect' });
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    user.password = await bcrypt.hash(newPassword, salt);
+    await user.save();
+
+    res.json({ success: true, message: 'Password updated successfully' });
+  } catch (error) {
+    console.error('Error in changeUserPassword:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Public contact / support form submission
+const submitContactMessage = async (req, res) => {
+  try {
+    const { name, email, subject, message } = req.body;
+    if (!name?.trim() || !email?.trim() || !subject?.trim() || !message?.trim()) {
+      return res.status(400).json({ success: false, message: 'All fields are required' });
+    }
+    if (!validator.isEmail(email.trim())) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid email address' });
+    }
+
+    await contactModel.create({
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      subject: subject.trim(),
+      message: message.trim(),
+    });
+
+    res.status(201).json({ success: true, message: 'Your message has been sent. Our team will respond shortly.' });
+  } catch (error) {
+    console.error('Error in submitContactMessage:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 // Online payments are unavailable until a payment provider is configured.
 const payAppointment = async (req, res) => {
   res.status(501).json({
@@ -415,5 +526,8 @@ export {
   rescheduleAppointment,
   cancelAppointment,
   submitReview,
+  toggleFavoriteDoctor,
+  changeUserPassword,
+  submitContactMessage,
   payAppointment,
 };

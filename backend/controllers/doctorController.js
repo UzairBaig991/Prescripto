@@ -271,6 +271,38 @@ const updateDoctorProfile = async (req, res) => {
   }
 };
 
+// Doctor password change
+const changeDoctorPassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ success: false, message: 'Current and new password are required' });
+    }
+    if (newPassword.length < 8) {
+      return res.status(400).json({ success: false, message: 'New password must be at least 8 characters' });
+    }
+
+    const doctor = await doctorModel.findById(req.docId);
+    if (!doctor) {
+      return res.status(404).json({ success: false, message: 'Doctor not found' });
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, doctor.password);
+    if (!isMatch) {
+      return res.status(401).json({ success: false, message: 'Current password is incorrect' });
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    doctor.password = await bcrypt.hash(newPassword, salt);
+    await doctor.save();
+
+    res.json({ success: true, message: 'Password updated successfully' });
+  } catch (error) {
+    console.error('Error in changeDoctorPassword:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 export {
   doctorList,
   getDoctorSlots,
@@ -282,4 +314,5 @@ export {
   cancelDoctorAppointment,
   getDoctorProfile,
   updateDoctorProfile,
+  changeDoctorPassword,
 };

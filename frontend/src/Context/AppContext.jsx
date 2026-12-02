@@ -11,6 +11,8 @@ const AppContextProvider = (props) => {
   const [doctors, setDoctors] = useState([]);
   const [doctorsLoading, setDoctorsLoading] = useState(true);
   const [token, setToken] = useState(localStorage.getItem('token') || null);
+  const [userProfile, setUserProfile] = useState(null);
+  const [favorites, setFavorites] = useState([]);
 
   const getDoctorsData = useCallback(async () => {
     try {
@@ -27,6 +29,56 @@ const AppContextProvider = (props) => {
     }
   }, [backendUrl]);
 
+  const loadUserProfile = useCallback(async () => {
+    if (!token) {
+      setUserProfile(null);
+      setFavorites([]);
+      return;
+    }
+    try {
+      const { data } = await axios.get(`${backendUrl}/api/user/get-profile`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (data.success && data.userData) {
+        setUserProfile(data.userData);
+        setFavorites((data.userData.favorites || []).map((id) => String(id)));
+      }
+    } catch (error) {
+      if (error.response?.status === 401) {
+        setToken(null);
+        setUserProfile(null);
+        setFavorites([]);
+      }
+    }
+  }, [backendUrl, token]);
+
+  const toggleFavorite = useCallback(
+    async (docId) => {
+      if (!token) {
+        toast.info('Please sign in to save doctors.');
+        return false;
+      }
+      try {
+        const { data } = await axios.post(
+          `${backendUrl}/api/user/favorites/toggle`,
+          { docId },
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (data.success) {
+          setFavorites(data.favorites || []);
+          toast.success(data.message);
+          return data.saved;
+        }
+        toast.error(data.message || 'Unable to update saved doctors.');
+        return false;
+      } catch (error) {
+        toast.error(error.response?.data?.message || 'Unable to update saved doctors.');
+        return false;
+      }
+    },
+    [backendUrl, token]
+  );
+
   useEffect(() => {
     if (token) {
       localStorage.setItem('token', token);
@@ -39,6 +91,10 @@ const AppContextProvider = (props) => {
     getDoctorsData();
   }, [getDoctorsData]);
 
+  useEffect(() => {
+    loadUserProfile();
+  }, [loadUserProfile]);
+
   const value = {
     doctors,
     doctorsLoading,
@@ -46,6 +102,11 @@ const AppContextProvider = (props) => {
     currencySymbol,
     token,
     setToken,
+    userProfile,
+    setUserProfile,
+    loadUserProfile,
+    favorites,
+    toggleFavorite,
     backendUrl,
   };
 

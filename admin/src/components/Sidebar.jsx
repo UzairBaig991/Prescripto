@@ -33,6 +33,14 @@ const Sidebar = () => {
             <img src={assets.people_icon} alt="" />
             <p className="hidden md:block">Doctors List</p>
           </NavLink>
+          <NavLink className={linkClass} to="/patients">
+            <img src={assets.patients_icon || assets.people_icon} alt="" className="w-6 h-6" />
+            <p className="hidden md:block">Patients</p>
+          </NavLink>
+          <NavLink className={linkClass} to="/messages">
+            <img src={assets.appointment_icon} alt="" />
+            <p className="hidden md:block">Messages</p>
+          </NavLink>
         </ul>
       )}
 

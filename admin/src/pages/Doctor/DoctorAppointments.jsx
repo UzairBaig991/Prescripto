@@ -206,6 +206,21 @@ const DoctorAppointments = () => {
                       <td className="px-5 py-4">
                         <p className="font-medium text-gray-900">{appointment.userData?.name || 'Patient'}</p>
                         <p className="text-xs text-gray-500">{appointment.userData?.phone || appointment.userData?.email || '—'}</p>
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {appointment.userData?.bloodGroup && (
+                            <span className="rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-700">
+                              {appointment.userData.bloodGroup}
+                            </span>
+                          )}
+                          {appointment.userData?.allergies && (
+                            <span
+                              title={appointment.userData.allergies}
+                              className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800"
+                            >
+                              Allergy Alert
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-5 py-4">
                         {formatDate(appointment.slotDate)}
