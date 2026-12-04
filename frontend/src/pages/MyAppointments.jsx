@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { AppContext } from '../Context/AppContext';
 import getAssetUrl from '../utils/imageUrl';
+import { buildAppointmentWhatsAppUrl, buildPrescriptionWhatsAppUrl } from '../utils/whatsapp';
+import { buildGoogleCalendarUrl, downloadAppointmentIcs } from '../utils/calendar';
 import { assets } from '../assets/assets_frontend/assets';
 
 const formatAppointmentDate = (date) => {
@@ -37,6 +39,7 @@ const MyAppointments = () => {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('Upcoming');
   const [cancellingId, setCancellingId] = useState('');
+  const [cancelTarget, setCancelTarget] = useState(null);
 
   // Reschedule modal state
   const [rescheduleTarget, setRescheduleTarget] = useState(null);
@@ -106,8 +109,6 @@ const MyAppointments = () => {
   }, [activeTab, appointments]);
 
   const cancelAppointment = async (appointmentId) => {
-    if (!window.confirm('Cancel this appointment?')) return;
-
     setCancellingId(appointmentId);
     try {
       const { data } = await axios.post(
@@ -125,6 +126,7 @@ const MyAppointments = () => {
           appointment._id === appointmentId ? { ...appointment, cancelled: true } : appointment
         )
       );
+      setCancelTarget(null);
     } catch (error) {
       toast.error(error.response?.data?.message || 'Unable to cancel this appointment.');
     } finally {
@@ -250,7 +252,18 @@ const MyAppointments = () => {
       </div>
 
       {loading ? (
-        <p className="py-12 text-center text-gray-500">Loading your appointments…</p>
+        <div className="space-y-4 py-4">
+          {[1, 2, 3].map((item) => (
+            <div key={item} className="flex flex-col sm:flex-row gap-4 rounded-xl border bg-white p-5 animate-pulse">
+              <div className="h-28 w-28 rounded-lg bg-gray-200" />
+              <div className="flex-1 space-y-2.5">
+                <div className="h-5 w-48 rounded bg-gray-200" />
+                <div className="h-4 w-32 rounded bg-gray-100" />
+                <div className="h-4 w-64 rounded bg-gray-100" />
+              </div>
+            </div>
+          ))}
+        </div>
       ) : visibleAppointments.length === 0 ? (
         <div className="rounded-xl border border-dashed border-gray-300 px-6 py-14 text-center">
           <h2 className="text-lg font-medium text-gray-800">
@@ -320,21 +333,46 @@ const MyAppointments = () => {
                   </p>
                 </div>
 
-                <div className="flex flex-col gap-2 sm:min-w-48">
+                <div className="flex flex-col gap-2 sm:min-w-52">
                   {status === 'Upcoming' && (
                     <>
                       <button
                         type="button"
                         onClick={() => openRescheduleModal(appointment)}
-                        className="rounded border border-primary px-4 py-2 text-sm font-medium text-primary transition hover:bg-indigo-50"
+                        className="rounded-lg border border-primary px-4 py-2 text-xs font-medium text-primary transition hover:bg-indigo-50"
                       >
                         Reschedule
                       </button>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <a
+                          href={buildGoogleCalendarUrl(appointment)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-center text-xs text-gray-700 hover:bg-gray-50"
+                        >
+                          Google Cal
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => downloadAppointmentIcs(appointment)}
+                          className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs text-gray-700 hover:bg-gray-50"
+                        >
+                          Save .ics
+                        </button>
+                      </div>
+                      <a
+                        href={buildAppointmentWhatsAppUrl(appointment, currencySymbol)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-center text-xs font-medium text-emerald-700 transition hover:bg-emerald-100"
+                      >
+                        Share via WhatsApp
+                      </a>
                       <button
                         type="button"
-                        onClick={() => cancelAppointment(appointment._id)}
+                        onClick={() => setCancelTarget(appointment)}
                         disabled={cancellingId === appointment._id}
-                        className="rounded border border-gray-300 px-4 py-2 text-sm text-gray-600 transition hover:border-red-500 hover:bg-red-50 hover:text-red-700 disabled:opacity-60"
+                        className="rounded-lg border border-gray-300 px-4 py-2 text-xs text-gray-600 transition hover:border-red-400 hover:bg-red-50 hover:text-red-700 disabled:opacity-60"
                       >
                         {cancellingId === appointment._id ? 'Cancelling…' : 'Cancel appointment'}
                       </button>
@@ -495,7 +533,15 @@ const MyAppointments = () => {
               )}
             </div>
 
-            <div className="mt-6 flex justify-end gap-2">
+            <div className="mt-6 flex flex-wrap justify-end gap-2">
+              <a
+                href={buildPrescriptionWhatsAppUrl(prescriptionTarget)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100"
+              >
+                Share on WhatsApp
+              </a>
               <button
                 type="button"
                 onClick={() => window.print()}
@@ -558,6 +604,35 @@ const MyAppointments = () => {
               </button>
             </div>
           </form>
+        </div>
+      )}
+      {/* Calm Cancel Confirmation Modal */}
+      {cancelTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+            <h2 className="text-lg font-semibold text-gray-900">Cancel appointment?</h2>
+            <p className="mt-2 text-sm text-gray-600">
+              Your slot with <span className="font-medium text-gray-900">{cancelTarget.docData?.name}</span> on{' '}
+              {formatAppointmentDate(cancelTarget.slotDate)} at {cancelTarget.slotTime} will be released.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCancelTarget(null)}
+                className="rounded-lg border px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+              >
+                Keep Visit
+              </button>
+              <button
+                type="button"
+                disabled={cancellingId === cancelTarget._id}
+                onClick={() => cancelAppointment(cancelTarget._id)}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60"
+              >
+                {cancellingId === cancelTarget._id ? 'Cancelling…' : 'Yes, Cancel'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </section>

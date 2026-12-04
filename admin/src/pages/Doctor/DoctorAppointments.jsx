@@ -2,6 +2,7 @@ import { useContext, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { DoctorContext } from '../../context/DoctorContext';
+import { buildPatientReminderWhatsAppUrl } from '../../utils/whatsapp';
 
 const formatDate = (date) => {
   if (!date) return '—';
@@ -25,6 +26,7 @@ const DoctorAppointments = () => {
   const [statusFilter, setStatusFilter] = useState('All');
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState('');
+  const [confirmCancelId, setConfirmCancelId] = useState('');
 
   // Prescription / Completion modal state
   const [selectedAppointment, setSelectedAppointment] = useState(null);
@@ -105,7 +107,6 @@ const DoctorAppointments = () => {
   };
 
   const handleCancel = async (appointmentId) => {
-    if (!window.confirm('Cancel this appointment? The time slot will be released.')) return;
     setBusyId(appointmentId);
     try {
       const { data } = await axios.patch(
@@ -122,6 +123,7 @@ const DoctorAppointments = () => {
           item._id === appointmentId ? { ...item, cancelled: true } : item
         )
       );
+      setConfirmCancelId('');
       toast.success('Appointment cancelled.');
     } catch (error) {
       toast.error(error.response?.data?.message || 'Unable to cancel appointment.');
@@ -258,14 +260,42 @@ const DoctorAppointments = () => {
                               >
                                 Complete & Prescribe
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => handleCancel(appointment._id)}
-                                disabled={busyId === appointment._id}
-                                className="rounded border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                              <a
+                                href={buildPatientReminderWhatsAppUrl(appointment)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="rounded border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
                               >
-                                Cancel
-                              </button>
+                                WhatsApp
+                              </a>
+                              {confirmCancelId === appointment._id ? (
+                                <span className="inline-flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCancel(appointment._id)}
+                                    disabled={busyId === appointment._id}
+                                    className="rounded bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                                  >
+                                    Confirm
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmCancelId('')}
+                                    className="rounded border px-2 py-1.5 text-xs text-gray-600 hover:bg-gray-50"
+                                  >
+                                    Keep
+                                  </button>
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmCancelId(appointment._id)}
+                                  disabled={busyId === appointment._id}
+                                  className="rounded border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                                >
+                                  Cancel
+                                </button>
+                              )}
                             </>
                           )}
                           {status === 'Completed' && (

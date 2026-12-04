@@ -2,6 +2,7 @@ import { useContext, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { AdminContext } from '../../context/AdminContext';
+import { buildPatientReminderWhatsAppUrl } from '../../utils/whatsapp';
 
 const formatDate = (date) => {
   if (!date) return '—';
@@ -25,6 +26,7 @@ const AllAppointments = () => {
   const [statusFilter, setStatusFilter] = useState('All');
   const [search, setSearch] = useState('');
   const [updatingId, setUpdatingId] = useState('');
+  const [confirmCancelId, setConfirmCancelId] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -241,18 +243,45 @@ const AllAppointments = () => {
                               >
                                 Complete
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (window.confirm('Cancel this appointment?')) {
-                                    runAction(appointment._id, 'cancel', (a) => ({ ...a, cancelled: true }));
-                                  }
-                                }}
-                                disabled={isBusy}
-                                className="whitespace-nowrap rounded border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                              <a
+                                href={buildPatientReminderWhatsAppUrl(appointment)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="whitespace-nowrap rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
                               >
-                                Cancel
-                              </button>
+                                WhatsApp
+                              </a>
+                              {confirmCancelId === appointment._id ? (
+                                <span className="inline-flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setConfirmCancelId('');
+                                      runAction(appointment._id, 'cancel', (a) => ({ ...a, cancelled: true }));
+                                    }}
+                                    disabled={isBusy}
+                                    className="whitespace-nowrap rounded bg-red-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                                  >
+                                    Confirm
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmCancelId('')}
+                                    className="whitespace-nowrap rounded border px-2 py-1 text-xs text-gray-600 hover:bg-gray-50"
+                                  >
+                                    Keep
+                                  </button>
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmCancelId(appointment._id)}
+                                  disabled={isBusy}
+                                  className="whitespace-nowrap rounded border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                                >
+                                  Cancel
+                                </button>
+                              )}
                             </>
                           )}
                           {!appointment.cancelled && !appointment.payment && (
