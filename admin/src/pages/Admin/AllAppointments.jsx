@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { AdminContext } from '../../context/AdminContext';
-import { buildPatientReminderWhatsAppUrl } from '../../utils/whatsapp';
+import { getPatientReminderWhatsAppInfo } from '../../utils/whatsapp';
 
 const formatDate = (date) => {
   if (!date) return '—';
@@ -189,6 +189,7 @@ const AllAppointments = () => {
                 {visibleAppointments.map((appointment) => {
                   const status = getStatus(appointment);
                   const isBusy = updatingId === appointment._id;
+                  const waInfo = getPatientReminderWhatsAppInfo(appointment);
                   return (
                     <tr key={appointment._id} className="text-gray-700">
                       <td className="px-5 py-4">
@@ -244,12 +245,17 @@ const AllAppointments = () => {
                                 Complete
                               </button>
                               <a
-                                href={buildPatientReminderWhatsAppUrl(appointment)}
+                                href={waInfo.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
+                                title={
+                                  waInfo.hasValidPhone
+                                    ? `Send WhatsApp reminder to +${waInfo.phone}`
+                                    : 'No valid phone on file — opens WhatsApp to choose contact'
+                                }
                                 className="whitespace-nowrap rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
                               >
-                                WhatsApp
+                                {waInfo.hasValidPhone ? 'Remind (WA)' : 'Share (WA)'}
                               </a>
                               {confirmCancelId === appointment._id ? (
                                 <span className="inline-flex items-center gap-1">

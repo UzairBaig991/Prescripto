@@ -1,5 +1,10 @@
-import { useEffect, useState } from 'react';
-import { buildClinicSupportWhatsAppUrl } from '../utils/whatsapp';
+import { useEffect, useRef, useState } from 'react';
+import { toast } from 'react-toastify';
+import {
+  buildClinicSupportWhatsAppUrl,
+  formatDisplayPhone,
+  getClinicWhatsAppNumber,
+} from '../utils/whatsapp';
 
 const quickTopics = [
   'Hi, I need help booking an appointment with a specialist.',
@@ -11,12 +16,35 @@ const WhatsAppWidget = () => {
   const [open, setOpen] = useState(false);
   const [customMessage, setCustomMessage] = useState('');
   const [showScrollTop, setShowScrollTop] = useState(false);
+  const containerRef = useRef(null);
+
+  const clinicNumber = getClinicWhatsAppNumber();
+  const displayNumber = formatDisplayPhone(clinicNumber);
 
   useEffect(() => {
     const onScroll = () => setShowScrollTop(window.scrollY > 420);
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  // Close calmly on Escape or clicking outside
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    const onClickOutside = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onClickOutside);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onClickOutside);
+    };
+  }, [open]);
 
   const openWhatsApp = (text) => {
     const url = buildClinicSupportWhatsAppUrl(text);
@@ -25,8 +53,17 @@ const WhatsAppWidget = () => {
     setCustomMessage('');
   };
 
+  const copyClinicNumber = async () => {
+    try {
+      await navigator.clipboard.writeText(displayNumber);
+      toast.success(`Clinic number ${displayNumber} copied.`);
+    } catch {
+      toast.info(`Clinic WhatsApp: ${displayNumber}`);
+    }
+  };
+
   return (
-    <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2.5">
+    <div ref={containerRef} className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2.5">
       {open && (
         <div
           role="dialog"
@@ -35,8 +72,8 @@ const WhatsAppWidget = () => {
         >
           <div className="flex items-center justify-between bg-[#075E54] px-4 py-3 text-white">
             <div>
-              <p className="text-sm font-semibold">Prescripto WhatsApp Support</p>
-              <p className="text-[11px] text-emerald-100">Quick replies during clinic hours</p>
+              <p className="text-sm font-semibold">Clinic Support on WhatsApp</p>
+              <p className="text-[11px] text-emerald-100">{displayNumber} · Opens WhatsApp</p>
             </div>
             <button
               type="button"
@@ -49,7 +86,7 @@ const WhatsAppWidget = () => {
           </div>
 
           <div className="p-3.5 space-y-2.5">
-            <p className="text-xs text-gray-500">Choose a quick message or write your own:</p>
+            <p className="text-xs text-gray-500">Pick a quick topic or type your question:</p>
             <div className="flex flex-col gap-1.5">
               {quickTopics.map((topic) => (
                 <button
@@ -74,16 +111,27 @@ const WhatsAppWidget = () => {
                 type="text"
                 value={customMessage}
                 onChange={(e) => setCustomMessage(e.target.value)}
-                placeholder="Type a message…"
+                placeholder="Type your message…"
                 className="flex-1 rounded-lg border border-gray-200 px-3 py-2 text-xs focus:border-emerald-500 focus:outline-none"
               />
               <button
                 type="submit"
                 className="rounded-lg bg-[#25D366] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1ebe5d] transition"
               >
-                Send
+                Open
               </button>
             </form>
+
+            <div className="flex items-center justify-between border-t border-gray-100 pt-2 text-[11px] text-gray-500">
+              <span>Not using WhatsApp Web?</span>
+              <button
+                type="button"
+                onClick={copyClinicNumber}
+                className="font-medium text-primary hover:underline"
+              >
+                Copy number
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -103,7 +151,7 @@ const WhatsAppWidget = () => {
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
-        aria-label="Chat on WhatsApp"
+        aria-label="Chat with clinic support on WhatsApp"
         className="flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-2.5 text-sm font-medium text-white shadow-lg transition hover:bg-[#1ebe5d]"
       >
         <svg className="h-5 w-5 fill-current" viewBox="0 0 32 32" aria-hidden="true">

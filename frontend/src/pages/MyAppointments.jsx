@@ -4,7 +4,12 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { AppContext } from '../Context/AppContext';
 import getAssetUrl from '../utils/imageUrl';
-import { buildAppointmentWhatsAppUrl, buildPrescriptionWhatsAppUrl } from '../utils/whatsapp';
+import {
+  buildAppointmentWhatsAppUrl,
+  buildPrescriptionWhatsAppUrl,
+  formatAppointmentSummaryText,
+  formatPrescriptionSummaryText,
+} from '../utils/whatsapp';
 import { buildGoogleCalendarUrl, downloadAppointmentIcs } from '../utils/calendar';
 import { assets } from '../assets/assets_frontend/assets';
 
@@ -219,6 +224,15 @@ const MyAppointments = () => {
     }
   };
 
+  const copyToClipboard = async (text, label) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success(`${label} copied to clipboard.`);
+    } catch {
+      toast.error('Unable to copy to clipboard.');
+    }
+  };
+
   return (
     <section className="min-h-[55vh] py-8">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b pb-3">
@@ -290,7 +304,16 @@ const MyAppointments = () => {
                 appointment.prescription?.notes
             );
 
-            return (
+            const copyToClipboard = async (text, label) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success(`${label} copied to clipboard.`);
+    } catch {
+      toast.error('Unable to copy to clipboard.');
+    }
+  };
+
+  return (
               <article key={appointment._id} className="flex flex-col gap-5 py-6 sm:flex-row sm:items-center">
                 <img
                   src={doctorImage}
@@ -360,14 +383,29 @@ const MyAppointments = () => {
                           Save .ics
                         </button>
                       </div>
-                      <a
-                        href={buildAppointmentWhatsAppUrl(appointment, currencySymbol)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-center text-xs font-medium text-emerald-700 transition hover:bg-emerald-100"
-                      >
-                        Share via WhatsApp
-                      </a>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <a
+                          href={buildAppointmentWhatsAppUrl(appointment, currencySymbol)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="Opens WhatsApp so you can share appointment details with yourself or family"
+                          className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-center text-xs font-medium text-emerald-700 transition hover:bg-emerald-100"
+                        >
+                          WhatsApp
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            copyToClipboard(
+                              formatAppointmentSummaryText(appointment, currencySymbol),
+                              'Appointment details'
+                            )
+                          }
+                          className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs text-gray-700 hover:bg-gray-50"
+                        >
+                          Copy Details
+                        </button>
+                      </div>
                       <button
                         type="button"
                         onClick={() => setCancelTarget(appointment)}
@@ -538,10 +576,23 @@ const MyAppointments = () => {
                 href={buildPrescriptionWhatsAppUrl(prescriptionTarget)}
                 target="_blank"
                 rel="noopener noreferrer"
+                title="Share prescription summary via WhatsApp"
                 className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100"
               >
                 Share on WhatsApp
               </a>
+              <button
+                type="button"
+                onClick={() =>
+                  copyToClipboard(
+                    formatPrescriptionSummaryText(prescriptionTarget),
+                    'Prescription'
+                  )
+                }
+                className="rounded-lg border px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+              >
+                Copy
+              </button>
               <button
                 type="button"
                 onClick={() => window.print()}
