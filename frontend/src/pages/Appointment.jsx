@@ -294,6 +294,23 @@ const Appointment = () => {
           />
         </div>
 
+        {selectedTime && (
+          <div className="mt-6 max-w-xl rounded-xl border border-indigo-100 bg-indigo-50/60 p-4 text-sm">
+            <p className="text-xs font-semibold uppercase tracking-wide text-primary">Booking Summary</p>
+            <div className="mt-2 grid grid-cols-2 gap-2 text-gray-700">
+              <span>Doctor: <strong className="text-gray-900">{docInfo.name}</strong></span>
+              <span>Fee: <strong className="text-gray-900">{currencySymbol} {docInfo.fees}</strong> (at clinic)</span>
+              <span>
+                Date:{' '}
+                <strong className="text-gray-900">
+                  {days[selectedDay]?.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+                </strong>
+              </span>
+              <span>Time: <strong className="text-gray-900">{selectedTime}</strong></span>
+            </div>
+          </div>
+        )}
+
         <button
           type="button"
           onClick={handleBooking}

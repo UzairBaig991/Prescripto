@@ -12,8 +12,8 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 - Full **Appointment History** with status tabs (`Upcoming`, `Completed`, `Cancelled`, `All`)
 - **One-click Rescheduling** with live slot availability and cancellation
 - **Digital Prescription & Visit Summary** viewer with print and **WhatsApp share** support
-- **WhatsApp Messaging & Calendar Sync**: non-intrusive floating WhatsApp Support widget, one-click appointment sharing via WhatsApp, plus **Add to Google Calendar** and **`.ics` calendar file download**
-- **Symptom-to-Specialist Helper**, **How It Works** guide, interactive **FAQ accordion**, skeleton loaders, and calm non-intrusive notifications
+- **WhatsApp Messaging & Calendar Sync**: non-intrusive floating WhatsApp Support widget (with Escape/outside-click close & copy-number fallback), smart phone normalization, one-click appointment & prescription sharing via WhatsApp or clipboard copy, plus **Add to Google Calendar** and **`.ics` calendar file download**
+- **Smart Next-Visit Banner** on Home (for signed-in patients with upcoming bookings), **Booking Summary** confirmation bar, **Symptom-to-Specialist Helper**, **Health Tools** (`/health-tools` BMI & Daily Hydration calculators), **How It Works** guide, interactive **FAQ accordion**, skeleton loaders, and calm non-intrusive notifications
 - **Doctor Reviews & Star Ratings** on doctor profiles and completed visits
 - **Contact & Support Inquiry Form** with direct WhatsApp chat, connected to the Admin Messages inbox
 

@@ -30,6 +30,11 @@ const Footer = () => {
               </Link>
             </li>
             <li>
+              <Link to="/health-tools" onClick={scrollTop} className="hover:text-primary">
+                Health Tools
+              </Link>
+            </li>
+            <li>
               <Link to="/about" onClick={scrollTop} className="hover:text-primary">
                 About Us
               </Link>

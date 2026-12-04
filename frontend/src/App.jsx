@@ -13,6 +13,7 @@ import MyAppointments from './pages/MyAppointments';
 import Appointment from './pages/Appointment';
 import Doctors from './pages/Doctors';
 import SavedDoctors from './pages/SavedDoctors';
+import HealthTools from './pages/HealthTools';
 import NotFound from './pages/NotFound';
 
 const App = () => {
@@ -39,6 +40,7 @@ const App = () => {
         <Route path="/my-profile" element={<MyProfile />} />
         <Route path="/my-appointment" element={<MyAppointments />} />
         <Route path="/saved-doctors" element={<SavedDoctors />} />
+        <Route path="/health-tools" element={<HealthTools />} />
         <Route path="/appointment/:docId" element={<Appointment />} />
         <Route path="*" element={<NotFound />} />
       </Routes>

@@ -1,4 +1,5 @@
 import Header from '../components/Header';
+import NextVisitBanner from '../components/NextVisitBanner';
 import SpecialityMenu from '../components/SpecialityMenu';
 import SymptomHelper from '../components/SymptomHelper';
 import TopDoctors from '../components/TopDoctors';
@@ -9,6 +10,7 @@ const Home = () => {
   return (
     <div>
       <Header />
+      <NextVisitBanner />
       <SpecialityMenu />
       <SymptomHelper />
       <TopDoctors />
