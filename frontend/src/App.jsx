@@ -3,6 +3,7 @@ import { ToastContainer } from 'react-toastify';
 import './index.css';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
+import WhatsAppWidget from './components/WhatsAppWidget';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import About from './pages/About';
@@ -17,7 +18,16 @@ import NotFound from './pages/NotFound';
 const App = () => {
   return (
     <div className="mx-4 sm:mx-[10%]">
-      <ToastContainer />
+      <ToastContainer
+        position="bottom-left"
+        autoClose={2800}
+        limit={2}
+        hideProgressBar
+        newestOnTop
+        closeOnClick
+        pauseOnFocusLoss={false}
+        theme="light"
+      />
       <Navbar />
       <Routes>
         <Route path="/" element={<Home />} />
@@ -33,6 +43,7 @@ const App = () => {
         <Route path="*" element={<NotFound />} />
       </Routes>
       <Footer />
+      <WhatsAppWidget />
     </div>
   );
 };

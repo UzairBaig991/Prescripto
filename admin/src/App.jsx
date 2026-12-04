@@ -21,18 +21,27 @@ const App = () => {
   const { aToken } = useContext(AdminContext);
   const { dToken } = useContext(DoctorContext);
 
+  const toastProps = {
+    position: 'bottom-right',
+    autoClose: 2800,
+    limit: 2,
+    hideProgressBar: true,
+    newestOnTop: true,
+    pauseOnFocusLoss: false,
+  };
+
   if (!aToken && !dToken) {
     return (
       <>
         <Login />
-        <ToastContainer />
+        <ToastContainer {...toastProps} />
       </>
     );
   }
 
   return (
     <div className="bg-[#F8F9FD] min-h-screen">
-      <ToastContainer />
+      <ToastContainer {...toastProps} />
       <Navbar />
       <div className="flex items-start">
         <Sidebar />

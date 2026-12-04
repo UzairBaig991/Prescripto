@@ -11,18 +11,20 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 - Appointment booking with live 7-day slot availability and optional **reason / symptoms** note
 - Full **Appointment History** with status tabs (`Upcoming`, `Completed`, `Cancelled`, `All`)
 - **One-click Rescheduling** with live slot availability and cancellation
-- **Digital Prescription & Visit Summary** viewer with print support
+- **Digital Prescription & Visit Summary** viewer with print and **WhatsApp share** support
+- **WhatsApp Messaging & Calendar Sync**: non-intrusive floating WhatsApp Support widget, one-click appointment sharing via WhatsApp, plus **Add to Google Calendar** and **`.ics` calendar file download**
+- **Symptom-to-Specialist Helper**, **How It Works** guide, interactive **FAQ accordion**, skeleton loaders, and calm non-intrusive notifications
 - **Doctor Reviews & Star Ratings** on doctor profiles and completed visits
-- **Contact & Support Inquiry Form** connected to the Admin Messages inbox
+- **Contact & Support Inquiry Form** with direct WhatsApp chat, connected to the Admin Messages inbox
 
 ### Admin & Doctor Portal (`admin/`)
 - Role-based login switching between **Admin Portal** and **Doctor Portal**
 - **Admin Analytics Dashboard** with clinic revenue, speciality demand breakdown, top doctors leaderboard, and recent bookings
-- **Admin Appointment Management** with search, status filters, Mark Completed, Cancel, Mark Paid (clinic payments), and **CSV Export**
+- **Admin Appointment Management** with search, status filters, Mark Completed, inline Cancel confirmation, Mark Paid (clinic payments), **WhatsApp Patient Reminders**, and **CSV Export**
 - **Patients Directory** with search, blood group / allergy badges, emergency contacts, and visit counts
 - **Support Inquiries Inbox** to view and resolve messages submitted from the patient Contact Us page
 - **Doctor Management** (add, edit, search, delete, toggle availability)
-- **Doctor Portal**: personal dashboard (earnings, visits, unique patients, average rating), appointment list with **patient blood-group & allergy alerts**, **Complete & Issue Digital Prescription** workflow, editable doctor profile, and password change
+- **Doctor Portal**: personal dashboard (earnings, visits, unique patients, average rating), appointment list with **patient blood-group & allergy alerts** and **WhatsApp Patient Reminders**, **Complete & Issue Digital Prescription** workflow, editable doctor profile, and password change
 
 ### Backend API (`backend/`)
 - Express + MongoDB (Mongoose) REST API with JWT authentication (`authUser`, `authAdmin`, `authDoctor`)
@@ -65,6 +67,8 @@ Create `frontend/.env` and `admin/.env` with:
 
 ```env
 VITE_BACKEND_URL=http://localhost:4000
+# Optional (frontend/.env): Clinic WhatsApp number in international format (digits only)
+VITE_CLINIC_WHATSAPP=923456745678
 ```
 
 In separate terminals:

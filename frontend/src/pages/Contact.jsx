@@ -3,6 +3,26 @@ import axios from 'axios';
 import { toast } from 'react-toastify';
 import { assets } from '../assets/assets_frontend/assets';
 import { AppContext } from '../Context/AppContext';
+import { buildClinicSupportWhatsAppUrl } from '../utils/whatsapp';
+
+const faqs = [
+  {
+    q: 'How do I reschedule or cancel an appointment?',
+    a: 'Open My Appointments from your profile menu, choose the upcoming visit, and click Reschedule to pick another live time slot or Cancel to release your booking.',
+  },
+  {
+    q: 'When and how do I pay the consultation fee?',
+    a: 'Consultation fees are paid directly at the clinic reception during your visit. Your appointment card clearly shows the exact fee in advance.',
+  },
+  {
+    q: 'Where can I view my digital prescription?',
+    a: 'Once your doctor marks the visit as completed and saves your prescription, a View Prescription button appears in My Appointments where you can read, print, or share it via WhatsApp.',
+  },
+  {
+    q: 'Can I chat with clinic support on WhatsApp?',
+    a: 'Yes! Click the WhatsApp button on this page or the compact WhatsApp pill in the bottom-right corner to message our support desk directly.',
+  },
+];
 
 const Contact = () => {
   const { backendUrl, userProfile } = useContext(AppContext);
@@ -11,6 +31,7 @@ const Contact = () => {
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
+  const [openFaq, setOpenFaq] = useState(0);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -67,6 +88,14 @@ const Contact = () => {
                 support@prescripto.health
               </a>
             </p>
+            <a
+              href={buildClinicSupportWhatsAppUrl('Hello Prescripto Support, I have a question regarding an appointment.')}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 inline-flex items-center gap-2 rounded-full bg-[#25D366] px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-[#1ebe5d]"
+            >
+              Chat on WhatsApp
+            </a>
           </div>
         </div>
 
@@ -141,6 +170,34 @@ const Contact = () => {
             {sending ? 'Sending…' : 'Send Message'}
           </button>
         </form>
+      </div>
+
+      {/* Frequently Asked Questions */}
+      <div className="mt-14 max-w-3xl mx-auto">
+        <h2 className="text-xl font-semibold text-gray-900 text-center">Frequently Asked Questions</h2>
+        <div className="mt-6 space-y-3">
+          {faqs.map((item, idx) => {
+            const isOpen = openFaq === idx;
+            return (
+              <div key={item.q} className="rounded-xl border border-gray-200 bg-white overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setOpenFaq(isOpen ? -1 : idx)}
+                  aria-expanded={isOpen}
+                  className="flex w-full items-center justify-between px-5 py-4 text-left text-sm font-medium text-gray-900 hover:bg-gray-50"
+                >
+                  <span>{item.q}</span>
+                  <span className="ml-4 text-gray-400">{isOpen ? '−' : '+'}</span>
+                </button>
+                {isOpen && (
+                  <p className="border-t border-gray-100 px-5 py-3.5 text-sm leading-6 text-gray-600">
+                    {item.a}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
     </section>
   );

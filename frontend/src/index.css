@@ -3,21 +3,29 @@
 @tailwind components;
 @tailwind utilities;
 
-*{
-   font-family: Outfit; 
+html {
+  scroll-behavior: smooth;
 }
 
-.active hr{
-    @apply block
+* {
+  font-family: Outfit, sans-serif;
 }
 
-::-webkit-scrollbar{
-    @apply hidden
+body {
+  background-color: #fcfcff;
+  color: #1f2937;
 }
 
-@media(max-width:740px){
-    .active p{
-        @apply text-white bg-primary
-    }
+.active hr {
+  @apply block;
+}
 
+::-webkit-scrollbar {
+  @apply hidden;
+}
+
+@media (max-width: 740px) {
+  .active p {
+    @apply text-white bg-primary;
+  }
 }
