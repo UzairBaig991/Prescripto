@@ -30,9 +30,20 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 
 ### Backend API (`backend/`)
 - Express + MongoDB (Mongoose) REST API with JWT authentication (`authUser`, `authAdmin`, `authDoctor`)
+- Security headers, sliding-window rate limiting on auth/contact routes, and graceful MongoDB shutdown (`SIGINT`/`SIGTERM`)
 - Atomic slot booking, cancellation, and rescheduling to prevent double-booking
 - Health check endpoint (`GET /health`)
-- Optional SMTP welcome emails for newly created doctor accounts
+- Environment templates (`.env.example`) for `backend/`, `frontend/`, and `admin/`
+
+## Automated Tests
+
+Run the built-in Node test suites in each package:
+
+```powershell
+cd backend && npm test
+cd frontend && npm test
+cd admin && npm test
+```
 
 ## Requirements
 
