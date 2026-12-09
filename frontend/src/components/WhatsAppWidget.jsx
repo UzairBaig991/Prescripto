@@ -4,6 +4,7 @@ import {
   buildClinicSupportWhatsAppUrl,
   formatDisplayPhone,
   getClinicWhatsAppNumber,
+  normalizeWhatsAppPhone,
 } from '../utils/whatsapp';
 
 const quickTopics = [
@@ -13,13 +14,14 @@ const quickTopics = [
 ];
 
 const WhatsAppWidget = () => {
+  const clinicNumber = getClinicWhatsAppNumber();
   const [open, setOpen] = useState(false);
+  const [recipientPhone, setRecipientPhone] = useState(clinicNumber ? formatDisplayPhone(clinicNumber) : '');
   const [customMessage, setCustomMessage] = useState('');
   const [showScrollTop, setShowScrollTop] = useState(false);
   const containerRef = useRef(null);
 
-  const clinicNumber = getClinicWhatsAppNumber();
-  const displayNumber = formatDisplayPhone(clinicNumber);
+  const normalizedRecipient = normalizeWhatsAppPhone(recipientPhone);
 
   useEffect(() => {
     const onScroll = () => setShowScrollTop(window.scrollY > 420);
@@ -47,19 +49,14 @@ const WhatsAppWidget = () => {
   }, [open]);
 
   const openWhatsApp = (text) => {
-    const url = buildClinicSupportWhatsAppUrl(text);
+    if (recipientPhone.trim() && !normalizedRecipient) {
+      toast.error('Please enter a valid WhatsApp number (e.g. 0300-1234567) or leave it blank to pick a contact.');
+      return;
+    }
+    const url = buildClinicSupportWhatsAppUrl(text, normalizedRecipient);
     window.open(url, '_blank', 'noopener,noreferrer');
     setOpen(false);
     setCustomMessage('');
-  };
-
-  const copyClinicNumber = async () => {
-    try {
-      await navigator.clipboard.writeText(displayNumber);
-      toast.success(`Clinic number ${displayNumber} copied.`);
-    } catch {
-      toast.info(`Clinic WhatsApp: ${displayNumber}`);
-    }
   };
 
   return (
@@ -67,18 +64,22 @@ const WhatsAppWidget = () => {
       {open && (
         <div
           role="dialog"
-          aria-label="WhatsApp Clinic Support"
+          aria-label="WhatsApp Messaging"
           className="w-80 max-w-[calc(100vw-2.5rem)] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl"
         >
           <div className="flex items-center justify-between bg-[#075E54] px-4 py-3 text-white">
             <div>
-              <p className="text-sm font-semibold">Clinic Support on WhatsApp</p>
-              <p className="text-[11px] text-emerald-100">{displayNumber} · Opens WhatsApp</p>
+              <p className="text-sm font-semibold">Prescripto WhatsApp</p>
+              <p className="text-[11px] text-emerald-100">
+                {normalizedRecipient
+                  ? `Sending to +${normalizedRecipient}`
+                  : 'Leave number blank to pick any contact'}
+              </p>
             </div>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              aria-label="Close WhatsApp support"
+              aria-label="Close WhatsApp dialog"
               className="rounded-full px-2 py-0.5 text-sm text-emerald-100 hover:bg-white/10"
             >
               ✕
@@ -86,7 +87,21 @@ const WhatsAppWidget = () => {
           </div>
 
           <div className="p-3.5 space-y-2.5">
-            <p className="text-xs text-gray-500">Pick a quick topic or type your question:</p>
+            <div>
+              <label htmlFor="wa-recipient" className="block text-[11px] font-medium text-gray-600">
+                Recipient WhatsApp Number (optional)
+              </label>
+              <input
+                id="wa-recipient"
+                type="tel"
+                value={recipientPhone}
+                onChange={(e) => setRecipientPhone(e.target.value)}
+                placeholder="e.g. 0300-1234567 (or leave blank)"
+                className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
+
+            <p className="text-xs text-gray-500">Pick a quick message or write your own:</p>
             <div className="flex flex-col gap-1.5">
               {quickTopics.map((topic) => (
                 <button
@@ -118,20 +133,9 @@ const WhatsAppWidget = () => {
                 type="submit"
                 className="rounded-lg bg-[#25D366] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1ebe5d] transition"
               >
-                Open
+                Send
               </button>
             </form>
-
-            <div className="flex items-center justify-between border-t border-gray-100 pt-2 text-[11px] text-gray-500">
-              <span>Not using WhatsApp Web?</span>
-              <button
-                type="button"
-                onClick={copyClinicNumber}
-                className="font-medium text-primary hover:underline"
-              >
-                Copy number
-              </button>
-            </div>
           </div>
         </div>
       )}
@@ -151,7 +155,7 @@ const WhatsAppWidget = () => {
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
-        aria-label="Chat with clinic support on WhatsApp"
+        aria-label="Open WhatsApp messaging"
         className="flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-2.5 text-sm font-medium text-white shadow-lg transition hover:bg-[#1ebe5d]"
       >
         <svg className="h-5 w-5 fill-current" viewBox="0 0 32 32" aria-hidden="true">

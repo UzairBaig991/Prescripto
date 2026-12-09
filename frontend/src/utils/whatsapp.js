@@ -1,4 +1,3 @@
-const DEFAULT_CLINIC_WHATSAPP = '923456745678';
 const DEFAULT_COUNTRY_CODE = '92';
 
 export const normalizeWhatsAppPhone = (rawPhone, defaultCountryCode = DEFAULT_COUNTRY_CODE) => {
@@ -23,9 +22,8 @@ export const normalizeWhatsAppPhone = (rawPhone, defaultCountryCode = DEFAULT_CO
 
 export const getClinicWhatsAppNumber = () => {
   const configured =
-    (typeof import.meta !== 'undefined' && import.meta.env?.VITE_CLINIC_WHATSAPP) ||
-    DEFAULT_CLINIC_WHATSAPP;
-  return normalizeWhatsAppPhone(configured) || DEFAULT_CLINIC_WHATSAPP;
+    (typeof import.meta !== 'undefined' && import.meta.env?.VITE_CLINIC_WHATSAPP) || '';
+  return normalizeWhatsAppPhone(configured);
 };
 
 export const formatDisplayPhone = (digits) => {
@@ -42,11 +40,12 @@ export const buildWhatsAppUrl = (message, phoneNumber = '') => {
   return `https://wa.me/?text=${encodedText}`;
 };
 
-export const buildClinicSupportWhatsAppUrl = (customMessage = '') => {
+export const buildClinicSupportWhatsAppUrl = (customMessage = '', recipientPhone = '') => {
   const text =
     String(customMessage || '').trim() ||
     'Hello Prescripto Support, I would like assistance with booking or managing my appointment.';
-  return buildWhatsAppUrl(text, getClinicWhatsAppNumber());
+  const targetPhone = normalizeWhatsAppPhone(recipientPhone) || getClinicWhatsAppNumber();
+  return buildWhatsAppUrl(text, targetPhone);
 };
 
 export const formatAppointmentSummaryText = (appointment, currencySymbol = 'Rs.') => {
@@ -66,8 +65,8 @@ export const formatAppointmentSummaryText = (appointment, currencySymbol = 'Rs.'
   return lines.join('\n');
 };
 
-export const buildAppointmentWhatsAppUrl = (appointment, currencySymbol = 'Rs.') => {
-  return buildWhatsAppUrl(formatAppointmentSummaryText(appointment, currencySymbol));
+export const buildAppointmentWhatsAppUrl = (appointment, currencySymbol = 'Rs.', recipientPhone = '') => {
+  return buildWhatsAppUrl(formatAppointmentSummaryText(appointment, currencySymbol), recipientPhone);
 };
 
 export const formatPrescriptionSummaryText = (appointment) => {
@@ -86,6 +85,6 @@ export const formatPrescriptionSummaryText = (appointment) => {
   return lines.join('\n\n');
 };
 
-export const buildPrescriptionWhatsAppUrl = (appointment) => {
-  return buildWhatsAppUrl(formatPrescriptionSummaryText(appointment));
+export const buildPrescriptionWhatsAppUrl = (appointment, recipientPhone = '') => {
+  return buildWhatsAppUrl(formatPrescriptionSummaryText(appointment), recipientPhone);
 };
