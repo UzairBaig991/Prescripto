@@ -51,14 +51,28 @@ export const buildClinicSupportWhatsAppUrl = (customMessage = '', recipientPhone
 export const formatAppointmentSummaryText = (appointment, currencySymbol = 'Rs.') => {
   const doctorName = appointment?.docData?.name || 'Doctor';
   const speciality = appointment?.docData?.speciality || '';
+  const clinicAddress = [appointment?.docData?.address?.line1, appointment?.docData?.address?.line2]
+    .filter(Boolean)
+    .join(', ');
   const date = appointment?.slotDate || 'TBD';
   const time = appointment?.slotTime || 'TBD';
   const fee = appointment?.amount;
+  const modeLabel =
+    appointment?.consultationType === 'video' ? 'Video Consultation' : 'In-Clinic Visit';
+
   const lines = [
-    '*Prescripto Appointment Details*',
+    '*PRESCRIPTO APPOINTMENT CONFIRMATION*',
+    appointment?.bookingRef ? `Booking Ref: ${appointment.bookingRef}` : null,
+    'Status: Confirmed',
+    appointment?.userData?.name ? `Patient: ${appointment.userData.name}` : null,
+    appointment?.userData?.email ? `Email: ${appointment.userData.email}` : null,
+    appointment?.userData?.phone ? `Phone: ${appointment.userData.phone}` : null,
     `Doctor: ${doctorName}${speciality ? ` (${speciality})` : ''}`,
     `Date: ${date}`,
     `Time: ${time}`,
+    `Mode: ${modeLabel}`,
+    appointment?.meetingLink ? `Video Link: ${appointment.meetingLink}` : null,
+    clinicAddress ? `Clinic: ${clinicAddress}` : null,
     fee !== undefined && fee !== null ? `Fee: ${currencySymbol} ${fee}` : null,
     appointment?.reason ? `Reason: ${appointment.reason}` : null,
   ].filter(Boolean);
