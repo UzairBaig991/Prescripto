@@ -1,4 +1,5 @@
-import { useContext, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+import axios from 'axios';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { assets } from '../assets/assets_frontend/assets';
 import { AppContext } from '../Context/AppContext';
@@ -10,8 +11,63 @@ const Navbar = () => {
 
   const [showMenu, setShowMenu] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const notifRef = useRef(null);
 
   const avatarUrl = getAssetUrl(userProfile?.image, backendUrl) || assets.profile_pic;
+  const unreadCount = notifications.filter((n) => !n.read).length;
+
+  useEffect(() => {
+    if (!token) {
+      setNotifications([]);
+      return;
+    }
+    let active = true;
+    axios
+      .get(`${backendUrl}/api/user/notifications`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then(({ data }) => {
+        if (active && data.success) setNotifications(data.notifications || []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [backendUrl, token]);
+
+  useEffect(() => {
+    if (!showNotifications) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setShowNotifications(false);
+    };
+    const onClickOut = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setShowNotifications(false);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onClickOut);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onClickOut);
+    };
+  }, [showNotifications]);
+
+  const markAllRead = async () => {
+    if (!token || unreadCount === 0) return;
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    try {
+      await axios.patch(
+        `${backendUrl}/api/user/notifications/read-all`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+    } catch {
+      // ignore silently
+    }
+  };
 
   const logout = () => {
     setToken(null);
@@ -47,6 +103,68 @@ const Navbar = () => {
       </ul>
 
       <div className="flex items-center gap-4">
+        {token && (
+          <div ref={notifRef} className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setShowNotifications((prev) => !prev);
+                setShowProfileMenu(false);
+              }}
+              aria-label="Notifications"
+              aria-expanded={showNotifications}
+              className="relative flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 hover:border-primary hover:text-primary transition"
+            >
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
+                />
+              </svg>
+              {unreadCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-white">
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
+              )}
+            </button>
+
+            {showNotifications && (
+              <div className="absolute right-0 top-full z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border bg-white shadow-xl">
+                <div className="flex items-center justify-between border-b px-4 py-2.5">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-gray-700">Notifications</p>
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={markAllRead}
+                      className="text-xs font-medium text-primary hover:underline"
+                    >
+                      Mark all read
+                    </button>
+                  )}
+                </div>
+                <div className="max-h-72 overflow-y-auto divide-y">
+                  {notifications.length === 0 ? (
+                    <p className="px-4 py-8 text-center text-xs text-gray-500">No notifications yet.</p>
+                  ) : (
+                    notifications.map((item) => (
+                      <div
+                        key={item._id}
+                        className={`px-4 py-3 text-xs ${item.read ? 'bg-white' : 'bg-indigo-50/40'}`}
+                      >
+                        <p className="font-semibold text-gray-900">{item.title}</p>
+                        <p className="mt-0.5 text-gray-600">{item.message}</p>
+                        <p className="mt-1 text-[10px] text-gray-400">
+                          {new Date(item.createdAt).toLocaleString()}
+                        </p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
         {token ? (
           <div className="relative hidden items-center gap-2 md:flex">
             <button

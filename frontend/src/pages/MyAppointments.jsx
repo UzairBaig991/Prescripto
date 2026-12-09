@@ -101,15 +101,30 @@ const MyAppointments = () => {
   }, [loadAppointments]);
 
   const counts = useMemo(() => {
-    const summary = { All: appointments.length, Upcoming: 0, Completed: 0, Cancelled: 0 };
+    const summary = { All: appointments.length, Upcoming: 0, Completed: 0, Cancelled: 0, Prescriptions: 0 };
     for (const appt of appointments) {
       summary[getStatus(appt)] += 1;
+      if (
+        appt.prescription?.diagnosis ||
+        appt.prescription?.medicines?.length ||
+        appt.prescription?.notes
+      ) {
+        summary.Prescriptions += 1;
+      }
     }
     return summary;
   }, [appointments]);
 
   const visibleAppointments = useMemo(() => {
     if (activeTab === 'All') return appointments;
+    if (activeTab === 'Prescriptions') {
+      return appointments.filter(
+        (appt) =>
+          appt.prescription?.diagnosis ||
+          appt.prescription?.medicines?.length ||
+          appt.prescription?.notes
+      );
+    }
     return appointments.filter((appt) => getStatus(appt) === activeTab);
   }, [activeTab, appointments]);
 
@@ -249,7 +264,7 @@ const MyAppointments = () => {
 
       {/* Status Filter Tabs */}
       <div className="mb-6 flex flex-wrap gap-2">
-        {['Upcoming', 'Completed', 'Cancelled', 'All'].map((tab) => (
+        {['Upcoming', 'Completed', 'Prescriptions', 'Cancelled', 'All'].map((tab) => (
           <button
             key={tab}
             type="button"
