@@ -89,6 +89,19 @@ const AppContextProvider = (props) => {
 
   useEffect(() => {
     getDoctorsData();
+  }, [getDoctorsData, token]);
+
+  useEffect(() => {
+    const handleFocus = () => getDoctorsData();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') getDoctorsData();
+    };
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, [getDoctorsData]);
 
   useEffect(() => {

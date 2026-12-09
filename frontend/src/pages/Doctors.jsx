@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AppContext } from '../Context/AppContext';
 import getAssetUrl from '../utils/imageUrl';
@@ -13,8 +13,12 @@ const Doctors = () => {
   const { speciality } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { doctors, doctorsLoading, currencySymbol, backendUrl, favorites, toggleFavorite, token } = useContext(AppContext);
+  const { doctors, doctorsLoading, getDoctorsData, currencySymbol, backendUrl, favorites, toggleFavorite, token } = useContext(AppContext);
   const [showFilter, setShowFilter] = useState(false);
+
+  useEffect(() => {
+    getDoctorsData();
+  }, [getDoctorsData]);
   const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '');
   const [availableOnly, setAvailableOnly] = useState(false);
   const [savedOnly, setSavedOnly] = useState(false);
@@ -28,8 +32,9 @@ const Doctors = () => {
 
   const filteredDoctors = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
+    const targetSpeciality = speciality ? decodeURIComponent(speciality).trim().toLowerCase() : '';
     const list = doctors.filter((doctor) => {
-      if (speciality && doctor.speciality !== speciality) return false;
+      if (targetSpeciality && doctor.speciality?.trim().toLowerCase() !== targetSpeciality) return false;
       if (availableOnly && !doctor.available) return false;
       if (savedOnly && !favorites.includes(String(doctor._id))) return false;
       if (maxFee !== 'all' && Number(doctor.fees || 0) > Number(maxFee)) return false;
@@ -154,7 +159,7 @@ const Doctors = () => {
                 setShowFilter(false);
               }}
               className={`rounded border px-4 py-2 text-left text-sm transition ${
-                speciality === item ? 'border-primary bg-indigo-50 text-gray-900 font-medium' : 'border-gray-300 text-gray-600 hover:bg-gray-50'
+                speciality?.toLowerCase() === item.toLowerCase() ? 'border-primary bg-indigo-50 text-gray-900 font-medium' : 'border-gray-300 text-gray-600 hover:bg-gray-50'
               }`}
             >
               {item}
