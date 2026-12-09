@@ -8,6 +8,7 @@ const Login = () => {
   const [role, setRole] = useState('Admin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const { setAToken, backendUrl } = useContext(AdminContext);
@@ -78,13 +79,22 @@ const Login = () => {
         </div>
 
         <div className="w-full">
-          <label className="block text-gray-700" htmlFor="portal-password">Password</label>
+          <div className="flex items-center justify-between">
+            <label className="block text-gray-700" htmlFor="portal-password">Password</label>
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="text-xs text-primary hover:underline"
+            >
+              {showPassword ? 'Hide' : 'Show'}
+            </button>
+          </div>
           <input
             id="portal-password"
             onChange={(e) => setPassword(e.target.value)}
             value={password}
             className="border border-[#DADADA] rounded-lg w-full p-2.5 mt-1 focus:border-primary focus:outline-none"
-            type="password"
+            type={showPassword ? 'text' : 'password'}
             autoComplete="current-password"
             required
           />
