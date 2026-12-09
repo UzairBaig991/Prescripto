@@ -5,6 +5,7 @@ import doctorModel from '../models/doctorModel.js';
 import appointmentModel from '../models/appointmentModel.js';
 import reviewModel from '../models/reviewModel.js';
 import notificationModel from '../models/notificationModel.js';
+import { normalizeSchedule } from '../utils/scheduleHelper.js';
 import {
   sendPrescriptionEmail,
   sendAppointmentCancelledEmail,
@@ -29,11 +30,15 @@ const getDoctorSlots = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({ success: false, message: 'Invalid doctor ID' });
     }
-    const doctor = await doctorModel.findById(id).select('slots_booked');
+    const doctor = await doctorModel.findById(id).select('slots_booked schedule');
     if (!doctor) {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
-    res.json({ success: true, slots_booked: doctor.slots_booked || {} });
+    res.json({
+      success: true,
+      slots_booked: doctor.slots_booked || {},
+      schedule: normalizeSchedule(doctor.schedule),
+    });
   } catch (error) {
     console.error('Error in getDoctorSlots:', error.message);
     res.status(500).json({ success: false, message: error.message });
@@ -277,7 +282,7 @@ const getDoctorProfile = async (req, res) => {
 // Doctor profile update
 const updateDoctorProfile = async (req, res) => {
   try {
-    const { fees, address, available, about } = req.body;
+    const { fees, address, available, about, schedule } = req.body;
     const updates = {};
     if (fees !== undefined && !Number.isNaN(Number(fees)) && Number(fees) >= 0) {
       updates.fees = Number(fees);
@@ -290,6 +295,9 @@ const updateDoctorProfile = async (req, res) => {
     }
     if (typeof about === 'string' && about.trim()) {
       updates.about = about.trim();
+    }
+    if (schedule && typeof schedule === 'object') {
+      updates.schedule = normalizeSchedule(schedule);
     }
 
     const profileData = await doctorModel

@@ -352,6 +352,11 @@ const MyAppointments = () => {
                     >
                       {status}
                     </span>
+                    {appointment.consultationType === 'video' && (
+                      <span className="rounded-full bg-purple-50 px-2.5 py-0.5 text-xs font-medium text-purple-700">
+                        Video Call
+                      </span>
+                    )}
                   </div>
                   <p>{doctor.speciality || 'Medical professional'}</p>
                   <p className="mt-2 font-medium text-gray-800">
@@ -374,6 +379,16 @@ const MyAppointments = () => {
                 <div className="flex flex-col gap-2 sm:min-w-52">
                   {status === 'Upcoming' && (
                     <>
+                      {appointment.consultationType === 'video' && appointment.meetingLink && (
+                        <a
+                          href={appointment.meetingLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-lg bg-purple-600 px-4 py-2 text-center text-xs font-medium text-white transition hover:bg-purple-700"
+                        >
+                          Join Video Call
+                        </a>
+                      )}
                       <button
                         type="button"
                         onClick={() => openRescheduleModal(appointment)}

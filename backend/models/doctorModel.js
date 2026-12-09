@@ -65,6 +65,12 @@ const doctorSchema = new mongoose.Schema({
     type: Number,
     default: 0,
   },
+  schedule: {
+    workingDays: { type: [Number], default: [0, 1, 2, 3, 4, 5, 6] },
+    startHour: { type: Number, default: 10, min: 6, max: 20 },
+    endHour: { type: Number, default: 17, min: 8, max: 23 },
+    slotDurationMinutes: { type: Number, default: 30, enum: [15, 20, 30, 60] },
+  },
 });
 
 const doctorModel = mongoose.models.Doctor || mongoose.model('Doctor', doctorSchema);

@@ -8,6 +8,9 @@ import appointmentModel from '../models/appointmentModel.js';
 import reviewModel from '../models/reviewModel.js';
 import contactModel from '../models/contactModel.js';
 import notificationModel from '../models/notificationModel.js';
+import vitalModel from '../models/vitalModel.js';
+import crypto from 'crypto';
+import { isSlotValidForSchedule } from '../utils/scheduleHelper.js';
 import {
   sendPatientWelcomeEmail,
   sendAppointmentConfirmationEmail,
@@ -199,13 +202,18 @@ const updateProfile = async (req, res) => {
 // API to book appointment
 const bookAppointment = async (req, res) => {
   try {
-    const { docId, slotDate, slotTime, reason = '', whatsappNumber = '' } = req.body;
+    const { docId, slotDate, slotTime, reason = '', whatsappNumber = '', consultationType = 'in-person' } = req.body;
+    const normalizedType = consultationType === 'video' ? 'video' : 'in-person';
 
     if (!mongoose.Types.ObjectId.isValid(docId)) {
       return res.status(400).json({ success: false, message: 'Invalid doctor' });
     }
 
-    if (!validateSlot(slotDate, slotTime)) {
+    const doctorRecord = await doctorModel.findById(docId).select('available schedule');
+    if (!doctorRecord) {
+      return res.status(404).json({ success: false, message: 'Doctor not found' });
+    }
+    if (!isSlotValidForSchedule(slotDate, slotTime, doctorRecord.schedule)) {
       return res.status(400).json({ success: false, message: 'Please select a valid appointment slot' });
     }
 
@@ -237,6 +245,11 @@ const bookAppointment = async (req, res) => {
     const doctorSnapshot = docData.toObject();
     delete doctorSnapshot.slots_booked;
 
+    const meetingLink =
+      normalizedType === 'video'
+        ? `https://meet.jit.si/Prescripto-${crypto.randomBytes(6).toString('hex')}`
+        : '';
+
     let savedAppointment;
     try {
       const newAppointment = new appointmentModel({
@@ -247,6 +260,8 @@ const bookAppointment = async (req, res) => {
         amount: docData.fees,
         slotTime,
         slotDate,
+        consultationType: normalizedType,
+        meetingLink,
         reason: String(reason || '').trim().slice(0, 500),
         date: Date.now(),
       });
@@ -305,9 +320,6 @@ const rescheduleAppointment = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(appointmentId)) {
       return res.status(400).json({ success: false, message: 'Invalid appointment' });
     }
-    if (!validateSlot(slotDate, slotTime)) {
-      return res.status(400).json({ success: false, message: 'Please select a valid appointment slot' });
-    }
 
     const appointment = await appointmentModel.findById(appointmentId);
     if (!appointment) {
@@ -318,6 +330,10 @@ const rescheduleAppointment = async (req, res) => {
     }
     if (appointment.cancelled || appointment.isCompleted) {
       return res.status(409).json({ success: false, message: 'Only upcoming appointments can be rescheduled' });
+    }
+    const doctorForReschedule = await doctorModel.findById(appointment.docId).select('schedule');
+    if (!isSlotValidForSchedule(slotDate, slotTime, doctorForReschedule?.schedule)) {
+      return res.status(400).json({ success: false, message: 'Please select a valid appointment slot for this doctor' });
     }
     if (appointment.slotDate === slotDate && appointment.slotTime === slotTime) {
       return res.status(400).json({ success: false, message: 'Please choose a different date or time' });
@@ -602,6 +618,70 @@ const markNotificationsRead = async (req, res) => {
   }
 };
 
+// Patient Health Vitals Log APIs
+const getUserVitals = async (req, res) => {
+  try {
+    const vitals = await vitalModel
+      .find({ userId: String(req.userId) })
+      .sort({ recordedAt: -1 })
+      .limit(30);
+    res.json({ success: true, vitals });
+  } catch (error) {
+    console.error('Error in getUserVitals:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const addUserVital = async (req, res) => {
+  try {
+    const { systolic, diastolic, heartRate, bloodSugar, weightKg, notes = '' } = req.body;
+    const toOptNum = (v) => (v === '' || v === null || v === undefined ? null : Number(v));
+
+    const entry = {
+      userId: String(req.userId),
+      systolic: toOptNum(systolic),
+      diastolic: toOptNum(diastolic),
+      heartRate: toOptNum(heartRate),
+      bloodSugar: toOptNum(bloodSugar),
+      weightKg: toOptNum(weightKg),
+      notes: String(notes || '').trim().slice(0, 300),
+      recordedAt: new Date(),
+    };
+
+    const hasAnyMetric = [entry.systolic, entry.diastolic, entry.heartRate, entry.bloodSugar, entry.weightKg].some(
+      (v) => v !== null && !Number.isNaN(v)
+    );
+    if (!hasAnyMetric) {
+      return res.status(400).json({ success: false, message: 'Please enter at least one health measurement' });
+    }
+
+    const vital = await vitalModel.create(entry);
+    res.status(201).json({ success: true, message: 'Vitals recorded', vital });
+  } catch (error) {
+    console.error('Error in addUserVital:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const deleteUserVital = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid vital ID' });
+    }
+    const deleted = await vitalModel.findOneAndDelete({
+      _id: req.params.id,
+      userId: String(req.userId),
+    });
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: 'Record not found' });
+    }
+    res.json({ success: true, message: 'Record deleted' });
+  } catch (error) {
+    console.error('Error in deleteUserVital:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 // Online payments are unavailable until a payment provider is configured.
 const payAppointment = async (req, res) => {
   res.status(501).json({
@@ -625,5 +705,8 @@ export {
   submitContactMessage,
   getUserNotifications,
   markNotificationsRead,
+  getUserVitals,
+  addUserVital,
+  deleteUserVital,
   payAppointment,
 };

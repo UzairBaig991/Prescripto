@@ -13,7 +13,13 @@ const Navbar = () => {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState([]);
+  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('prescripto-theme') === 'dark');
   const notifRef = useRef(null);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    localStorage.setItem('prescripto-theme', darkMode ? 'dark' : 'light');
+  }, [darkMode]);
 
   const avatarUrl = getAssetUrl(userProfile?.image, backendUrl) || assets.profile_pic;
   const unreadCount = notifications.filter((n) => !n.read).length;
@@ -102,7 +108,16 @@ const Navbar = () => {
         </NavLink>
       </ul>
 
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => setDarkMode((prev) => !prev)}
+          aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
+          title={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
+          className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 hover:border-primary hover:text-primary transition"
+        >
+          {darkMode ? '☀' : '☾'}
+        </button>
         {token && (
           <div ref={notifRef} className="relative">
             <button
