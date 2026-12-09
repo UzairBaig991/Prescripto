@@ -14,6 +14,9 @@ import {
   submitContactMessage,
   getUserNotifications,
   markNotificationsRead,
+  getUserVitals,
+  addUserVital,
+  deleteUserVital,
   payAppointment,
 } from '../controllers/userController.js';
 import authUser from '../middlewares/userAuth.js';
@@ -38,6 +41,9 @@ userRouter.post('/cancel-appointment', authUser, cancelAppointment);
 userRouter.post('/reviews', authUser, submitReview);
 userRouter.get('/notifications', authUser, getUserNotifications);
 userRouter.patch('/notifications/read-all', authUser, markNotificationsRead);
+userRouter.get('/vitals', authUser, getUserVitals);
+userRouter.post('/vitals', authUser, addUserVital);
+userRouter.delete('/vitals/:id', authUser, deleteUserVital);
 userRouter.post('/pay-appointment', authUser, payAppointment);
 
 export default userRouter;

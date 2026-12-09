@@ -25,10 +25,17 @@ const Appointment = () => {
 
   const [selectedDay, setSelectedDay] = useState(0);
   const [selectedTime, setSelectedTime] = useState('');
+  const [consultationType, setConsultationType] = useState('in-person');
   const [reason, setReason] = useState('');
   const [whatsappNumber, setWhatsappNumber] = useState('');
   const [confirmedBooking, setConfirmedBooking] = useState(null);
   const [bookedSlots, setBookedSlots] = useState({});
+  const [doctorSchedule, setDoctorSchedule] = useState({
+    workingDays: [0, 1, 2, 3, 4, 5, 6],
+    startHour: 10,
+    endHour: 17,
+    slotDurationMinutes: 30,
+  });
   const [slotsLoading, setSlotsLoading] = useState(true);
   const [booking, setBooking] = useState(false);
 
@@ -72,6 +79,9 @@ const Appointment = () => {
         if (!active) return;
         if (slotsRes.data.success) {
           setBookedSlots(slotsRes.data.slots_booked || {});
+          if (slotsRes.data.schedule) {
+            setDoctorSchedule(slotsRes.data.schedule);
+          }
         } else {
           toast.error(slotsRes.data.message || 'Unable to load appointment times.');
         }
@@ -93,22 +103,33 @@ const Appointment = () => {
     };
   }, [backendUrl, docId, docInfo]);
 
+  const selectedDayIsWorking = useMemo(() => {
+    const dayObj = days[selectedDay];
+    if (!dayObj) return false;
+    return (doctorSchedule.workingDays || [0, 1, 2, 3, 4, 5, 6]).includes(dayObj.getDay());
+  }, [days, doctorSchedule.workingDays, selectedDay]);
+
   const availableTimes = useMemo(() => {
-    if (!selectedDateKey) return [];
+    if (!selectedDateKey || !selectedDayIsWorking) return [];
     const now = new Date();
     const booked = bookedSlots[selectedDateKey] || [];
+    const startMin = (doctorSchedule.startHour ?? 10) * 60;
+    const endMin = (doctorSchedule.endHour ?? 17) * 60;
+    const step = doctorSchedule.slotDurationMinutes || 30;
 
-    return Array.from({ length: 14 }, (_, index) => {
-      const hour = 10 + Math.floor(index / 2);
-      const minute = index % 2 === 0 ? '00' : '30';
-      return `${String(hour).padStart(2, '0')}:${minute}`;
-    }).filter((time) => {
-      const [hour, minute] = time.split(':').map(Number);
+    const generated = [];
+    for (let m = startMin; m < endMin; m += step) {
+      const hour = Math.floor(m / 60);
+      const minute = m % 60;
+      const time = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
       const slotDateTime = new Date(days[selectedDay]);
       slotDateTime.setHours(hour, minute, 0, 0);
-      return !booked.includes(time) && slotDateTime > now;
-    });
-  }, [bookedSlots, days, selectedDateKey, selectedDay]);
+      if (!booked.includes(time) && slotDateTime > now) {
+        generated.push(time);
+      }
+    }
+    return generated;
+  }, [bookedSlots, days, doctorSchedule, selectedDateKey, selectedDay, selectedDayIsWorking]);
 
   const handleBooking = async () => {
     if (!token) {
@@ -122,7 +143,7 @@ const Appointment = () => {
     try {
       const { data } = await axios.post(
         `${backendUrl}/api/user/book-appointment`,
-        { docId, slotDate: selectedDateKey, slotTime: selectedTime, reason, whatsappNumber },
+        { docId, slotDate: selectedDateKey, slotTime: selectedTime, reason, whatsappNumber, consultationType },
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
@@ -263,25 +284,55 @@ const Appointment = () => {
       </section>
 
       <section className="mt-10 rounded-xl border bg-white p-6 shadow-sm">
-        <h2 className="mb-5 text-xl font-medium text-gray-800">Choose an appointment time</h2>
-        <div className="flex gap-3 overflow-x-auto pb-3">
-          {days.map((day, index) => (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-medium text-gray-800">Choose an appointment time</h2>
+          <div className="inline-flex rounded-full bg-gray-100 p-1 text-xs font-medium">
             <button
-              key={formatDateKey(day)}
               type="button"
-              onClick={() => {
-                setSelectedDay(index);
-                setSelectedTime('');
-              }}
-              aria-pressed={selectedDay === index}
-              className={`flex h-20 min-w-16 flex-col items-center justify-center rounded-full text-sm transition ${
-                selectedDay === index ? 'bg-primary text-white' : 'bg-gray-100 text-gray-800 hover:bg-gray-200'
+              onClick={() => setConsultationType('in-person')}
+              className={`rounded-full px-3.5 py-1.5 transition ${
+                consultationType === 'in-person' ? 'bg-white text-primary shadow-sm' : 'text-gray-600'
               }`}
             >
-              <span>{day.toLocaleDateString(undefined, { weekday: 'short' })}</span>
-              <span className="text-lg font-semibold">{day.getDate()}</span>
+              In-Clinic Visit
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => setConsultationType('video')}
+              className={`rounded-full px-3.5 py-1.5 transition ${
+                consultationType === 'video' ? 'bg-purple-600 text-white shadow-sm' : 'text-gray-600'
+              }`}
+            >
+              Video Consultation
+            </button>
+          </div>
+        </div>
+        <div className="flex gap-3 overflow-x-auto pb-3">
+          {days.map((day, index) => {
+            const isWorking = (doctorSchedule.workingDays || [0, 1, 2, 3, 4, 5, 6]).includes(day.getDay());
+            return (
+              <button
+                key={formatDateKey(day)}
+                type="button"
+                onClick={() => {
+                  setSelectedDay(index);
+                  setSelectedTime('');
+                }}
+                aria-pressed={selectedDay === index}
+                className={`flex h-20 min-w-16 flex-col items-center justify-center rounded-full text-sm transition ${
+                  selectedDay === index
+                    ? 'bg-primary text-white'
+                    : isWorking
+                      ? 'bg-gray-100 text-gray-800 hover:bg-gray-200'
+                      : 'bg-gray-50 text-gray-400 border border-dashed border-gray-200'
+                }`}
+              >
+                <span>{day.toLocaleDateString(undefined, { weekday: 'short' })}</span>
+                <span className="text-lg font-semibold">{day.getDate()}</span>
+                {!isWorking && <span className="text-[9px] uppercase">Off</span>}
+              </button>
+            );
+          })}
         </div>
 
         {slotsLoading ? (
@@ -359,6 +410,12 @@ const Appointment = () => {
                 </strong>
               </span>
               <span>Time: <strong className="text-gray-900">{selectedTime}</strong></span>
+              <span>
+                Mode:{' '}
+                <strong className={consultationType === 'video' ? 'text-purple-700' : 'text-gray-900'}>
+                  {consultationType === 'video' ? 'Video Consultation' : 'In-Clinic Visit'}
+                </strong>
+              </span>
             </div>
           </div>
         )}
@@ -482,6 +539,17 @@ const Appointment = () => {
             </div>
 
             <div className="mt-5 flex flex-col gap-2.5">
+              {confirmedBooking.appointment.consultationType === 'video' &&
+                confirmedBooking.appointment.meetingLink && (
+                  <a
+                    href={confirmedBooking.appointment.meetingLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full rounded-full bg-purple-600 py-2.5 text-center text-sm font-medium text-white hover:bg-purple-700 transition"
+                  >
+                    Open Video Consultation Room
+                  </a>
+                )}
               <a
                 href={confirmedBooking.whatsappUrl}
                 target="_blank"

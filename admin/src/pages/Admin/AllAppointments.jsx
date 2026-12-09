@@ -224,6 +224,11 @@ const AllAppointments = () => {
                         {formatDate(appointment.slotDate)}
                         <br />
                         <span className="text-xs text-gray-500">{appointment.slotTime}</span>
+                        {appointment.consultationType === 'video' && (
+                          <span className="mt-1 block w-fit rounded bg-purple-50 px-1.5 py-0.5 text-[10px] font-semibold text-purple-700">
+                            Video Call
+                          </span>
+                        )}
                       </td>
                       <td className="px-5 py-4">Rs. {appointment.amount}</td>
                       <td className="px-5 py-4">

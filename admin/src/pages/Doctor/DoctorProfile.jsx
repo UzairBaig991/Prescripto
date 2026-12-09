@@ -4,6 +4,16 @@ import { toast } from 'react-toastify';
 import { DoctorContext } from '../../context/DoctorContext';
 import getAssetUrl from '../../utils/imageUrl';
 
+const dayLabels = [
+  { id: 0, label: 'Sun' },
+  { id: 1, label: 'Mon' },
+  { id: 2, label: 'Tue' },
+  { id: 3, label: 'Wed' },
+  { id: 4, label: 'Thu' },
+  { id: 5, label: 'Fri' },
+  { id: 6, label: 'Sat' },
+];
+
 const DoctorProfile = () => {
   const { backendUrl, dToken } = useContext(DoctorContext);
   const [profile, setProfile] = useState(null);
@@ -15,6 +25,10 @@ const DoctorProfile = () => {
   const [about, setAbout] = useState('');
   const [line1, setLine1] = useState('');
   const [line2, setLine2] = useState('');
+  const [workingDays, setWorkingDays] = useState([0, 1, 2, 3, 4, 5, 6]);
+  const [startHour, setStartHour] = useState(10);
+  const [endHour, setEndHour] = useState(17);
+  const [slotDurationMinutes, setSlotDurationMinutes] = useState(30);
 
   // Password change state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -35,6 +49,12 @@ const DoctorProfile = () => {
           setAbout(doc.about || '');
           setLine1(doc.address?.line1 || '');
           setLine2(doc.address?.line2 || '');
+          if (doc.schedule) {
+            setWorkingDays(doc.schedule.workingDays?.length ? doc.schedule.workingDays : [0, 1, 2, 3, 4, 5, 6]);
+            setStartHour(doc.schedule.startHour ?? 10);
+            setEndHour(doc.schedule.endHour ?? 17);
+            setSlotDurationMinutes(doc.schedule.slotDurationMinutes ?? 30);
+          }
         } else {
           toast.error(data.message || 'Unable to load profile.');
         }
@@ -51,8 +71,25 @@ const DoctorProfile = () => {
     };
   }, [backendUrl, dToken]);
 
+  const toggleDay = (dayId) => {
+    setWorkingDays((prev) => {
+      if (prev.includes(dayId)) {
+        if (prev.length === 1) {
+          toast.info('At least one working day is required.');
+          return prev;
+        }
+        return prev.filter((d) => d !== dayId);
+      }
+      return [...prev, dayId].sort();
+    });
+  };
+
   const handleSave = async (event) => {
     event.preventDefault();
+    if (Number(endHour) <= Number(startHour)) {
+      toast.error('End hour must be later than start hour.');
+      return;
+    }
     setSaving(true);
     try {
       const { data } = await axios.patch(
@@ -62,6 +99,12 @@ const DoctorProfile = () => {
           available,
           about,
           address: { line1, line2 },
+          schedule: {
+            workingDays,
+            startHour: Number(startHour),
+            endHour: Number(endHour),
+            slotDurationMinutes: Number(slotDurationMinutes),
+          },
         },
         { headers: { dtoken: dToken } }
       );
@@ -192,6 +235,77 @@ const DoctorProfile = () => {
             required
             className="mt-1 w-full rounded-lg border px-3 py-2"
           />
+        </div>
+
+        <div className="border-t pt-5 space-y-4 text-sm">
+          <div>
+            <h3 className="font-semibold text-gray-800">Weekly Schedule &amp; Slot Duration</h3>
+            <p className="text-xs text-gray-500">Control which days and time slots patients can book.</p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {dayLabels.map((day) => {
+              const active = workingDays.includes(day.id);
+              return (
+                <button
+                  key={day.id}
+                  type="button"
+                  onClick={() => toggleDay(day.id)}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium border transition ${
+                    active
+                      ? 'border-primary bg-primary text-white'
+                      : 'border-gray-200 bg-gray-50 text-gray-600 hover:bg-gray-100'
+                  }`}
+                >
+                  {day.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <label className="block text-gray-700">
+              Start Hour
+              <select
+                value={startHour}
+                onChange={(e) => setStartHour(Number(e.target.value))}
+                className="mt-1 w-full rounded-lg border px-3 py-2"
+              >
+                {Array.from({ length: 15 }, (_, i) => i + 6).map((h) => (
+                  <option key={h} value={h}>
+                    {String(h).padStart(2, '0')}:00
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-gray-700">
+              End Hour
+              <select
+                value={endHour}
+                onChange={(e) => setEndHour(Number(e.target.value))}
+                className="mt-1 w-full rounded-lg border px-3 py-2"
+              >
+                {Array.from({ length: 16 }, (_, i) => i + 8).map((h) => (
+                  <option key={h} value={h}>
+                    {String(h).padStart(2, '0')}:00
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-gray-700">
+              Slot Duration
+              <select
+                value={slotDurationMinutes}
+                onChange={(e) => setSlotDurationMinutes(Number(e.target.value))}
+                className="mt-1 w-full rounded-lg border px-3 py-2"
+              >
+                <option value={15}>15 minutes</option>
+                <option value={20}>20 minutes</option>
+                <option value={30}>30 minutes</option>
+                <option value={60}>60 minutes</option>
+              </select>
+            </label>
+          </div>
         </div>
 
         <button

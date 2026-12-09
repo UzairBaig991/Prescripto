@@ -1,5 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
+import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'react-toastify';
+import { AppContext } from '../Context/AppContext';
 
 const getBmiCategory = (bmi) => {
   if (bmi < 18.5) return { label: 'Underweight', color: 'text-blue-700 bg-blue-50 border-blue-200' };
@@ -10,6 +13,78 @@ const getBmiCategory = (bmi) => {
 
 const HealthTools = () => {
   const navigate = useNavigate();
+  const { token, backendUrl } = useContext(AppContext);
+
+  // Persisted Patient Vitals Log state
+  const [vitals, setVitals] = useState([]);
+  const [vitalsLoading, setVitalsLoading] = useState(false);
+  const [savingVital, setSavingVital] = useState(false);
+  const [vitalForm, setVitalForm] = useState({
+    systolic: '',
+    diastolic: '',
+    heartRate: '',
+    bloodSugar: '',
+    weightKg: '',
+    notes: '',
+  });
+
+  useEffect(() => {
+    if (!token) {
+      setVitals([]);
+      return;
+    }
+    let active = true;
+    setVitalsLoading(true);
+    axios
+      .get(`${backendUrl}/api/user/vitals`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then(({ data }) => {
+        if (active && data.success) setVitals(data.vitals || []);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setVitalsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [backendUrl, token]);
+
+  const handleAddVital = async (event) => {
+    event.preventDefault();
+    setSavingVital(true);
+    try {
+      const { data } = await axios.post(`${backendUrl}/api/user/vitals`, vitalForm, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (data.success && data.vital) {
+        setVitals((prev) => [data.vital, ...prev]);
+        setVitalForm({ systolic: '', diastolic: '', heartRate: '', bloodSugar: '', weightKg: '', notes: '' });
+        toast.success('Vitals recorded.');
+      } else {
+        toast.error(data.message || 'Unable to save vitals.');
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Unable to save vitals.');
+    } finally {
+      setSavingVital(false);
+    }
+  };
+
+  const handleDeleteVital = async (id) => {
+    try {
+      const { data } = await axios.delete(`${backendUrl}/api/user/vitals/${id}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (data.success) {
+        setVitals((prev) => prev.filter((item) => item._id !== id));
+        toast.success('Record removed.');
+      }
+    } catch {
+      toast.error('Unable to delete record.');
+    }
+  };
 
   // BMI Calculator state
   const [heightCm, setHeightCm] = useState('170');
@@ -170,6 +245,130 @@ const HealthTools = () => {
             <p className="mt-1 text-red-700">140+ / 90 or higher</p>
           </div>
         </div>
+      </div>
+
+      {/* Persisted Patient Vitals Log */}
+      <div className="mt-8 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-semibold text-gray-900">My Health &amp; Vitals Log</h2>
+            <p className="text-xs text-gray-500">
+              Track blood pressure, heart rate, blood sugar, and weight securely in your account.
+            </p>
+          </div>
+          {!token && (
+            <button
+              type="button"
+              onClick={() => navigate('/login')}
+              className="rounded-full border border-primary px-4 py-1.5 text-xs font-medium text-primary hover:bg-indigo-50"
+            >
+              Sign in to save logs
+            </button>
+          )}
+        </div>
+
+        {token && (
+          <>
+            <form onSubmit={handleAddVital} className="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-6 text-xs">
+              <input
+                type="number"
+                min="50"
+                max="260"
+                placeholder="Systolic (mmHg)"
+                value={vitalForm.systolic}
+                onChange={(e) => setVitalForm((f) => ({ ...f, systolic: e.target.value }))}
+                className="rounded-lg border px-3 py-2"
+              />
+              <input
+                type="number"
+                min="30"
+                max="180"
+                placeholder="Diastolic (mmHg)"
+                value={vitalForm.diastolic}
+                onChange={(e) => setVitalForm((f) => ({ ...f, diastolic: e.target.value }))}
+                className="rounded-lg border px-3 py-2"
+              />
+              <input
+                type="number"
+                min="30"
+                max="220"
+                placeholder="Heart Rate (bpm)"
+                value={vitalForm.heartRate}
+                onChange={(e) => setVitalForm((f) => ({ ...f, heartRate: e.target.value }))}
+                className="rounded-lg border px-3 py-2"
+              />
+              <input
+                type="number"
+                min="20"
+                max="600"
+                placeholder="Blood Sugar (mg/dL)"
+                value={vitalForm.bloodSugar}
+                onChange={(e) => setVitalForm((f) => ({ ...f, bloodSugar: e.target.value }))}
+                className="rounded-lg border px-3 py-2"
+              />
+              <input
+                type="number"
+                step="0.1"
+                min="10"
+                max="350"
+                placeholder="Weight (kg)"
+                value={vitalForm.weightKg}
+                onChange={(e) => setVitalForm((f) => ({ ...f, weightKg: e.target.value }))}
+                className="rounded-lg border px-3 py-2"
+              />
+              <button
+                type="submit"
+                disabled={savingVital}
+                className="rounded-lg bg-primary px-4 py-2 font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+              >
+                {savingVital ? 'Saving…' : 'Log Vitals'}
+              </button>
+            </form>
+
+            {vitalsLoading ? (
+              <p className="mt-5 text-xs text-gray-500">Loading your vitals history…</p>
+            ) : vitals.length === 0 ? (
+              <p className="mt-5 text-xs text-gray-500">No vitals logged yet. Add your first reading above.</p>
+            ) : (
+              <div className="mt-5 overflow-x-auto">
+                <table className="w-full min-w-[540px] text-left text-xs">
+                  <thead className="bg-gray-50 uppercase text-gray-500">
+                    <tr>
+                      <th className="px-3 py-2">Date</th>
+                      <th className="px-3 py-2">Blood Pressure</th>
+                      <th className="px-3 py-2">Heart Rate</th>
+                      <th className="px-3 py-2">Blood Sugar</th>
+                      <th className="px-3 py-2">Weight</th>
+                      <th className="px-3 py-2"></th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {vitals.map((v) => (
+                      <tr key={v._id} className="text-gray-700">
+                        <td className="px-3 py-2.5">{new Date(v.recordedAt || v.createdAt).toLocaleString()}</td>
+                        <td className="px-3 py-2.5 font-medium">
+                          {v.systolic && v.diastolic ? `${v.systolic}/${v.diastolic} mmHg` : '—'}
+                        </td>
+                        <td className="px-3 py-2.5">{v.heartRate ? `${v.heartRate} bpm` : '—'}</td>
+                        <td className="px-3 py-2.5">{v.bloodSugar ? `${v.bloodSugar} mg/dL` : '—'}</td>
+                        <td className="px-3 py-2.5">{v.weightKg ? `${v.weightKg} kg` : '—'}</td>
+                        <td className="px-3 py-2.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteVital(v._id)}
+                            className="text-red-500 hover:underline"
+                          >
+                            Remove
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        )}
       </div>
 
       <div className="mt-10 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">

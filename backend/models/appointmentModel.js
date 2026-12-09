@@ -12,6 +12,8 @@ const appointmentSchema = new mongoose.Schema({
   cancelled: { type: Boolean, default: false },
   payment: { type: Boolean, default: false },
   isCompleted: { type: Boolean, default: false },
+  consultationType: { type: String, enum: ["in-person", "video"], default: "in-person" },
+  meetingLink: { type: String, default: "" },
   reason: { type: String, default: "", maxlength: 500 },
   prescription: {
     diagnosis: { type: String, default: "" },

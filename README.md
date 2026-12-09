@@ -8,7 +8,9 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 - Patient registration, sign-in, password change, and editable profile with photo upload + **Medical Information** (blood group, allergies, chronic conditions, emergency contact)
 - Hero quick search bar + Doctor directory with **real-time search**, **speciality filter**, **availability filter**, **saved-only filter**, and **sorting** (rating, fee, experience)
 - **Saved / Favorite Doctors** bookmarking with a dedicated `/saved-doctors` page
-- Appointment booking with live 7-day slot availability and optional **reason / symptoms** note
+- Appointment booking with **In-Clinic vs Video Teleconsultation** mode (auto-generated Jitsi video room link), live 7-day dynamic slot availability based on each doctor's custom schedule, optional **reason / symptoms** note, and **one-click WhatsApp booking confirmation**
+- **Persisted Health & Vitals Log** (`/health-tools`): log Blood Pressure, Heart Rate, Blood Sugar, and Weight in MongoDB alongside BMI & Daily Hydration calculators and a BP reference guide
+- **Light / Dark Theme Toggle** persisted in `localStorage`
 - **In-App Notifications Center** (bell dropdown in navbar with unread badge and mark-all-read for bookings, reschedules, cancellations, reminders, and issued prescriptions)
 - Full **Appointment History** with status & **Prescriptions** tabs (`Upcoming`, `Completed`, `Prescriptions`, `Cancelled`, `All`)
 - **One-click Rescheduling** with live slot availability and cancellation
@@ -26,7 +28,7 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 - **Patients Directory** with search, blood group / allergy badges, emergency contacts, and visit counts
 - **Support Inquiries Inbox** to view and resolve messages submitted from the patient Contact Us page
 - **Doctor Management** (add, edit, search, delete, toggle availability)
-- **Doctor Portal**: personal dashboard (earnings, visits, unique patients, average rating), appointment list with **patient blood-group & allergy alerts** and **WhatsApp Patient Reminders**, **Complete & Issue Digital Prescription** workflow, editable doctor profile, and password change
+- **Doctor Portal**: personal dashboard (earnings, visits, unique patients, average rating), appointment list with **patient blood-group & allergy alerts**, **Join Video** teleconsultation links, **WhatsApp & Email Patient Reminders**, **Complete & Issue Digital Prescription** workflow, **Weekly Schedule & Slot Duration Editor** (working days, start/end hours, 15/20/30/60 min slots), editable doctor profile, and password change
 
 ### Backend API (`backend/`)
 - Express + MongoDB (Mongoose) REST API with JWT authentication (`authUser`, `authAdmin`, `authDoctor`)

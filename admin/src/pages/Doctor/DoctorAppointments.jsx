@@ -249,6 +249,11 @@ const DoctorAppointments = () => {
                         {formatDate(appointment.slotDate)}
                         <br />
                         <span className="text-xs text-gray-500">{appointment.slotTime}</span>
+                        {appointment.consultationType === 'video' && (
+                          <span className="mt-1 block w-fit rounded bg-purple-50 px-1.5 py-0.5 text-[10px] font-semibold text-purple-700">
+                            Video Call
+                          </span>
+                        )}
                       </td>
                       <td className="px-5 py-4 max-w-xs">
                         <p className="text-xs text-gray-600 line-clamp-2">
@@ -273,6 +278,16 @@ const DoctorAppointments = () => {
                         <div className="flex flex-wrap gap-2">
                           {status === 'Upcoming' && (
                             <>
+                              {appointment.consultationType === 'video' && appointment.meetingLink && (
+                                <a
+                                  href={appointment.meetingLink}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="rounded bg-purple-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-purple-700"
+                                >
+                                  Join Video
+                                </a>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => openPrescriptionModal(appointment)}
