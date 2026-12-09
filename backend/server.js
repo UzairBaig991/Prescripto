@@ -76,7 +76,18 @@ app.use((err, req, res, next) => {
 const startServer = async () => {
   const port = validateServerConfig();
   await connectDB();
-  app.listen(port, () => console.log(`Server started on port ${port}`));
+  const server = app.listen(port, () => console.log(`Server started on port ${port}`));
+
+  const shutdown = async (signal) => {
+    console.log(`${signal} received. Closing server and database connection…`);
+    server.close(async () => {
+      await mongoose.connection.close();
+      process.exit(0);
+    });
+  };
+
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
 };
 
 startServer().catch((error) => {
