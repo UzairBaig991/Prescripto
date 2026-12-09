@@ -16,6 +16,7 @@ const Login = () => {
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [loading, setLoading] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const onSubmitHandler = async (event)=>{
    event.preventDefault()
 
@@ -71,8 +72,13 @@ const Login = () => {
     </div>
     
     <div className='w-full'>
-      <p>Password</p>
-      <input className='border border-zinc-300 rounded w-full p-2 mt-1' type="password" minLength={state === 'Sign Up' ? 8 : undefined} autoComplete={state === 'Sign Up' ? 'new-password' : 'current-password'} onChange={(e) => setPassword(e.target.value)} value={password} required />
+      <div className='flex items-center justify-between'>
+        <p>Password</p>
+        <button type='button' onClick={() => setShowPassword((prev) => !prev)} className='text-xs text-primary hover:underline'>
+          {showPassword ? 'Hide' : 'Show'}
+        </button>
+      </div>
+      <input className='border border-zinc-300 rounded w-full p-2 mt-1' type={showPassword ? 'text' : 'password'} minLength={state === 'Sign Up' ? 8 : undefined} autoComplete={state === 'Sign Up' ? 'new-password' : 'current-password'} onChange={(e) => setPassword(e.target.value)} value={password} required />
     </div>
     
     <button type='submit' disabled={loading} className='bg-primary text-white w-full py-2 rounded-md text-base disabled:cursor-not-allowed disabled:opacity-60'>{loading ? 'Please wait…' : state === 'Sign Up' ? "Create Account" : "Login"} </button>
