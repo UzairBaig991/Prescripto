@@ -29,3 +29,16 @@ body {
     @apply text-white bg-primary;
   }
 }
+
+@media print {
+  header,
+  footer,
+  nav,
+  button,
+  a {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}
