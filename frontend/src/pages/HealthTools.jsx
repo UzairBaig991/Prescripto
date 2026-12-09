@@ -149,6 +149,29 @@ const HealthTools = () => {
         </div>
       </div>
 
+      <div className="mt-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+        <h2 className="text-lg font-semibold text-gray-900">Blood Pressure Reference Guide</h2>
+        <p className="mt-1 text-xs text-gray-500">General adult blood pressure categories (mmHg) for quick reference before a checkup.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+          <div className="rounded-xl border border-green-200 bg-green-50/70 p-3.5">
+            <p className="font-semibold text-green-800">Normal</p>
+            <p className="mt-1 text-green-700">Below 120 / 80</p>
+          </div>
+          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5">
+            <p className="font-semibold text-amber-800">Elevated</p>
+            <p className="mt-1 text-amber-700">120–129 / below 80</p>
+          </div>
+          <div className="rounded-xl border border-orange-200 bg-orange-50/70 p-3.5">
+            <p className="font-semibold text-orange-800">High (Stage 1)</p>
+            <p className="mt-1 text-orange-700">130–139 / 80–89</p>
+          </div>
+          <div className="rounded-xl border border-red-200 bg-red-50/70 p-3.5">
+            <p className="font-semibold text-red-800">High (Stage 2)</p>
+            <p className="mt-1 text-red-700">140+ / 90 or higher</p>
+          </div>
+        </div>
+      </div>
+
       <div className="mt-10 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h3 className="font-semibold text-gray-900">Want personalized guidance from a doctor?</h3>
