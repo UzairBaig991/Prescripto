@@ -6,7 +6,7 @@ import { assets } from '../assets/assets_frontend/assets';
 
 const TopDoctors = () => {
   const navigate = useNavigate();
-  const { doctors, currencySymbol, backendUrl = 'http://localhost:4000' } = useContext(AppContext);
+  const { doctors, doctorsLoading, getDoctorsData, currencySymbol, backendUrl = 'http://localhost:4000' } = useContext(AppContext);
 
   return (
     <div className="flex flex-col items-center gap-4 my-16 text-gray-900 md:mx-10">
@@ -14,8 +14,26 @@ const TopDoctors = () => {
       <p className="sm:w-1/3 text-center text-sm text-gray-600">
         Simply browse through our extensive list of trusted doctors.
       </p>
-      <div className="w-full grid grid-cols-auto gap-4 pt-5 gap-y-6 px-3 sm:px-0">
-        {doctors.slice(0, 10).map((item) => (
+      {doctorsLoading ? (
+        <div className="w-full grid grid-cols-auto gap-4 pt-5 px-3 sm:px-0">
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} className="h-64 rounded-xl border bg-gray-100 animate-pulse" />
+          ))}
+        </div>
+      ) : doctors.length === 0 ? (
+        <div className="my-6 rounded-xl border border-dashed border-gray-300 px-8 py-10 text-center">
+          <p className="text-sm text-gray-600">No doctors available yet.</p>
+          <button
+            type="button"
+            onClick={getDoctorsData}
+            className="mt-3 text-sm font-medium text-primary hover:underline"
+          >
+            Refresh doctors
+          </button>
+        </div>
+      ) : (
+        <div className="w-full grid grid-cols-auto gap-4 pt-5 gap-y-6 px-3 sm:px-0">
+          {doctors.slice(0, 10).map((item) => (
           <div
             onClick={() => {
               navigate(`/appointment/${item._id}`);
@@ -56,8 +74,9 @@ const TopDoctors = () => {
               )}
             </div>
           </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
       <button
         type="button"
         onClick={() => {
