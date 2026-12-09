@@ -27,6 +27,8 @@ const Appointment = () => {
   const [selectedTime, setSelectedTime] = useState('');
   const [consultationType, setConsultationType] = useState('in-person');
   const [reason, setReason] = useState('');
+  const [patientName, setPatientName] = useState('');
+  const [patientEmail, setPatientEmail] = useState('');
   const [whatsappNumber, setWhatsappNumber] = useState('');
   const [confirmedBooking, setConfirmedBooking] = useState(null);
   const [bookedSlots, setBookedSlots] = useState({});
@@ -48,11 +50,13 @@ const Appointment = () => {
   const docInfo = doctors.find((doctor) => doctor._id === docId);
 
   useEffect(() => {
+    if (userProfile?.name && !patientName) setPatientName(userProfile.name);
+    if (userProfile?.email && !patientEmail) setPatientEmail(userProfile.email);
     if (userProfile?.phone && !whatsappNumber) {
       const normalized = normalizeWhatsAppPhone(userProfile.phone);
       if (normalized) setWhatsappNumber(userProfile.phone);
     }
-  }, [userProfile?.phone]);
+  }, [userProfile?.name, userProfile?.email, userProfile?.phone]);
 
   const days = useMemo(
     () =>
@@ -143,7 +147,16 @@ const Appointment = () => {
     try {
       const { data } = await axios.post(
         `${backendUrl}/api/user/book-appointment`,
-        { docId, slotDate: selectedDateKey, slotTime: selectedTime, reason, whatsappNumber, consultationType },
+        {
+          docId,
+          slotDate: selectedDateKey,
+          slotTime: selectedTime,
+          reason,
+          patientName,
+          patientEmail,
+          whatsappNumber,
+          consultationType,
+        },
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
@@ -152,15 +165,22 @@ const Appointment = () => {
         return;
       }
 
-      toast.success('Appointment booked successfully.');
+      toast.success(
+        data.emailSent
+          ? `Appointment booked! Confirmation email sent to ${data.emailRecipient}.`
+          : 'Appointment booked successfully.'
+      );
       setBookedSlots((prev) => ({
         ...prev,
         [selectedDateKey]: [...(prev[selectedDateKey] || []), selectedTime],
       }));
       const apptObj = data.appointment || {
+        bookingRef: data.bookingRef || '',
         docData: docInfo,
+        userData: { name: patientName, email: patientEmail, phone: whatsappNumber },
         slotDate: selectedDateKey,
         slotTime: selectedTime,
+        consultationType,
         amount: docInfo.fees,
         reason,
       };
@@ -170,6 +190,9 @@ const Appointment = () => {
         buildWhatsAppUrl(formatAppointmentSummaryText(apptObj, currencySymbol), normalizedWa);
       setConfirmedBooking({
         appointment: apptObj,
+        bookingRef: data.bookingRef || apptObj.bookingRef || '',
+        emailSent: Boolean(data.emailSent),
+        emailRecipient: data.emailRecipient || patientEmail || userProfile?.email || '',
         whatsappUrl: waUrl,
         whatsappPhone: normalizedWa,
         autoSent: Boolean(data.whatsappAutoSent),
@@ -363,7 +386,54 @@ const Appointment = () => {
           </p>
         )}
 
-        <div className="mt-6 max-w-xl space-y-4">
+        <div className="mt-6 max-w-2xl space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="booking-name" className="block text-sm font-medium text-gray-700">
+                Patient Name
+              </label>
+              <input
+                id="booking-name"
+                type="text"
+                value={patientName}
+                onChange={(e) => setPatientName(e.target.value)}
+                placeholder="Full name"
+                className="mt-1.5 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="booking-email" className="block text-sm font-medium text-gray-700">
+                Email Address (for Confirmation Form)
+              </label>
+              <input
+                id="booking-email"
+                type="email"
+                value={patientEmail}
+                onChange={(e) => setPatientEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="mt-1.5 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="booking-whatsapp" className="block text-sm font-medium text-gray-700">
+              Phone / WhatsApp Number (for Confirmation)
+            </label>
+            <input
+              id="booking-whatsapp"
+              type="tel"
+              value={whatsappNumber}
+              onChange={(e) => setWhatsappNumber(e.target.value)}
+              placeholder="e.g. 0300-1234567 or +923001234567"
+              className="mt-1.5 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none"
+            />
+            <p className="mt-1 text-xs text-gray-500">
+              Your full booking confirmation form is automatically emailed and ready to send to this WhatsApp number.
+            </p>
+          </div>
+
           <div>
             <label htmlFor="visit-reason" className="block text-sm font-medium text-gray-700">
               Reason for visit / Symptoms (optional)
@@ -377,23 +447,6 @@ const Appointment = () => {
               placeholder="Briefly share symptoms or questions for the doctor…"
               className="mt-1.5 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none"
             />
-          </div>
-
-          <div>
-            <label htmlFor="booking-whatsapp" className="block text-sm font-medium text-gray-700">
-              WhatsApp Number for Confirmation (optional)
-            </label>
-            <input
-              id="booking-whatsapp"
-              type="tel"
-              value={whatsappNumber}
-              onChange={(e) => setWhatsappNumber(e.target.value)}
-              placeholder="e.g. 0300-1234567 or +923001234567"
-              className="mt-1.5 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none"
-            />
-            <p className="mt-1 text-xs text-gray-500">
-              After confirming, you can send your booking details directly to this WhatsApp number in one click.
-            </p>
           </div>
         </div>
 
@@ -501,44 +554,116 @@ const Appointment = () => {
 
       <RelatedDoctor docId={docId} speciality={docInfo.speciality} />
 
-      {/* Booking Confirmed Modal with One-Click WhatsApp & Calendar */}
+      {/* Official Printable Appointment Confirmation Form Modal */}
       {confirmedBooking && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-green-100 text-lg text-green-700">
-                ✓
-              </span>
-              <div>
-                <h2 className="text-lg font-semibold text-gray-900">Appointment Confirmed!</h2>
-                <p className="text-xs text-gray-500">
-                  {confirmedBooking.autoSent
-                    ? 'Details sent to your WhatsApp & email.'
-                    : 'Your slot is reserved. Send details to WhatsApp or Calendar below.'}
-                </p>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl my-auto">
+            <div className="flex items-start justify-between gap-3 border-b pb-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-100 text-lg text-green-700">
+                  ✓
+                </span>
+                <div>
+                  <h2 className="text-lg font-semibold text-gray-900">Appointment Confirmation Form</h2>
+                  <p className="text-xs text-gray-500">Prescripto Healthcare · Status: Confirmed</p>
+                </div>
               </div>
+              {confirmedBooking.bookingRef && (
+                <span className="rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-primary">
+                  {confirmedBooking.bookingRef}
+                </span>
+              )}
             </div>
 
-            <div className="mt-4 rounded-xl bg-gray-50 p-4 text-sm text-gray-700 space-y-1">
-              <p>
-                Doctor: <strong className="text-gray-900">{confirmedBooking.appointment.docData?.name}</strong>
-              </p>
-              <p>
-                Date &amp; Time:{' '}
-                <strong className="text-gray-900">
-                  {confirmedBooking.appointment.slotDate} at {confirmedBooking.appointment.slotTime}
-                </strong>
-              </p>
-              <p>
-                Fee:{' '}
-                <strong className="text-gray-900">
-                  {currencySymbol} {confirmedBooking.appointment.amount}
-                </strong>{' '}
-                (Pay at clinic)
-              </p>
+            {/* Live Delivery Status Pills */}
+            <div className="mt-3 flex flex-wrap gap-2 text-xs">
+              {confirmedBooking.emailSent ? (
+                <span className="rounded-full bg-green-50 border border-green-200 px-3 py-1 font-medium text-green-700">
+                  ✓ Confirmation Email Sent to {confirmedBooking.emailRecipient}
+                </span>
+              ) : (
+                <span className="rounded-full bg-gray-100 px-3 py-1 text-gray-600">
+                  Email copy: {confirmedBooking.emailRecipient || 'Not provided'}
+                </span>
+              )}
+              {confirmedBooking.autoSent && (
+                <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 font-medium text-emerald-700">
+                  ✓ Sent to WhatsApp Automatically
+                </span>
+              )}
             </div>
 
-            <div className="mt-5 flex flex-col gap-2.5">
+            {/* Complete Structured Confirmation Form */}
+            <div className="mt-4 overflow-hidden rounded-xl border border-gray-200 text-xs sm:text-sm">
+              <dl className="divide-y divide-gray-200">
+                <div className="grid grid-cols-3 bg-gray-50 px-4 py-2.5">
+                  <dt className="font-medium text-gray-500">Patient Name</dt>
+                  <dd className="col-span-2 font-medium text-gray-900">
+                    {confirmedBooking.appointment.userData?.name || 'Patient'}
+                  </dd>
+                </div>
+                <div className="grid grid-cols-3 px-4 py-2.5">
+                  <dt className="font-medium text-gray-500">Email</dt>
+                  <dd className="col-span-2 text-gray-800 break-all">
+                    {confirmedBooking.appointment.userData?.email || '—'}
+                  </dd>
+                </div>
+                <div className="grid grid-cols-3 bg-gray-50 px-4 py-2.5">
+                  <dt className="font-medium text-gray-500">Phone / WA</dt>
+                  <dd className="col-span-2 text-gray-800">
+                    {confirmedBooking.appointment.userData?.phone || 'Not provided'}
+                  </dd>
+                </div>
+                <div className="grid grid-cols-3 px-4 py-2.5">
+                  <dt className="font-medium text-gray-500">Doctor</dt>
+                  <dd className="col-span-2 font-medium text-gray-900">
+                    {confirmedBooking.appointment.docData?.name} ({confirmedBooking.appointment.docData?.speciality})
+                  </dd>
+                </div>
+                <div className="grid grid-cols-3 bg-gray-50 px-4 py-2.5">
+                  <dt className="font-medium text-gray-500">Date &amp; Time</dt>
+                  <dd className="col-span-2 font-semibold text-primary">
+                    {confirmedBooking.appointment.slotDate} at {confirmedBooking.appointment.slotTime}
+                  </dd>
+                </div>
+                <div className="grid grid-cols-3 px-4 py-2.5">
+                  <dt className="font-medium text-gray-500">Mode</dt>
+                  <dd className="col-span-2 text-gray-800">
+                    {confirmedBooking.appointment.consultationType === 'video'
+                      ? 'Video Consultation (Online)'
+                      : 'In-Clinic Visit'}
+                  </dd>
+                </div>
+                {(confirmedBooking.appointment.docData?.address?.line1 ||
+                  confirmedBooking.appointment.docData?.address?.line2) && (
+                  <div className="grid grid-cols-3 bg-gray-50 px-4 py-2.5">
+                    <dt className="font-medium text-gray-500">Clinic</dt>
+                    <dd className="col-span-2 text-gray-800">
+                      {[
+                        confirmedBooking.appointment.docData?.address?.line1,
+                        confirmedBooking.appointment.docData?.address?.line2,
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
+                    </dd>
+                  </div>
+                )}
+                <div className="grid grid-cols-3 px-4 py-2.5">
+                  <dt className="font-medium text-gray-500">Fee</dt>
+                  <dd className="col-span-2 font-semibold text-gray-900">
+                    {currencySymbol} {confirmedBooking.appointment.amount} (Pay at clinic)
+                  </dd>
+                </div>
+                <div className="grid grid-cols-3 bg-gray-50 px-4 py-2.5">
+                  <dt className="font-medium text-gray-500">Reason</dt>
+                  <dd className="col-span-2 text-gray-800">
+                    {confirmedBooking.appointment.reason || 'General consultation'}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className="mt-5 flex flex-col gap-2">
               {confirmedBooking.appointment.consultationType === 'video' &&
                 confirmedBooking.appointment.meetingLink && (
                   <a
@@ -557,17 +682,26 @@ const Appointment = () => {
                 className="w-full rounded-full bg-[#25D366] py-2.5 text-center text-sm font-medium text-white hover:bg-[#1ebe5d] transition"
               >
                 {confirmedBooking.whatsappPhone
-                  ? `Send Details to WhatsApp (+${confirmedBooking.whatsappPhone})`
-                  : 'Send Details via WhatsApp'}
+                  ? `Send Confirmation Form to WhatsApp (+${confirmedBooking.whatsappPhone})`
+                  : 'Send Confirmation Form via WhatsApp'}
               </a>
-              <a
-                href={buildGoogleCalendarUrl(confirmedBooking.appointment)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full rounded-full border border-gray-300 py-2.5 text-center text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
-              >
-                Add to Google Calendar
-              </a>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="rounded-full border border-gray-300 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                >
+                  Print / Save Form
+                </button>
+                <a
+                  href={buildGoogleCalendarUrl(confirmedBooking.appointment)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-full border border-gray-300 py-2 text-center text-xs font-medium text-gray-700 hover:bg-gray-50"
+                >
+                  Add to Calendar
+                </a>
+              </div>
               <button
                 type="button"
                 onClick={() => {

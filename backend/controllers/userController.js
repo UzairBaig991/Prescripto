@@ -202,11 +202,25 @@ const updateProfile = async (req, res) => {
 // API to book appointment
 const bookAppointment = async (req, res) => {
   try {
-    const { docId, slotDate, slotTime, reason = '', whatsappNumber = '', consultationType = 'in-person' } = req.body;
+    const {
+      docId,
+      slotDate,
+      slotTime,
+      reason = '',
+      whatsappNumber = '',
+      patientEmail = '',
+      patientName = '',
+      consultationType = 'in-person',
+    } = req.body;
     const normalizedType = consultationType === 'video' ? 'video' : 'in-person';
 
     if (!mongoose.Types.ObjectId.isValid(docId)) {
       return res.status(400).json({ success: false, message: 'Invalid doctor' });
+    }
+
+    const confirmationEmail = String(patientEmail || '').trim().toLowerCase();
+    if (confirmationEmail && !validator.isEmail(confirmationEmail)) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid confirmation email address' });
     }
 
     const doctorRecord = await doctorModel.findById(docId).select('available schedule');
@@ -245,17 +259,30 @@ const bookAppointment = async (req, res) => {
     const doctorSnapshot = docData.toObject();
     delete doctorSnapshot.slots_booked;
 
+    const bookingRef = `PRS-${slotDate.replace(/-/g, '')}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
     const meetingLink =
       normalizedType === 'video'
         ? `https://meet.jit.si/Prescripto-${crypto.randomBytes(6).toString('hex')}`
         : '';
 
+    const effectiveName = String(patientName || '').trim() || userData.name;
+    const effectiveEmail = confirmationEmail || userData.email;
+    const effectivePhone = String(whatsappNumber || '').trim() || userData.phone || '';
+
+    const patientSnapshot = {
+      ...userData.toObject(),
+      name: effectiveName,
+      email: effectiveEmail,
+      phone: effectivePhone,
+    };
+
     let savedAppointment;
     try {
       const newAppointment = new appointmentModel({
+        bookingRef,
         userId: req.userId,
         docId,
-        userData,
+        userData: patientSnapshot,
         docData: doctorSnapshot,
         amount: docData.fees,
         slotTime,
@@ -271,18 +298,44 @@ const bookAppointment = async (req, res) => {
       throw error;
     }
 
-    const targetWhatsAppPhone = String(whatsappNumber || userData.phone || '').trim();
-    const waMessage = `Prescripto Appointment Confirmed!\nDoctor: ${docData.name} (${docData.speciality})\nDate: ${slotDate}\nTime: ${slotTime}\nFee: Rs. ${docData.fees} (Pay at clinic)${reason ? `\nReason: ${String(reason).trim()}` : ''}`;
+    const clinicAddress = [docData.address?.line1, docData.address?.line2].filter(Boolean).join(', ');
+    const waMessage = [
+      '*PRESCRIPTO APPOINTMENT CONFIRMATION*',
+      `Booking Ref: ${bookingRef}`,
+      'Status: Confirmed',
+      '',
+      `Patient: ${effectiveName}`,
+      `Email: ${effectiveEmail}`,
+      effectivePhone ? `Phone: ${effectivePhone}` : null,
+      '',
+      `Doctor: ${docData.name} (${docData.speciality})`,
+      `Date: ${slotDate}`,
+      `Time: ${slotTime}`,
+      `Mode: ${normalizedType === 'video' ? 'Video Consultation' : 'In-Clinic Visit'}`,
+      meetingLink ? `Video Link: ${meetingLink}` : null,
+      clinicAddress ? `Clinic: ${clinicAddress}` : null,
+      `Fee: Rs. ${docData.fees} (Pay at clinic)`,
+      reason ? `Reason: ${String(reason).trim()}` : null,
+    ]
+      .filter((line) => line !== null)
+      .join('\n');
 
-    sendAppointmentConfirmationEmail(savedAppointment).catch(() => {});
-    const waResult = await sendWhatsAppMessage(targetWhatsAppPhone, waMessage).catch(() => ({
-      sent: false,
-      mode: 'deep_link',
-      deepLink: '',
-    }));
+    const [emailResult, waResult] = await Promise.all([
+      sendAppointmentConfirmationEmail(savedAppointment).catch((err) => ({
+        sent: false,
+        skipped: false,
+        reason: err.message,
+      })),
+      sendWhatsAppMessage(effectivePhone, waMessage).catch(() => ({
+        sent: false,
+        mode: 'deep_link',
+        deepLink: '',
+      })),
+    ]);
+
     createNotification(
       req.userId,
-      'Appointment Booked',
+      `Appointment Booked (${bookingRef})`,
       `Confirmed with ${docData.name} on ${slotDate} at ${slotTime}.`,
       'booking'
     );
@@ -291,6 +344,9 @@ const bookAppointment = async (req, res) => {
       success: true,
       message: 'Appointment booked',
       appointment: savedAppointment,
+      bookingRef,
+      emailSent: Boolean(emailResult?.sent),
+      emailRecipient: effectiveEmail,
       whatsappLink: waResult?.deepLink || '',
       whatsappAutoSent: Boolean(waResult?.sent),
     });

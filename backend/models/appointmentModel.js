@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 
 const appointmentSchema = new mongoose.Schema({
+  bookingRef: { type: String, default: "", index: true },
   userId: { type: String, required: true, index: true },
   docId: { type: String, required: true, index: true },
   slotDate: { type: String, required: true },

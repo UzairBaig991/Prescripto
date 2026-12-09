@@ -91,24 +91,86 @@ const sendPatientWelcomeEmail = async (userEmail, userName) =>
 const sendAppointmentConfirmationEmail = async (appointment) => {
   const email = appointment?.userData?.email;
   const userName = appointment?.userData?.name || 'Patient';
+  const userPhone = appointment?.userData?.phone || 'Not provided';
   const doctorName = appointment?.docData?.name || 'Doctor';
+  const doctorDegree = appointment?.docData?.degree || '';
   const speciality = appointment?.docData?.speciality || '';
+  const clinicAddress = [appointment?.docData?.address?.line1, appointment?.docData?.address?.line2]
+    .filter(Boolean)
+    .join(', ');
   const fee = appointment?.amount ?? '';
+  const bookingRef = appointment?.bookingRef || String(appointment?._id || '').slice(-8).toUpperCase();
+  const isVideo = appointment?.consultationType === 'video';
+  const modeLabel = isVideo ? 'Video Consultation (Online)' : 'In-Clinic Visit';
+
   return sendEmail({
     to: email,
-    subject: `Appointment Confirmed with ${doctorName} (${appointment.slotDate})`,
-    title: 'Appointment Confirmation',
+    subject: `Appointment Confirmation [${bookingRef}] — ${doctorName} (${appointment.slotDate})`,
+    title: `Appointment Confirmation Form · Ref ${bookingRef}`,
     bodyHtml: `
       <p>Hello <strong>${escapeHtml(userName)}</strong>,</p>
-      <p>Your appointment has been confirmed:</p>
-      <ul style="padding-left: 18px;">
-        <li><strong>Doctor:</strong> ${escapeHtml(doctorName)}${speciality ? ` (${escapeHtml(speciality)})` : ''}</li>
-        <li><strong>Date:</strong> ${escapeHtml(appointment.slotDate)}</li>
-        <li><strong>Time:</strong> ${escapeHtml(appointment.slotTime)}</li>
-        <li><strong>Consultation Fee:</strong> Rs. ${escapeHtml(fee)} (Pay at clinic)</li>
-        ${appointment.reason ? `<li><strong>Reason:</strong> ${escapeHtml(appointment.reason)}</li>` : ''}
-      </ul>
-      <p>You can reschedule or cancel anytime from <strong>My Appointments</strong>.</p>
+      <p>Your appointment with Prescripto Healthcare has been <strong>confirmed</strong>. Below is your complete booking confirmation form:</p>
+
+      <table style="width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13px; border: 1px solid #e5e7eb;">
+        <tr style="background: #f3f4f6;">
+          <td style="padding: 10px 12px; font-weight: bold; width: 40%; border-bottom: 1px solid #e5e7eb;">Booking Reference</td>
+          <td style="padding: 10px 12px; font-weight: bold; color: #5f6FFF; border-bottom: 1px solid #e5e7eb;">${escapeHtml(bookingRef)}</td>
+        </tr>
+        <tr>
+          <td style="padding: 9px 12px; color: #4b5563; border-bottom: 1px solid #e5e7eb;">Status</td>
+          <td style="padding: 9px 12px; color: #15803d; font-weight: bold; border-bottom: 1px solid #e5e7eb;">Confirmed</td>
+        </tr>
+        <tr>
+          <td style="padding: 9px 12px; color: #4b5563; border-bottom: 1px solid #e5e7eb;">Patient Name</td>
+          <td style="padding: 9px 12px; border-bottom: 1px solid #e5e7eb;">${escapeHtml(userName)}</td>
+        </tr>
+        <tr>
+          <td style="padding: 9px 12px; color: #4b5563; border-bottom: 1px solid #e5e7eb;">Patient Email</td>
+          <td style="padding: 9px 12px; border-bottom: 1px solid #e5e7eb;">${escapeHtml(email || 'Not provided')}</td>
+        </tr>
+        <tr>
+          <td style="padding: 9px 12px; color: #4b5563; border-bottom: 1px solid #e5e7eb;">Phone / WhatsApp</td>
+          <td style="padding: 9px 12px; border-bottom: 1px solid #e5e7eb;">${escapeHtml(userPhone)}</td>
+        </tr>
+        <tr>
+          <td style="padding: 9px 12px; color: #4b5563; border-bottom: 1px solid #e5e7eb;">Doctor</td>
+          <td style="padding: 9px 12px; font-weight: bold; border-bottom: 1px solid #e5e7eb;">${escapeHtml(doctorName)}${doctorDegree ? ` (${escapeHtml(doctorDegree)})` : ''}${speciality ? ` — ${escapeHtml(speciality)}` : ''}</td>
+        </tr>
+        <tr>
+          <td style="padding: 9px 12px; color: #4b5563; border-bottom: 1px solid #e5e7eb;">Date &amp; Time</td>
+          <td style="padding: 9px 12px; font-weight: bold; border-bottom: 1px solid #e5e7eb;">${escapeHtml(appointment.slotDate)} at ${escapeHtml(appointment.slotTime)}</td>
+        </tr>
+        <tr>
+          <td style="padding: 9px 12px; color: #4b5563; border-bottom: 1px solid #e5e7eb;">Consultation Mode</td>
+          <td style="padding: 9px 12px; border-bottom: 1px solid #e5e7eb;">${escapeHtml(modeLabel)}</td>
+        </tr>
+        ${
+          isVideo && appointment.meetingLink
+            ? `<tr>
+          <td style="padding: 9px 12px; color: #4b5563; border-bottom: 1px solid #e5e7eb;">Video Call Link</td>
+          <td style="padding: 9px 12px; border-bottom: 1px solid #e5e7eb;"><a href="${escapeHtml(appointment.meetingLink)}" style="color: #5f6FFF;">Join Video Consultation</a></td>
+        </tr>`
+            : ''
+        }
+        ${
+          clinicAddress
+            ? `<tr>
+          <td style="padding: 9px 12px; color: #4b5563; border-bottom: 1px solid #e5e7eb;">Clinic Address</td>
+          <td style="padding: 9px 12px; border-bottom: 1px solid #e5e7eb;">${escapeHtml(clinicAddress)}</td>
+        </tr>`
+            : ''
+        }
+        <tr>
+          <td style="padding: 9px 12px; color: #4b5563; border-bottom: 1px solid #e5e7eb;">Consultation Fee</td>
+          <td style="padding: 9px 12px; font-weight: bold; border-bottom: 1px solid #e5e7eb;">Rs. ${escapeHtml(fee)} (Pay at clinic)</td>
+        </tr>
+        <tr>
+          <td style="padding: 9px 12px; color: #4b5563;">Reason / Symptoms</td>
+          <td style="padding: 9px 12px;">${escapeHtml(appointment.reason || 'General consultation')}</td>
+        </tr>
+      </table>
+
+      <p>Please keep your Booking Reference (<strong>${escapeHtml(bookingRef)}</strong>) handy for your visit. You can reschedule or cancel anytime from <strong>My Appointments</strong>.</p>
     `,
   });
 };
