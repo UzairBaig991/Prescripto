@@ -18,11 +18,14 @@ test('normalizeWhatsAppPhone handles local, +intl, 00intl, and rejects placehold
   assert.equal(normalizeWhatsAppPhone(''), '');
 });
 
-test('buildClinicSupportWhatsAppUrl always targets valid clinic number with encoded text', () => {
-  const url = buildClinicSupportWhatsAppUrl('Need help booking');
-  assert.ok(url.startsWith('https://wa.me/923456745678?text='));
-  assert.ok(url.includes(encodeURIComponent('Need help booking')));
-  assert.ok(!url.includes('undefined'));
+test('buildClinicSupportWhatsAppUrl uses contact picker when no clinic number is set, or targets explicit recipient', () => {
+  const openPicker = buildClinicSupportWhatsAppUrl('Need help booking');
+  assert.ok(openPicker.startsWith('https://wa.me/?text='));
+  assert.ok(openPicker.includes(encodeURIComponent('Need help booking')));
+  assert.ok(!openPicker.includes('undefined'));
+
+  const direct = buildClinicSupportWhatsAppUrl('Need help booking', '03001234567');
+  assert.ok(direct.startsWith('https://wa.me/923001234567?text='));
 });
 
 test('buildWhatsAppUrl falls back to contact picker when phone is invalid', () => {
