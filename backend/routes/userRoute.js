@@ -18,12 +18,15 @@ import {
 } from '../controllers/userController.js';
 import authUser from '../middlewares/userAuth.js';
 import upload from '../middlewares/multer.js';
+import createRateLimiter from '../middlewares/rateLimit.js';
 
 const userRouter = express.Router();
+const authLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 25, message: 'Too many authentication attempts. Please wait a few minutes.' });
+const contactLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10, message: 'Too many inquiries sent. Please try again later.' });
 
-userRouter.post('/register', registerUser);
-userRouter.post('/login', loginUser);
-userRouter.post('/contact', submitContactMessage);
+userRouter.post('/register', authLimiter, registerUser);
+userRouter.post('/login', authLimiter, loginUser);
+userRouter.post('/contact', contactLimiter, submitContactMessage);
 userRouter.get('/get-profile', authUser, getProfile);
 userRouter.post('/update-profile', authUser, upload.single('image'), updateProfile);
 userRouter.post('/change-password', authUser, changeUserPassword);
