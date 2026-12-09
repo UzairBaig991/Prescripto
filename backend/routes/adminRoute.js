@@ -14,6 +14,9 @@ import {
   getPatients,
   getContactMessages,
   updateMessageStatus,
+  sendAdminAppointmentReminder,
+  getCommunicationsStatus,
+  sendTestEmail,
 } from '../controllers/adminController.js';
 import upload from '../middlewares/multer.js';
 import authAdmin from '../middlewares/authAdmin.js';
@@ -28,11 +31,14 @@ adminRouter.get('/appointments', authAdmin, getAppointments);
 adminRouter.patch('/appointments/:id/complete', authAdmin, markAppointmentCompleted);
 adminRouter.patch('/appointments/:id/cancel', authAdmin, cancelAppointmentAdmin);
 adminRouter.patch('/appointments/:id/pay', authAdmin, markAppointmentPaid);
+adminRouter.post('/appointments/:id/remind-email', authAdmin, sendAdminAppointmentReminder);
 adminRouter.delete('/delete-doctor/:id', authAdmin, deleteDoctor);
 adminRouter.patch('/update-doctor/:id', authAdmin, upload.single('image'), updateDoctor);
 adminRouter.patch('/toggle-availability/:id', authAdmin, toggleAvailability);
 adminRouter.get('/patients', authAdmin, getPatients);
 adminRouter.get('/messages', authAdmin, getContactMessages);
 adminRouter.patch('/messages/:id/status', authAdmin, updateMessageStatus);
+adminRouter.get('/communications/status', authAdmin, getCommunicationsStatus);
+adminRouter.post('/communications/test-email', authAdmin, sendTestEmail);
 
 export default adminRouter;

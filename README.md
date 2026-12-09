@@ -9,7 +9,8 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 - Hero quick search bar + Doctor directory with **real-time search**, **speciality filter**, **availability filter**, **saved-only filter**, and **sorting** (rating, fee, experience)
 - **Saved / Favorite Doctors** bookmarking with a dedicated `/saved-doctors` page
 - Appointment booking with live 7-day slot availability and optional **reason / symptoms** note
-- Full **Appointment History** with status tabs (`Upcoming`, `Completed`, `Cancelled`, `All`)
+- **In-App Notifications Center** (bell dropdown in navbar with unread badge and mark-all-read for bookings, reschedules, cancellations, reminders, and issued prescriptions)
+- Full **Appointment History** with status & **Prescriptions** tabs (`Upcoming`, `Completed`, `Prescriptions`, `Cancelled`, `All`)
 - **One-click Rescheduling** with live slot availability and cancellation
 - **Digital Prescription & Visit Summary** viewer with print and **WhatsApp share** support
 - **WhatsApp Messaging & Calendar Sync**: non-intrusive floating WhatsApp Support widget (with Escape/outside-click close & copy-number fallback), smart phone normalization, one-click appointment & prescription sharing via WhatsApp or clipboard copy, plus **Add to Google Calendar** and **`.ics` calendar file download**
@@ -20,7 +21,8 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 ### Admin & Doctor Portal (`admin/`)
 - Role-based login switching between **Admin Portal** and **Doctor Portal**
 - **Admin Analytics Dashboard** with clinic revenue, speciality demand breakdown, top doctors leaderboard, and recent bookings
-- **Admin Appointment Management** with search, status filters, Mark Completed, inline Cancel confirmation, Mark Paid (clinic payments), **WhatsApp Patient Reminders**, and **CSV Export**
+- **Admin Appointment Management** with search, status filters, Mark Completed, inline Cancel confirmation, Mark Paid (clinic payments), **WhatsApp & Email Patient Reminders**, and **CSV Export**
+- **Email & WhatsApp Communications Panel** (`/communications`) to verify live SMTP status, send a **Test Email**, and test WhatsApp phone normalization & links
 - **Patients Directory** with search, blood group / allergy badges, emergency contacts, and visit counts
 - **Support Inquiries Inbox** to view and resolve messages submitted from the patient Contact Us page
 - **Doctor Management** (add, edit, search, delete, toggle availability)
@@ -48,9 +50,17 @@ MONGODB_URI=mongodb://127.0.0.1:27017/prescripto
 JWT_SECRET=replace-with-a-long-random-secret
 ADMIN_EMAIL=admin@example.com
 ADMIN_PASSWORD=replace-with-a-strong-password
-# Optional SMTP credentials for welcome emails
+# Optional SMTP credentials (supports Gmail or custom SMTP_HOST / SMTP_PORT / SMTP_SECURE)
 EMAIL_USER=
 EMAIL_PASS=
+# SMTP_HOST=smtp.example.com
+# SMTP_PORT=587
+# SMTP_SECURE=false
+
+# Optional Meta WhatsApp Cloud API (if omitted, verified wa.me deep links are used automatically)
+# WHATSAPP_PHONE_NUMBER_ID=
+# WHATSAPP_ACCESS_TOKEN=
+# DEFAULT_COUNTRY_CODE=92
 ```
 
 Install dependencies and start the API:

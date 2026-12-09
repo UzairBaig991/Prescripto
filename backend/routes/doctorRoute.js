@@ -11,6 +11,7 @@ import {
   getDoctorProfile,
   updateDoctorProfile,
   changeDoctorPassword,
+  sendDoctorAppointmentReminder,
 } from '../controllers/doctorController.js';
 import authDoctor from '../middlewares/authDoctor.js';
 
@@ -27,6 +28,7 @@ doctorRouter.get('/dashboard', authDoctor, getDoctorDashboard);
 doctorRouter.get('/appointments', authDoctor, getDoctorAppointments);
 doctorRouter.patch('/appointments/:id/complete', authDoctor, completeDoctorAppointment);
 doctorRouter.patch('/appointments/:id/cancel', authDoctor, cancelDoctorAppointment);
+doctorRouter.post('/appointments/:id/remind-email', authDoctor, sendDoctorAppointmentReminder);
 doctorRouter.get('/profile', authDoctor, getDoctorProfile);
 doctorRouter.patch('/profile', authDoctor, updateDoctorProfile);
 doctorRouter.post('/change-password', authDoctor, changeDoctorPassword);

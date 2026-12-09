@@ -7,6 +7,24 @@ import doctorModel from '../models/doctorModel.js';
 import appointmentModel from '../models/appointmentModel.js';
 import reviewModel from '../models/reviewModel.js';
 import contactModel from '../models/contactModel.js';
+import notificationModel from '../models/notificationModel.js';
+import {
+  sendPatientWelcomeEmail,
+  sendAppointmentConfirmationEmail,
+  sendAppointmentRescheduledEmail,
+  sendAppointmentCancelledEmail,
+  sendContactReceivedEmail,
+} from '../utils/emailConfig.js';
+import { sendWhatsAppMessage } from '../utils/whatsappConfig.js';
+
+const createNotification = async (userId, title, message, type = 'info') => {
+  try {
+    if (!userId) return;
+    await notificationModel.create({ userId: String(userId), title, message, type });
+  } catch (err) {
+    console.error('Notification create failed:', err.message);
+  }
+};
 
 const validateSlot = (slotDate, slotTime) => {
   const hasDateFormat = /^\d{4}-\d{2}-\d{2}$/.test(slotDate || '');
@@ -63,6 +81,13 @@ const registerUser = async (req, res) => {
     const user = await newUser.save();
 
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '7d' });
+    sendPatientWelcomeEmail(user.email, user.name).catch(() => {});
+    createNotification(
+      user._id,
+      'Welcome to Prescripto',
+      'Your account is ready. Complete your medical profile for safer consultations.',
+      'info'
+    );
     res.status(201).json({ success: true, token });
   } catch (error) {
     console.error('Error in registerUser:', error.message);
@@ -212,6 +237,7 @@ const bookAppointment = async (req, res) => {
     const doctorSnapshot = docData.toObject();
     delete doctorSnapshot.slots_booked;
 
+    let savedAppointment;
     try {
       const newAppointment = new appointmentModel({
         userId: req.userId,
@@ -224,13 +250,25 @@ const bookAppointment = async (req, res) => {
         reason: String(reason || '').trim().slice(0, 500),
         date: Date.now(),
       });
-      await newAppointment.save();
+      savedAppointment = await newAppointment.save();
     } catch (error) {
       await doctorModel.updateOne({ _id: docId }, { $pull: { [slotField]: slotTime } });
       throw error;
     }
 
-    res.status(201).json({ success: true, message: 'Appointment booked' });
+    sendAppointmentConfirmationEmail(savedAppointment).catch(() => {});
+    sendWhatsAppMessage(
+      userData.phone,
+      `Prescripto: Your appointment with ${docData.name} is confirmed for ${slotDate} at ${slotTime}.`
+    ).catch(() => {});
+    createNotification(
+      req.userId,
+      'Appointment Booked',
+      `Confirmed with ${docData.name} on ${slotDate} at ${slotTime}.`,
+      'booking'
+    );
+
+    res.status(201).json({ success: true, message: 'Appointment booked', appointment: savedAppointment });
   } catch (error) {
     console.error('Error in bookAppointment:', error.message);
     res.status(500).json({ success: false, message: error.message });
@@ -304,6 +342,14 @@ const rescheduleAppointment = async (req, res) => {
       { $pull: { [oldSlotField]: oldSlotTime } }
     );
 
+    sendAppointmentRescheduledEmail(appointment, oldSlotDate, oldSlotTime).catch(() => {});
+    createNotification(
+      req.userId,
+      'Appointment Rescheduled',
+      `Your visit with ${appointment.docData?.name || 'your doctor'} moved to ${slotDate} at ${slotTime}.`,
+      'reschedule'
+    );
+
     res.json({ success: true, message: 'Appointment rescheduled', appointment });
   } catch (error) {
     console.error('Error in rescheduleAppointment:', error.message);
@@ -346,6 +392,14 @@ const cancelAppointment = async (req, res) => {
     await doctorModel.updateOne(
       { _id: appointment.docId },
       { $pull: { [slotField]: appointment.slotTime } }
+    );
+
+    sendAppointmentCancelledEmail(appointment, 'cancelled by you').catch(() => {});
+    createNotification(
+      req.userId,
+      'Appointment Cancelled',
+      `Your visit with ${appointment.docData?.name || 'your doctor'} on ${appointment.slotDate} was cancelled.`,
+      'cancel'
     );
 
     res.json({ success: true, message: 'Appointment cancelled successfully' });
@@ -501,9 +555,39 @@ const submitContactMessage = async (req, res) => {
       message: message.trim(),
     });
 
+    sendContactReceivedEmail({
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      subject: subject.trim(),
+    }).catch(() => {});
+
     res.status(201).json({ success: true, message: 'Your message has been sent. Our team will respond shortly.' });
   } catch (error) {
     console.error('Error in submitContactMessage:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// In-app notifications for logged-in patient
+const getUserNotifications = async (req, res) => {
+  try {
+    const notifications = await notificationModel
+      .find({ userId: String(req.userId) })
+      .sort({ createdAt: -1 })
+      .limit(20);
+    res.json({ success: true, notifications });
+  } catch (error) {
+    console.error('Error in getUserNotifications:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const markNotificationsRead = async (req, res) => {
+  try {
+    await notificationModel.updateMany({ userId: String(req.userId), read: false }, { read: true });
+    res.json({ success: true, message: 'Notifications marked as read' });
+  } catch (error) {
+    console.error('Error in markNotificationsRead:', error.message);
     res.status(500).json({ success: false, message: error.message });
   }
 };
@@ -529,5 +613,7 @@ export {
   toggleFavoriteDoctor,
   changeUserPassword,
   submitContactMessage,
+  getUserNotifications,
+  markNotificationsRead,
   payAppointment,
 };

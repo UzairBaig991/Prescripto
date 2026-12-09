@@ -4,6 +4,12 @@ import mongoose from 'mongoose';
 import doctorModel from '../models/doctorModel.js';
 import appointmentModel from '../models/appointmentModel.js';
 import reviewModel from '../models/reviewModel.js';
+import notificationModel from '../models/notificationModel.js';
+import {
+  sendPrescriptionEmail,
+  sendAppointmentCancelledEmail,
+  sendAppointmentReminderEmail,
+} from '../utils/emailConfig.js';
 
 // Public API to list all doctors
 const doctorList = async (req, res) => {
@@ -182,6 +188,26 @@ const completeDoctorAppointment = async (req, res) => {
     }
 
     await appointment.save();
+
+    const hasPrescription = Boolean(
+      appointment.prescription?.diagnosis ||
+        appointment.prescription?.medicines?.length ||
+        appointment.prescription?.notes
+    );
+    if (hasPrescription) {
+      sendPrescriptionEmail(appointment).catch(() => {});
+    }
+    notificationModel
+      .create({
+        userId: String(appointment.userId),
+        title: hasPrescription ? 'Prescription Issued' : 'Visit Completed',
+        message: hasPrescription
+          ? `${appointment.docData?.name || 'Your doctor'} issued a digital prescription for your ${appointment.slotDate} visit.`
+          : `Your appointment with ${appointment.docData?.name || 'your doctor'} on ${appointment.slotDate} is marked completed.`,
+        type: 'prescription',
+      })
+      .catch(() => {});
+
     res.json({
       success: true,
       message: 'Appointment completed',
@@ -216,6 +242,16 @@ const cancelDoctorAppointment = async (req, res) => {
       { _id: req.docId },
       { $pull: { [slotField]: appointment.slotTime } }
     );
+
+    sendAppointmentCancelledEmail(appointment, 'cancelled by doctor').catch(() => {});
+    notificationModel
+      .create({
+        userId: String(appointment.userId),
+        title: 'Appointment Cancelled by Doctor',
+        message: `${appointment.docData?.name || 'Your doctor'} had to cancel your ${appointment.slotDate} (${appointment.slotTime}) slot.`,
+        type: 'cancel',
+      })
+      .catch(() => {});
 
     res.json({ success: true, message: 'Appointment cancelled' });
   } catch (error) {
@@ -303,6 +339,43 @@ const changeDoctorPassword = async (req, res) => {
   }
 };
 
+// Doctor sends an email reminder for an upcoming appointment
+const sendDoctorAppointmentReminder = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid appointment ID' });
+    }
+    const appointment = await appointmentModel.findOne({ _id: id, docId: req.docId });
+    if (!appointment || appointment.cancelled || appointment.isCompleted) {
+      return res.status(404).json({ success: false, message: 'Upcoming appointment not found' });
+    }
+
+    const emailResult = await sendAppointmentReminderEmail(appointment);
+    notificationModel
+      .create({
+        userId: String(appointment.userId),
+        title: 'Appointment Reminder',
+        message: `Reminder: Your appointment with ${appointment.docData?.name || 'your doctor'} is on ${appointment.slotDate} at ${appointment.slotTime}.`,
+        type: 'reminder',
+      })
+      .catch(() => {});
+
+    if (emailResult.sent) {
+      return res.json({ success: true, message: 'Email reminder sent to patient' });
+    }
+    return res.json({
+      success: true,
+      message: emailResult.skipped
+        ? 'In-app reminder sent (configure SMTP in backend/.env to also send emails)'
+        : `In-app reminder sent (email error: ${emailResult.reason})`,
+    });
+  } catch (error) {
+    console.error('Error in sendDoctorAppointmentReminder:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 export {
   doctorList,
   getDoctorSlots,
@@ -315,4 +388,5 @@ export {
   getDoctorProfile,
   updateDoctorProfile,
   changeDoctorPassword,
+  sendDoctorAppointmentReminder,
 };

@@ -12,6 +12,8 @@ import {
   toggleFavoriteDoctor,
   changeUserPassword,
   submitContactMessage,
+  getUserNotifications,
+  markNotificationsRead,
   payAppointment,
 } from '../controllers/userController.js';
 import authUser from '../middlewares/userAuth.js';
@@ -31,6 +33,8 @@ userRouter.get('/my-appointments', authUser, getUserAppointments);
 userRouter.post('/reschedule-appointment', authUser, rescheduleAppointment);
 userRouter.post('/cancel-appointment', authUser, cancelAppointment);
 userRouter.post('/reviews', authUser, submitReview);
+userRouter.get('/notifications', authUser, getUserNotifications);
+userRouter.patch('/notifications/read-all', authUser, markNotificationsRead);
 userRouter.post('/pay-appointment', authUser, payAppointment);
 
 export default userRouter;

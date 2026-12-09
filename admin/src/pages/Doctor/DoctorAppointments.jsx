@@ -132,6 +132,26 @@ const DoctorAppointments = () => {
     }
   };
 
+  const sendEmailReminder = async (appointmentId) => {
+    setBusyId(appointmentId);
+    try {
+      const { data } = await axios.post(
+        `${backendUrl}/api/doctor/appointments/${appointmentId}/remind-email`,
+        {},
+        { headers: { dtoken: dToken } }
+      );
+      if (data.success) {
+        toast.success(data.message);
+      } else {
+        toast.error(data.message || 'Unable to send reminder.');
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Unable to send reminder.');
+    } finally {
+      setBusyId('');
+    }
+  };
+
   const visibleAppointments = useMemo(() => {
     const query = search.trim().toLowerCase();
     return appointments.filter((appointment) => {
@@ -274,6 +294,15 @@ const DoctorAppointments = () => {
                               >
                                 {waInfo.hasValidPhone ? 'Remind (WA)' : 'Share (WA)'}
                               </a>
+                              <button
+                                type="button"
+                                onClick={() => sendEmailReminder(appointment._id)}
+                                disabled={busyId === appointment._id}
+                                title="Send email and in-app reminder to patient"
+                                className="rounded border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-primary hover:bg-indigo-100 disabled:opacity-50"
+                              >
+                                Email
+                              </button>
                               {confirmCancelId === appointment._id ? (
                                 <span className="inline-flex items-center gap-1">
                                   <button

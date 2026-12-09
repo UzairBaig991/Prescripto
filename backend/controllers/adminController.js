@@ -9,7 +9,15 @@ import doctorModel from '../models/doctorModel.js';
 import appointmentModel from '../models/appointmentModel.js';
 import userModel from '../models/userModel.js';
 import contactModel from '../models/contactModel.js';
-import { sendDoctorWelcomeEmail } from '../utils/emailConfig.js';
+import notificationModel from '../models/notificationModel.js';
+import {
+  sendDoctorWelcomeEmail,
+  sendAppointmentCancelledEmail,
+  sendAppointmentReminderEmail,
+  sendEmail,
+  verifyEmailConnection,
+} from '../utils/emailConfig.js';
+import { isWhatsAppCloudConfigured } from '../utils/whatsappConfig.js';
 
 const validDegrees = ['MBBS', 'MD', 'DO', 'BDS', 'MS', 'DNB', 'FCPS', 'PhD', 'DM'];
 const uploadsDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../uploads');
@@ -370,6 +378,16 @@ const cancelAppointmentAdmin = async (req, res) => {
       { $pull: { [slotField]: appointment.slotTime } }
     );
 
+    sendAppointmentCancelledEmail(appointment, 'cancelled by clinic admin').catch(() => {});
+    notificationModel
+      .create({
+        userId: String(appointment.userId),
+        title: 'Appointment Cancelled by Clinic',
+        message: `Your appointment with ${appointment.docData?.name || 'your doctor'} on ${appointment.slotDate} at ${appointment.slotTime} was cancelled by the clinic.`,
+        type: 'cancel',
+      })
+      .catch(() => {});
+
     res.json({ success: true, message: 'Appointment cancelled' });
   } catch (error) {
     console.error('Error in cancelAppointmentAdmin:', error.message);
@@ -455,6 +473,90 @@ const updateMessageStatus = async (req, res) => {
   }
 };
 
+// Admin sends an email & in-app reminder for an upcoming appointment
+const sendAdminAppointmentReminder = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid appointment ID' });
+    }
+    const appointment = await appointmentModel.findById(req.params.id);
+    if (!appointment || appointment.cancelled || appointment.isCompleted) {
+      return res.status(404).json({ success: false, message: 'Upcoming appointment not found' });
+    }
+
+    const emailResult = await sendAppointmentReminderEmail(appointment);
+    notificationModel
+      .create({
+        userId: String(appointment.userId),
+        title: 'Clinic Appointment Reminder',
+        message: `Reminder: Your appointment with ${appointment.docData?.name || 'your doctor'} is on ${appointment.slotDate} at ${appointment.slotTime}.`,
+        type: 'reminder',
+      })
+      .catch(() => {});
+
+    if (emailResult.sent) {
+      return res.json({ success: true, message: 'Email & in-app reminder sent to patient' });
+    }
+    return res.json({
+      success: true,
+      message: emailResult.skipped
+        ? 'In-app reminder sent (configure SMTP in backend/.env to also deliver email)'
+        : `In-app reminder sent (email failed: ${emailResult.reason})`,
+    });
+  } catch (error) {
+    console.error('Error in sendAdminAppointmentReminder:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Admin communications health check (Email SMTP + WhatsApp)
+const getCommunicationsStatus = async (req, res) => {
+  try {
+    const emailStatus = await verifyEmailConnection();
+    res.json({
+      success: true,
+      email: emailStatus,
+      whatsapp: {
+        cloudApiConfigured: isWhatsAppCloudConfigured(),
+        directLinksReady: true,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Admin test email endpoint
+const sendTestEmail = async (req, res) => {
+  try {
+    const { to } = req.body;
+    if (!to || !validator.isEmail(String(to).trim())) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid recipient email' });
+    }
+
+    const result = await sendEmail({
+      to: String(to).trim(),
+      subject: 'Prescripto Email Configuration Test',
+      title: 'SMTP Connection Verified',
+      bodyHtml:
+        '<p>This is a test email from your <strong>Prescripto Admin Portal</strong>. Your email notifications (booking confirmations, prescriptions, and reminders) are working properly!</p>',
+    });
+
+    if (!result.sent) {
+      return res.status(result.skipped ? 400 : 502).json({
+        success: false,
+        message: result.skipped
+          ? 'SMTP credentials (EMAIL_USER & EMAIL_PASS) are not configured in backend/.env'
+          : `Failed to send test email: ${result.reason}`,
+      });
+    }
+
+    res.json({ success: true, message: `Test email sent to ${String(to).trim()}` });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 export {
   addDoctor,
   loginAdmin,
@@ -470,4 +572,7 @@ export {
   getPatients,
   getContactMessages,
   updateMessageStatus,
+  sendAdminAppointmentReminder,
+  getCommunicationsStatus,
+  sendTestEmail,
 };
