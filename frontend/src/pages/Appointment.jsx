@@ -4,6 +4,8 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { AppContext } from '../Context/AppContext';
 import getAssetUrl from '../utils/imageUrl';
+import { buildWhatsAppUrl, formatAppointmentSummaryText, normalizeWhatsAppPhone } from '../utils/whatsapp';
+import { buildGoogleCalendarUrl } from '../utils/calendar';
 import RelatedDoctor from '../components/RelatedDoctor';
 import { assets } from '../assets/assets_frontend/assets';
 
@@ -18,12 +20,14 @@ const Appointment = () => {
   const { docId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { doctors, doctorsLoading, getDoctorsData, currencySymbol, backendUrl, token, favorites, toggleFavorite } = useContext(AppContext);
+  const { doctors, doctorsLoading, getDoctorsData, currencySymbol, backendUrl, token, userProfile, favorites, toggleFavorite } = useContext(AppContext);
   const isSaved = favorites.includes(String(docId));
 
   const [selectedDay, setSelectedDay] = useState(0);
   const [selectedTime, setSelectedTime] = useState('');
   const [reason, setReason] = useState('');
+  const [whatsappNumber, setWhatsappNumber] = useState('');
+  const [confirmedBooking, setConfirmedBooking] = useState(null);
   const [bookedSlots, setBookedSlots] = useState({});
   const [slotsLoading, setSlotsLoading] = useState(true);
   const [booking, setBooking] = useState(false);
@@ -35,6 +39,13 @@ const Appointment = () => {
   const [submittingReview, setSubmittingReview] = useState(false);
 
   const docInfo = doctors.find((doctor) => doctor._id === docId);
+
+  useEffect(() => {
+    if (userProfile?.phone && !whatsappNumber) {
+      const normalized = normalizeWhatsAppPhone(userProfile.phone);
+      if (normalized) setWhatsappNumber(userProfile.phone);
+    }
+  }, [userProfile?.phone]);
 
   const days = useMemo(
     () =>
@@ -111,7 +122,7 @@ const Appointment = () => {
     try {
       const { data } = await axios.post(
         `${backendUrl}/api/user/book-appointment`,
-        { docId, slotDate: selectedDateKey, slotTime: selectedTime, reason },
+        { docId, slotDate: selectedDateKey, slotTime: selectedTime, reason, whatsappNumber },
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
@@ -121,7 +132,29 @@ const Appointment = () => {
       }
 
       toast.success('Appointment booked successfully.');
-      navigate('/my-appointment');
+      setBookedSlots((prev) => ({
+        ...prev,
+        [selectedDateKey]: [...(prev[selectedDateKey] || []), selectedTime],
+      }));
+      const apptObj = data.appointment || {
+        docData: docInfo,
+        slotDate: selectedDateKey,
+        slotTime: selectedTime,
+        amount: docInfo.fees,
+        reason,
+      };
+      const normalizedWa = normalizeWhatsAppPhone(whatsappNumber);
+      const waUrl =
+        data.whatsappLink ||
+        buildWhatsAppUrl(formatAppointmentSummaryText(apptObj, currencySymbol), normalizedWa);
+      setConfirmedBooking({
+        appointment: apptObj,
+        whatsappUrl: waUrl,
+        whatsappPhone: normalizedWa,
+        autoSent: Boolean(data.whatsappAutoSent),
+      });
+      setSelectedTime('');
+      setReason('');
     } catch (error) {
       toast.error(error.response?.data?.message || 'Unable to book this appointment.');
     } finally {
@@ -279,19 +312,38 @@ const Appointment = () => {
           </p>
         )}
 
-        <div className="mt-6 max-w-xl">
-          <label htmlFor="visit-reason" className="block text-sm font-medium text-gray-700">
-            Reason for visit / Symptoms (optional)
-          </label>
-          <textarea
-            id="visit-reason"
-            rows={2}
-            maxLength={500}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="Briefly share symptoms or questions for the doctor…"
-            className="mt-1.5 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none"
-          />
+        <div className="mt-6 max-w-xl space-y-4">
+          <div>
+            <label htmlFor="visit-reason" className="block text-sm font-medium text-gray-700">
+              Reason for visit / Symptoms (optional)
+            </label>
+            <textarea
+              id="visit-reason"
+              rows={2}
+              maxLength={500}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Briefly share symptoms or questions for the doctor…"
+              className="mt-1.5 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="booking-whatsapp" className="block text-sm font-medium text-gray-700">
+              WhatsApp Number for Confirmation (optional)
+            </label>
+            <input
+              id="booking-whatsapp"
+              type="tel"
+              value={whatsappNumber}
+              onChange={(e) => setWhatsappNumber(e.target.value)}
+              placeholder="e.g. 0300-1234567 or +923001234567"
+              className="mt-1.5 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none"
+            />
+            <p className="mt-1 text-xs text-gray-500">
+              After confirming, you can send your booking details directly to this WhatsApp number in one click.
+            </p>
+          </div>
         </div>
 
         {selectedTime && (
@@ -391,6 +443,77 @@ const Appointment = () => {
       </section>
 
       <RelatedDoctor docId={docId} speciality={docInfo.speciality} />
+
+      {/* Booking Confirmed Modal with One-Click WhatsApp & Calendar */}
+      {confirmedBooking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-green-100 text-lg text-green-700">
+                ✓
+              </span>
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">Appointment Confirmed!</h2>
+                <p className="text-xs text-gray-500">
+                  {confirmedBooking.autoSent
+                    ? 'Details sent to your WhatsApp & email.'
+                    : 'Your slot is reserved. Send details to WhatsApp or Calendar below.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-xl bg-gray-50 p-4 text-sm text-gray-700 space-y-1">
+              <p>
+                Doctor: <strong className="text-gray-900">{confirmedBooking.appointment.docData?.name}</strong>
+              </p>
+              <p>
+                Date &amp; Time:{' '}
+                <strong className="text-gray-900">
+                  {confirmedBooking.appointment.slotDate} at {confirmedBooking.appointment.slotTime}
+                </strong>
+              </p>
+              <p>
+                Fee:{' '}
+                <strong className="text-gray-900">
+                  {currencySymbol} {confirmedBooking.appointment.amount}
+                </strong>{' '}
+                (Pay at clinic)
+              </p>
+            </div>
+
+            <div className="mt-5 flex flex-col gap-2.5">
+              <a
+                href={confirmedBooking.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full rounded-full bg-[#25D366] py-2.5 text-center text-sm font-medium text-white hover:bg-[#1ebe5d] transition"
+              >
+                {confirmedBooking.whatsappPhone
+                  ? `Send Details to WhatsApp (+${confirmedBooking.whatsappPhone})`
+                  : 'Send Details via WhatsApp'}
+              </a>
+              <a
+                href={buildGoogleCalendarUrl(confirmedBooking.appointment)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full rounded-full border border-gray-300 py-2.5 text-center text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
+              >
+                Add to Google Calendar
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmedBooking(null);
+                  navigate('/my-appointment');
+                }}
+                className="w-full rounded-full bg-primary py-2.5 text-sm font-medium text-white hover:bg-blue-700 transition"
+              >
+                Go to My Appointments
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

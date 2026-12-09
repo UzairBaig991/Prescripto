@@ -199,7 +199,7 @@ const updateProfile = async (req, res) => {
 // API to book appointment
 const bookAppointment = async (req, res) => {
   try {
-    const { docId, slotDate, slotTime, reason = '' } = req.body;
+    const { docId, slotDate, slotTime, reason = '', whatsappNumber = '' } = req.body;
 
     if (!mongoose.Types.ObjectId.isValid(docId)) {
       return res.status(400).json({ success: false, message: 'Invalid doctor' });
@@ -256,11 +256,15 @@ const bookAppointment = async (req, res) => {
       throw error;
     }
 
+    const targetWhatsAppPhone = String(whatsappNumber || userData.phone || '').trim();
+    const waMessage = `Prescripto Appointment Confirmed!\nDoctor: ${docData.name} (${docData.speciality})\nDate: ${slotDate}\nTime: ${slotTime}\nFee: Rs. ${docData.fees} (Pay at clinic)${reason ? `\nReason: ${String(reason).trim()}` : ''}`;
+
     sendAppointmentConfirmationEmail(savedAppointment).catch(() => {});
-    sendWhatsAppMessage(
-      userData.phone,
-      `Prescripto: Your appointment with ${docData.name} is confirmed for ${slotDate} at ${slotTime}.`
-    ).catch(() => {});
+    const waResult = await sendWhatsAppMessage(targetWhatsAppPhone, waMessage).catch(() => ({
+      sent: false,
+      mode: 'deep_link',
+      deepLink: '',
+    }));
     createNotification(
       req.userId,
       'Appointment Booked',
@@ -268,7 +272,13 @@ const bookAppointment = async (req, res) => {
       'booking'
     );
 
-    res.status(201).json({ success: true, message: 'Appointment booked', appointment: savedAppointment });
+    res.status(201).json({
+      success: true,
+      message: 'Appointment booked',
+      appointment: savedAppointment,
+      whatsappLink: waResult?.deepLink || '',
+      whatsappAutoSent: Boolean(waResult?.sent),
+    });
   } catch (error) {
     console.error('Error in bookAppointment:', error.message);
     res.status(500).json({ success: false, message: error.message });
