@@ -18,6 +18,7 @@ const Doctors = () => {
   const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '');
   const [availableOnly, setAvailableOnly] = useState(false);
   const [savedOnly, setSavedOnly] = useState(false);
+  const [maxFee, setMaxFee] = useState('all');
   const [sortBy, setSortBy] = useState('recommended');
 
   const specialities = useMemo(
@@ -31,6 +32,7 @@ const Doctors = () => {
       if (speciality && doctor.speciality !== speciality) return false;
       if (availableOnly && !doctor.available) return false;
       if (savedOnly && !favorites.includes(String(doctor._id))) return false;
+      if (maxFee !== 'all' && Number(doctor.fees || 0) > Number(maxFee)) return false;
       if (!query) return true;
       return [doctor.name, doctor.speciality, doctor.degree, doctor.about].some((val) =>
         val?.toLowerCase().includes(query)
@@ -50,7 +52,7 @@ const Doctors = () => {
       return [...list].sort((a, b) => parseExperienceYears(b.experience) - parseExperienceYears(a.experience));
     }
     return list;
-  }, [availableOnly, doctors, favorites, savedOnly, searchQuery, sortBy, speciality]);
+  }, [availableOnly, doctors, favorites, maxFee, savedOnly, searchQuery, sortBy, speciality]);
 
   const openDoctor = (doctorId) => {
     navigate(`/appointment/${doctorId}`);
@@ -75,6 +77,16 @@ const Doctors = () => {
             placeholder="Search by name, speciality, degree…"
             className="w-full sm:w-64 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none"
           />
+          <select
+            value={maxFee}
+            onChange={(e) => setMaxFee(e.target.value)}
+            aria-label="Filter by consultation fee"
+            className="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700"
+          >
+            <option value="all">Fee: Any</option>
+            <option value="1500">Under {currencySymbol} 1,500</option>
+            <option value="3000">Under {currencySymbol} 3,000</option>
+          </select>
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
