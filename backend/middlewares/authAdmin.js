@@ -9,10 +9,11 @@ const authAdmin = async (req, res, next) => {
     }
 
     const decoded = jwt.verify(atoken, process.env.JWT_SECRET);
+    const configuredAdminEmail = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
     const isValidPayload =
       (typeof decoded === 'object' &&
         decoded?.role === 'admin' &&
-        decoded?.email === process.env.ADMIN_EMAIL) ||
+        String(decoded?.email || '').trim().toLowerCase() === configuredAdminEmail) ||
       decoded === process.env.ADMIN_EMAIL + process.env.ADMIN_PASSWORD;
 
     if (!isValidPayload) {

@@ -101,10 +101,12 @@ const addDoctor = async (req, res) => {
 const loginAdmin = async (req, res) => {
   try {
     const { email, password } = req.body;
+    const normalizedInputEmail = String(email || '').trim().toLowerCase();
+    const configuredAdminEmail = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
 
-    if (email === process.env.ADMIN_EMAIL && password === process.env.ADMIN_PASSWORD) {
+    if (normalizedInputEmail === configuredAdminEmail && password === process.env.ADMIN_PASSWORD) {
       const token = jwt.sign(
-        { role: 'admin', email },
+        { role: 'admin', email: configuredAdminEmail },
         process.env.JWT_SECRET,
         { expiresIn: '7d' }
       );
