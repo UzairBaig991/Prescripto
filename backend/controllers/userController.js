@@ -19,7 +19,11 @@ import {
   sendAppointmentCancelledEmail,
   sendContactReceivedEmail,
 } from '../utils/emailConfig.js';
-import { sendWhatsAppMessage } from '../utils/whatsappConfig.js';
+import {
+  sendAppointmentConfirmationWhatsApp,
+  sendAppointmentRescheduledWhatsApp,
+  sendAppointmentCancelledWhatsApp,
+} from '../utils/whatsappConfig.js';
 
 const createNotification = async (userId, title, message, type = 'info') => {
   try {
@@ -299,37 +303,15 @@ const bookAppointment = async (req, res) => {
       throw error;
     }
 
-    const clinicAddress = [docData.address?.line1, docData.address?.line2].filter(Boolean).join(', ');
-    const waMessage = [
-      '*PRESCRIPTO APPOINTMENT CONFIRMATION*',
-      `Booking Ref: ${bookingRef}`,
-      'Status: Confirmed',
-      '',
-      `Patient: ${effectiveName}`,
-      `Email: ${effectiveEmail}`,
-      effectivePhone ? `Phone: ${effectivePhone}` : null,
-      '',
-      `Doctor: ${docData.name} (${docData.speciality})`,
-      `Date: ${slotDate}`,
-      `Time: ${slotTime}`,
-      `Mode: ${normalizedType === 'video' ? 'Video Consultation' : 'In-Clinic Visit'}`,
-      meetingLink ? `Video Link: ${meetingLink}` : null,
-      clinicAddress ? `Clinic: ${clinicAddress}` : null,
-      `Fee: Rs. ${docData.fees} (Pay at clinic)`,
-      reason ? `Reason: ${String(reason).trim()}` : null,
-    ]
-      .filter((line) => line !== null)
-      .join('\n');
-
     const [emailResult, waResult] = await Promise.all([
       sendAppointmentConfirmationEmail(savedAppointment).catch((err) => ({
         sent: false,
         skipped: false,
         reason: err.message,
       })),
-      sendWhatsAppMessage(effectivePhone, waMessage).catch(() => ({
+      sendAppointmentConfirmationWhatsApp(savedAppointment).catch(() => ({
         sent: false,
-        mode: 'deep_link',
+        mode: 'direct_link',
         deepLink: '',
       })),
     ]);
@@ -426,6 +408,7 @@ const rescheduleAppointment = async (req, res) => {
     );
 
     sendAppointmentRescheduledEmail(appointment, oldSlotDate, oldSlotTime).catch(() => {});
+    sendAppointmentRescheduledWhatsApp(appointment, oldSlotDate, oldSlotTime).catch(() => {});
     createNotification(
       req.userId,
       'Appointment Rescheduled',
@@ -478,6 +461,7 @@ const cancelAppointment = async (req, res) => {
     );
 
     sendAppointmentCancelledEmail(appointment, 'cancelled by you').catch(() => {});
+    sendAppointmentCancelledWhatsApp(appointment, 'cancelled by you').catch(() => {});
     createNotification(
       req.userId,
       'Appointment Cancelled',

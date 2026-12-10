@@ -12,6 +12,11 @@ import {
   sendAppointmentCancelledEmail,
   sendAppointmentReminderEmail,
 } from '../utils/emailConfig.js';
+import {
+  sendPrescriptionWhatsApp,
+  sendAppointmentCancelledWhatsApp,
+  sendAppointmentReminderWhatsApp,
+} from '../utils/whatsappConfig.js';
 
 // Public API to list all doctors
 const doctorList = async (req, res) => {
@@ -202,6 +207,7 @@ const completeDoctorAppointment = async (req, res) => {
     );
     if (hasPrescription) {
       sendPrescriptionEmail(appointment).catch(() => {});
+      sendPrescriptionWhatsApp(appointment).catch(() => {});
     }
     notificationModel
       .create({
@@ -250,6 +256,7 @@ const cancelDoctorAppointment = async (req, res) => {
     );
 
     sendAppointmentCancelledEmail(appointment, 'cancelled by doctor').catch(() => {});
+    sendAppointmentCancelledWhatsApp(appointment, 'cancelled by doctor').catch(() => {});
     notificationModel
       .create({
         userId: String(appointment.userId),
@@ -360,7 +367,10 @@ const sendDoctorAppointmentReminder = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Upcoming appointment not found' });
     }
 
-    const emailResult = await sendAppointmentReminderEmail(appointment);
+    const [emailResult] = await Promise.all([
+      sendAppointmentReminderEmail(appointment),
+      sendAppointmentReminderWhatsApp(appointment).catch(() => ({ sent: false })),
+    ]);
     notificationModel
       .create({
         userId: String(appointment.userId),

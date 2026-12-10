@@ -17,6 +17,7 @@ import {
   sendAdminAppointmentReminder,
   getCommunicationsStatus,
   sendTestEmail,
+  sendTestWhatsApp,
   getAnnouncementsAdmin,
   createAnnouncement,
   toggleAnnouncement,
@@ -44,6 +45,7 @@ adminRouter.get('/messages', authAdmin, getContactMessages);
 adminRouter.patch('/messages/:id/status', authAdmin, updateMessageStatus);
 adminRouter.get('/communications/status', authAdmin, getCommunicationsStatus);
 adminRouter.post('/communications/test-email', authAdmin, sendTestEmail);
+adminRouter.post('/communications/test-whatsapp', authAdmin, sendTestWhatsApp);
 adminRouter.get('/announcements', authAdmin, getAnnouncementsAdmin);
 adminRouter.post('/announcements', authAdmin, createAnnouncement);
 adminRouter.patch('/announcements/:id/toggle', authAdmin, toggleAnnouncement);
