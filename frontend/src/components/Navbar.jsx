@@ -212,6 +212,16 @@ const Navbar = () => {
                 <button
                   type="button"
                   onClick={() => {
+                    navigate('/dashboard');
+                    setShowProfileMenu(false);
+                  }}
+                  className="text-left font-semibold text-primary hover:underline"
+                >
+                  My Health Hub
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     navigate('/my-profile');
                     setShowProfileMenu(false);
                   }}
@@ -291,6 +301,9 @@ const Navbar = () => {
             </NavLink>
             {token && (
               <>
+                <NavLink onClick={() => setShowMenu(false)} to="/dashboard">
+                  <p className="px-4 py-2 rounded inline-block">MY HEALTH HUB</p>
+                </NavLink>
                 <NavLink onClick={() => setShowMenu(false)} to="/my-profile">
                   <p className="px-4 py-2 rounded inline-block">MY PROFILE</p>
                 </NavLink>

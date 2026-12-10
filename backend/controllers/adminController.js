@@ -10,6 +10,7 @@ import appointmentModel from '../models/appointmentModel.js';
 import userModel from '../models/userModel.js';
 import contactModel from '../models/contactModel.js';
 import notificationModel from '../models/notificationModel.js';
+import announcementModel from '../models/announcementModel.js';
 import {
   sendDoctorWelcomeEmail,
   sendAppointmentCancelledEmail,
@@ -559,6 +560,67 @@ const sendTestEmail = async (req, res) => {
   }
 };
 
+// Admin Clinic Announcements Management
+const getAnnouncementsAdmin = async (req, res) => {
+  try {
+    const announcements = await announcementModel.find({}).sort({ createdAt: -1 }).limit(50);
+    res.json({ success: true, announcements });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const createAnnouncement = async (req, res) => {
+  try {
+    const { title, message, type = 'info' } = req.body;
+    if (!title?.trim() || !message?.trim()) {
+      return res.status(400).json({ success: false, message: 'Title and message are required' });
+    }
+    const announcement = await announcementModel.create({
+      title: title.trim().slice(0, 120),
+      message: message.trim().slice(0, 400),
+      type: ['info', 'offer', 'alert'].includes(type) ? type : 'info',
+      active: true,
+    });
+    res.status(201).json({ success: true, message: 'Announcement published', announcement });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const toggleAnnouncement = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid announcement ID' });
+    }
+    const existing = await announcementModel.findById(req.params.id);
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Announcement not found' });
+    }
+    existing.active = !existing.active;
+    await existing.save();
+    res.json({
+      success: true,
+      message: existing.active ? 'Announcement activated' : 'Announcement paused',
+      announcement: existing,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const deleteAnnouncement = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid announcement ID' });
+    }
+    await announcementModel.findByIdAndDelete(req.params.id);
+    res.json({ success: true, message: 'Announcement deleted' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 export {
   addDoctor,
   loginAdmin,
@@ -577,4 +639,8 @@ export {
   sendAdminAppointmentReminder,
   getCommunicationsStatus,
   sendTestEmail,
+  getAnnouncementsAdmin,
+  createAnnouncement,
+  toggleAnnouncement,
+  deleteAnnouncement,
 };

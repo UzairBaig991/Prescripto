@@ -248,6 +248,23 @@ const MyAppointments = () => {
     }
   };
 
+  const addMedicineToTracker = async (medicineLine) => {
+    try {
+      const { data } = await axios.post(
+        `${backendUrl}/api/user/medications`,
+        { name: medicineLine, frequency: 'Once daily' },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (data.success) {
+        toast.success('Added to your Daily Medication Tracker!');
+      } else {
+        toast.error(data.message || 'Unable to add medication.');
+      }
+    } catch {
+      toast.error('Unable to add medication.');
+    }
+  };
+
   return (
     <section className="min-h-[55vh] py-8">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b pb-3">
@@ -325,6 +342,23 @@ const MyAppointments = () => {
       toast.success(`${label} copied to clipboard.`);
     } catch {
       toast.error('Unable to copy to clipboard.');
+    }
+  };
+
+  const addMedicineToTracker = async (medicineLine) => {
+    try {
+      const { data } = await axios.post(
+        `${backendUrl}/api/user/medications`,
+        { name: medicineLine, frequency: 'Once daily' },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (data.success) {
+        toast.success('Added to your Daily Medication Tracker!');
+      } else {
+        toast.error(data.message || 'Unable to add medication.');
+      }
+    } catch {
+      toast.error('Unable to add medication.');
     }
   };
 
@@ -576,9 +610,18 @@ const MyAppointments = () => {
               {prescriptionTarget.prescription?.medicines?.length > 0 && (
                 <div>
                   <p className="text-xs font-semibold uppercase text-gray-500">Prescribed Medicines</p>
-                  <ul className="mt-1 list-disc pl-5 space-y-1">
+                  <ul className="mt-1.5 space-y-1.5">
                     {prescriptionTarget.prescription.medicines.map((med, idx) => (
-                      <li key={idx}>{med}</li>
+                      <li key={idx} className="flex items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-1.5">
+                        <span>{med}</span>
+                        <button
+                          type="button"
+                          onClick={() => addMedicineToTracker(med)}
+                          className="shrink-0 rounded-full border border-indigo-200 bg-white px-2.5 py-0.5 text-[11px] font-medium text-primary hover:bg-indigo-50"
+                        >
+                          + Track
+                        </button>
+                      </li>
                     ))}
                   </ul>
                 </div>

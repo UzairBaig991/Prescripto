@@ -17,6 +17,10 @@ import {
   sendAdminAppointmentReminder,
   getCommunicationsStatus,
   sendTestEmail,
+  getAnnouncementsAdmin,
+  createAnnouncement,
+  toggleAnnouncement,
+  deleteAnnouncement,
 } from '../controllers/adminController.js';
 import upload from '../middlewares/multer.js';
 import authAdmin from '../middlewares/authAdmin.js';
@@ -40,5 +44,9 @@ adminRouter.get('/messages', authAdmin, getContactMessages);
 adminRouter.patch('/messages/:id/status', authAdmin, updateMessageStatus);
 adminRouter.get('/communications/status', authAdmin, getCommunicationsStatus);
 adminRouter.post('/communications/test-email', authAdmin, sendTestEmail);
+adminRouter.get('/announcements', authAdmin, getAnnouncementsAdmin);
+adminRouter.post('/announcements', authAdmin, createAnnouncement);
+adminRouter.patch('/announcements/:id/toggle', authAdmin, toggleAnnouncement);
+adminRouter.delete('/announcements/:id', authAdmin, deleteAnnouncement);
 
 export default adminRouter;

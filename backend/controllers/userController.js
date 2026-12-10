@@ -9,6 +9,7 @@ import reviewModel from '../models/reviewModel.js';
 import contactModel from '../models/contactModel.js';
 import notificationModel from '../models/notificationModel.js';
 import vitalModel from '../models/vitalModel.js';
+import medicationModel from '../models/medicationModel.js';
 import crypto from 'crypto';
 import { isSlotValidForSchedule } from '../utils/scheduleHelper.js';
 import {
@@ -738,6 +739,92 @@ const deleteUserVital = async (req, res) => {
   }
 };
 
+// Patient Medication & Pill Tracker APIs
+const getUserMedications = async (req, res) => {
+  try {
+    const medications = await medicationModel
+      .find({ userId: String(req.userId) })
+      .sort({ createdAt: -1 })
+      .limit(50);
+    res.json({ success: true, medications });
+  } catch (error) {
+    console.error('Error in getUserMedications:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const addUserMedication = async (req, res) => {
+  try {
+    const { name, dosage = '', frequency = 'Once daily', notes = '' } = req.body;
+    if (!name?.trim()) {
+      return res.status(400).json({ success: false, message: 'Medication name is required' });
+    }
+    const medication = await medicationModel.create({
+      userId: String(req.userId),
+      name: name.trim().slice(0, 140),
+      dosage: String(dosage).trim().slice(0, 80),
+      frequency,
+      notes: String(notes).trim().slice(0, 300),
+    });
+    res.status(201).json({ success: true, message: 'Medication added to tracker', medication });
+  } catch (error) {
+    console.error('Error in addUserMedication:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const toggleMedicationTakenToday = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid medication ID' });
+    }
+    const todayKey =
+      typeof req.body?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.body.date)
+        ? req.body.date
+        : new Date().toISOString().slice(0, 10);
+
+    const med = await medicationModel.findOne({ _id: req.params.id, userId: String(req.userId) });
+    if (!med) {
+      return res.status(404).json({ success: false, message: 'Medication not found' });
+    }
+
+    const alreadyTaken = (med.takenDates || []).includes(todayKey);
+    const updated = await medicationModel.findByIdAndUpdate(
+      med._id,
+      alreadyTaken ? { $pull: { takenDates: todayKey } } : { $addToSet: { takenDates: todayKey } },
+      { new: true }
+    );
+
+    res.json({
+      success: true,
+      taken: !alreadyTaken,
+      medication: updated,
+    });
+  } catch (error) {
+    console.error('Error in toggleMedicationTakenToday:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const deleteUserMedication = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid medication ID' });
+    }
+    const deleted = await medicationModel.findOneAndDelete({
+      _id: req.params.id,
+      userId: String(req.userId),
+    });
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: 'Medication not found' });
+    }
+    res.json({ success: true, message: 'Medication removed' });
+  } catch (error) {
+    console.error('Error in deleteUserMedication:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 // Online payments are unavailable until a payment provider is configured.
 const payAppointment = async (req, res) => {
   res.status(501).json({
@@ -764,5 +851,9 @@ export {
   getUserVitals,
   addUserVital,
   deleteUserVital,
+  getUserMedications,
+  addUserMedication,
+  toggleMedicationTakenToday,
+  deleteUserMedication,
   payAppointment,
 };

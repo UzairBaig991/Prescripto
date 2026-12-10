@@ -45,6 +45,10 @@ const Sidebar = () => {
             <img src={assets.home_icon} alt="" />
             <p className="hidden md:block">Email &amp; WhatsApp</p>
           </NavLink>
+          <NavLink className={linkClass} to="/announcements">
+            <img src={assets.add_icon} alt="" />
+            <p className="hidden md:block">Announcements</p>
+          </NavLink>
         </ul>
       )}
 
