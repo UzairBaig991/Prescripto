@@ -105,6 +105,7 @@ const MyProfile = () => {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (!isEdit) return;
     if (!formData.name.trim()) {
       toast.error('Please enter your name.');
       return;
@@ -441,6 +442,7 @@ const MyProfile = () => {
           {isEdit ? (
             <>
               <button
+                key="save-profile-btn"
                 type="submit"
                 disabled={saving}
                 className="rounded-full bg-primary px-6 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
@@ -448,6 +450,7 @@ const MyProfile = () => {
                 {saving ? 'Saving…' : 'Save changes'}
               </button>
               <button
+                key="discard-profile-btn"
                 type="button"
                 disabled={saving}
                 onClick={() => {
@@ -461,8 +464,12 @@ const MyProfile = () => {
             </>
           ) : (
             <button
+              key="edit-profile-btn"
               type="button"
-              onClick={() => setIsEdit(true)}
+              onClick={(event) => {
+                event.preventDefault();
+                setIsEdit(true);
+              }}
               className="rounded-full border border-primary px-6 py-2.5 text-sm font-medium text-primary hover:bg-indigo-50"
             >
               Edit profile
