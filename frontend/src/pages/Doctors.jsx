@@ -24,6 +24,21 @@ const Doctors = () => {
   const [savedOnly, setSavedOnly] = useState(false);
   const [maxFee, setMaxFee] = useState('all');
   const [sortBy, setSortBy] = useState('recommended');
+  const [compareIds, setCompareIds] = useState([]);
+  const [showCompareModal, setShowCompareModal] = useState(false);
+
+  const toggleCompare = (doctorId) => {
+    setCompareIds((prev) => {
+      if (prev.includes(doctorId)) return prev.filter((id) => id !== doctorId);
+      if (prev.length >= 3) return prev;
+      return [...prev, doctorId];
+    });
+  };
+
+  const comparedDoctors = useMemo(
+    () => doctors.filter((d) => compareIds.includes(d._id)),
+    [compareIds, doctors]
+  );
 
   const specialities = useMemo(
     () => [...new Set(doctors.map((doctor) => doctor.speciality).filter(Boolean))].sort(),
@@ -255,6 +270,23 @@ const Doctors = () => {
                         <span>{doctor.degree} · {doctor.experience}</span>
                         <span className="font-semibold text-gray-800">{currencySymbol} {doctor.fees}</span>
                       </div>
+                      <div className="mt-3 pt-2.5 border-t border-gray-100 flex items-center justify-between">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleCompare(doctor._id);
+                          }}
+                          className={`text-xs font-medium transition ${
+                            compareIds.includes(doctor._id)
+                              ? 'text-primary'
+                              : 'text-gray-500 hover:text-primary'
+                          }`}
+                        >
+                          {compareIds.includes(doctor._id) ? '✓ Selected to compare' : '+ Compare'}
+                        </button>
+                        <span className="text-xs font-medium text-primary">Book →</span>
+                      </div>
                     </div>
                   </div>
                 );
@@ -263,6 +295,121 @@ const Doctors = () => {
           )}
         </div>
       </div>
+
+      {/* Floating Compare Bar (appears only when 2+ doctors selected) */}
+      {comparedDoctors.length >= 2 && (
+        <div className="fixed bottom-5 left-1/2 z-30 -translate-x-1/2 flex items-center gap-3 rounded-full border border-indigo-200 bg-white px-5 py-2.5 shadow-xl">
+          <span className="text-xs font-medium text-gray-700">
+            {comparedDoctors.length} doctors selected
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowCompareModal(true)}
+            className="rounded-full bg-primary px-4 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+          >
+            Compare Side-by-Side
+          </button>
+          <button
+            type="button"
+            onClick={() => setCompareIds([])}
+            className="text-xs text-gray-400 hover:text-gray-600"
+          >
+            Clear
+          </button>
+        </div>
+      )}
+
+      {/* Side-by-Side Doctor Comparison Modal */}
+      {showCompareModal && comparedDoctors.length >= 2 && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto">
+          <div className="w-full max-w-4xl rounded-2xl bg-white p-6 shadow-2xl my-auto">
+            <div className="flex items-center justify-between border-b pb-3">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">Compare Specialists</h2>
+                <p className="text-xs text-gray-500">Side-by-side comparison of fees, experience, and ratings.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCompareModal(false)}
+                className="rounded-full px-2.5 py-1 text-sm text-gray-500 hover:bg-gray-100"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {comparedDoctors.map((doc) => {
+                const lowestFee = Math.min(...comparedDoctors.map((d) => Number(d.fees) || Infinity));
+                const highestRating = Math.max(...comparedDoctors.map((d) => Number(d.rating) || 0));
+                return (
+                  <div key={doc._id} className="rounded-xl border border-gray-200 p-4 flex flex-col justify-between">
+                    <div>
+                      <img
+                        src={getAssetUrl(doc.image, backendUrl) || assets.profile_pic}
+                        alt={doc.name}
+                        className="h-36 w-full rounded-lg bg-indigo-50 object-cover"
+                        onError={(e) => {
+                          e.currentTarget.src = assets.profile_pic;
+                        }}
+                      />
+                      <h3 className="mt-3 font-semibold text-gray-900">{doc.name}</h3>
+                      <p className="text-xs text-gray-500">
+                        {doc.speciality} · {doc.degree}
+                      </p>
+
+                      <dl className="mt-3 space-y-2 text-xs">
+                        <div className="flex justify-between">
+                          <dt className="text-gray-500">Consultation Fee</dt>
+                          <dd className="font-semibold text-gray-900">
+                            {currencySymbol} {doc.fees}{' '}
+                            {Number(doc.fees) === lowestFee && (
+                              <span className="ml-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-700">
+                                Lowest
+                              </span>
+                            )}
+                          </dd>
+                        </div>
+                        <div className="flex justify-between">
+                          <dt className="text-gray-500">Experience</dt>
+                          <dd className="font-medium text-gray-800">{doc.experience}</dd>
+                        </div>
+                        <div className="flex justify-between">
+                          <dt className="text-gray-500">Rating</dt>
+                          <dd className="font-medium text-amber-600">
+                            {doc.reviewCount > 0 ? `★ ${doc.rating} (${doc.reviewCount})` : 'No reviews'}
+                            {highestRating > 0 && Number(doc.rating) === highestRating && (
+                              <span className="ml-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700">
+                                Top Rated
+                              </span>
+                            )}
+                          </dd>
+                        </div>
+                        <div className="flex justify-between">
+                          <dt className="text-gray-500">Status</dt>
+                          <dd className={doc.available ? 'text-green-600 font-medium' : 'text-gray-500'}>
+                            {doc.available ? 'Available' : 'Unavailable'}
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowCompareModal(false);
+                        openDoctor(doc._id);
+                      }}
+                      className="mt-4 w-full rounded-full bg-primary py-2 text-xs font-medium text-white hover:bg-blue-700"
+                    >
+                      Book {doc.name.split(' ')[0]}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 };

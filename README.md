@@ -5,6 +5,9 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 ## Features
 
 ### Patient Web App (`frontend/`)
+- **Personal Health Hub (`/dashboard`)**: Health Profile Readiness score, KPI summary cards, printable & WhatsApp-shareable **Emergency Medical ID Card** (blood group, allergies, chronic conditions, ICE contact), **Daily Medication Adherence Tracker** (with one-click import from prescriptions), and a **Unified Medical Timeline**
+- **Side-by-Side Doctor Comparison**: Compare up to 3 specialists simultaneously on fees (highlighting lowest), experience, ratings (highlighting top rated), and availability
+- **Live Clinic Announcement Banner**: Dismissible top notice bar powered by Admin broadcasts
 - Patient registration, sign-in, password change, and editable profile with photo upload + **Medical Information** (blood group, allergies, chronic conditions, emergency contact)
 - Hero quick search bar + Doctor directory with **real-time search**, **speciality filter**, **availability filter**, **saved-only filter**, and **sorting** (rating, fee, experience)
 - **Saved / Favorite Doctors** bookmarking with a dedicated `/saved-doctors` page
@@ -24,6 +27,7 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 - Role-based login switching between **Admin Portal** and **Doctor Portal**
 - **Admin Analytics Dashboard** with clinic revenue, speciality demand breakdown, top doctors leaderboard, and recent bookings
 - **Admin Appointment Management** with search, status filters, Mark Completed, inline Cancel confirmation, Mark Paid (clinic payments), **WhatsApp & Email Patient Reminders**, and **CSV Export**
+- **Clinic Broadcast Announcements** (`/announcements`) to publish, pause, or delete live notices, health camps, and alerts to the patient website banner
 - **Email & WhatsApp Communications Panel** (`/communications`) to verify live SMTP status, send a **Test Email**, and test WhatsApp phone normalization & links
 - **Patients Directory** with search, blood group / allergy badges, emergency contacts, and visit counts
 - **Support Inquiries Inbox** to view and resolve messages submitted from the patient Contact Us page

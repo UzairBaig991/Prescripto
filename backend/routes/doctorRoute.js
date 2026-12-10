@@ -3,6 +3,7 @@ import {
   doctorList,
   getDoctorSlots,
   getDoctorReviews,
+  getActiveAnnouncements,
   loginDoctor,
   getDoctorDashboard,
   getDoctorAppointments,
@@ -19,6 +20,7 @@ const doctorRouter = express.Router();
 
 // Public routes
 doctorRouter.get('/list', doctorList);
+doctorRouter.get('/announcements', getActiveAnnouncements);
 doctorRouter.get('/get-slots/:id', getDoctorSlots);
 doctorRouter.get('/:id/reviews', getDoctorReviews);
 

@@ -3,6 +3,7 @@ import { ToastContainer } from 'react-toastify';
 import './index.css';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
+import AnnouncementBar from './components/AnnouncementBar';
 import WhatsAppWidget from './components/WhatsAppWidget';
 import Home from './pages/Home';
 import Login from './pages/Login';
@@ -14,6 +15,7 @@ import Appointment from './pages/Appointment';
 import Doctors from './pages/Doctors';
 import SavedDoctors from './pages/SavedDoctors';
 import HealthTools from './pages/HealthTools';
+import PatientDashboard from './pages/PatientDashboard';
 import NotFound from './pages/NotFound';
 
 const App = () => {
@@ -30,8 +32,10 @@ const App = () => {
         theme="light"
       />
       <Navbar />
+      <AnnouncementBar />
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/dashboard" element={<PatientDashboard />} />
         <Route path="/doctors" element={<Doctors />} />
         <Route path="/doctors/:speciality" element={<Doctors />} />
         <Route path="/login" element={<Login />} />

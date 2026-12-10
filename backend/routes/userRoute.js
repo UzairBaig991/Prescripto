@@ -17,6 +17,10 @@ import {
   getUserVitals,
   addUserVital,
   deleteUserVital,
+  getUserMedications,
+  addUserMedication,
+  toggleMedicationTakenToday,
+  deleteUserMedication,
   payAppointment,
 } from '../controllers/userController.js';
 import authUser from '../middlewares/userAuth.js';
@@ -44,6 +48,10 @@ userRouter.patch('/notifications/read-all', authUser, markNotificationsRead);
 userRouter.get('/vitals', authUser, getUserVitals);
 userRouter.post('/vitals', authUser, addUserVital);
 userRouter.delete('/vitals/:id', authUser, deleteUserVital);
+userRouter.get('/medications', authUser, getUserMedications);
+userRouter.post('/medications', authUser, addUserMedication);
+userRouter.patch('/medications/:id/toggle-today', authUser, toggleMedicationTakenToday);
+userRouter.delete('/medications/:id', authUser, deleteUserMedication);
 userRouter.post('/pay-appointment', authUser, payAppointment);
 
 export default userRouter;

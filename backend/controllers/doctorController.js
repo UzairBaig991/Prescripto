@@ -5,6 +5,7 @@ import doctorModel from '../models/doctorModel.js';
 import appointmentModel from '../models/appointmentModel.js';
 import reviewModel from '../models/reviewModel.js';
 import notificationModel from '../models/notificationModel.js';
+import announcementModel from '../models/announcementModel.js';
 import { normalizeSchedule } from '../utils/scheduleHelper.js';
 import {
   sendPrescriptionEmail,
@@ -384,10 +385,21 @@ const sendDoctorAppointmentReminder = async (req, res) => {
   }
 };
 
+// Public API to fetch active clinic announcements
+const getActiveAnnouncements = async (req, res) => {
+  try {
+    const announcements = await announcementModel.find({ active: true }).sort({ createdAt: -1 }).limit(5);
+    res.json({ success: true, announcements });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 export {
   doctorList,
   getDoctorSlots,
   getDoctorReviews,
+  getActiveAnnouncements,
   loginDoctor,
   getDoctorDashboard,
   getDoctorAppointments,
