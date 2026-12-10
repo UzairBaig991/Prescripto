@@ -3,6 +3,7 @@ import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { AppContext } from '../Context/AppContext';
+import VitalsChart from '../components/VitalsChart';
 
 const getBmiCategory = (bmi) => {
   if (bmi < 18.5) return { label: 'Underweight', color: 'text-blue-700 bg-blue-50 border-blue-200' };
@@ -330,7 +331,9 @@ const HealthTools = () => {
             ) : vitals.length === 0 ? (
               <p className="mt-5 text-xs text-gray-500">No vitals logged yet. Add your first reading above.</p>
             ) : (
-              <div className="mt-5 overflow-x-auto">
+              <>
+                <VitalsChart vitals={vitals} />
+                <div className="mt-5 overflow-x-auto">
                 <table className="w-full min-w-[540px] text-left text-xs">
                   <thead className="bg-gray-50 uppercase text-gray-500">
                     <tr>
@@ -365,7 +368,8 @@ const HealthTools = () => {
                     ))}
                   </tbody>
                 </table>
-              </div>
+                </div>
+              </>
             )}
           </>
         )}

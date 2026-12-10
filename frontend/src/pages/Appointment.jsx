@@ -26,7 +26,7 @@ const Appointment = () => {
   const [selectedDay, setSelectedDay] = useState(0);
   const [selectedTime, setSelectedTime] = useState('');
   const [consultationType, setConsultationType] = useState('in-person');
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState(() => location.state?.prefilledReason || '');
   const [patientName, setPatientName] = useState('');
   const [patientEmail, setPatientEmail] = useState('');
   const [whatsappNumber, setWhatsappNumber] = useState('');
