@@ -18,7 +18,14 @@ import {
   sendEmail,
   verifyEmailConnection,
 } from '../utils/emailConfig.js';
-import { isWhatsAppCloudConfigured } from '../utils/whatsappConfig.js';
+import {
+  isWhatsAppCloudConfigured,
+  isTwilioWhatsAppConfigured,
+  getWhatsAppProviderMode,
+  sendWhatsAppMessage,
+  sendAppointmentCancelledWhatsApp,
+  sendAppointmentReminderWhatsApp,
+} from '../utils/whatsappConfig.js';
 
 const validDegrees = ['MBBS', 'MD', 'DO', 'BDS', 'MS', 'DNB', 'FCPS', 'PhD', 'DM'];
 const uploadsDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../uploads');
@@ -382,6 +389,7 @@ const cancelAppointmentAdmin = async (req, res) => {
     );
 
     sendAppointmentCancelledEmail(appointment, 'cancelled by clinic admin').catch(() => {});
+    sendAppointmentCancelledWhatsApp(appointment, 'cancelled by clinic admin').catch(() => {});
     notificationModel
       .create({
         userId: String(appointment.userId),
@@ -487,7 +495,10 @@ const sendAdminAppointmentReminder = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Upcoming appointment not found' });
     }
 
-    const emailResult = await sendAppointmentReminderEmail(appointment);
+    const [emailResult] = await Promise.all([
+      sendAppointmentReminderEmail(appointment),
+      sendAppointmentReminderWhatsApp(appointment).catch(() => ({ sent: false })),
+    ]);
     notificationModel
       .create({
         userId: String(appointment.userId),
@@ -520,9 +531,36 @@ const getCommunicationsStatus = async (req, res) => {
       success: true,
       email: emailStatus,
       whatsapp: {
+        providerMode: getWhatsAppProviderMode(),
         cloudApiConfigured: isWhatsAppCloudConfigured(),
+        twilioConfigured: isTwilioWhatsAppConfigured(),
         directLinksReady: true,
       },
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Admin test WhatsApp message endpoint
+const sendTestWhatsApp = async (req, res) => {
+  try {
+    const { to, message } = req.body;
+    const text =
+      String(message || '').trim() ||
+      '*PRESCRIPTO HEALTHCARE*\n_WhatsApp Connection Test_\n━━━━━━━━━━━━━━━━━━━━━━━━\nYour Prescripto WhatsApp messaging is configured and ready!';
+    const result = await sendWhatsAppMessage(to, text);
+    if (!result.phone) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid WhatsApp phone number' });
+    }
+    res.json({
+      success: true,
+      sentViaApi: result.sent,
+      mode: result.mode,
+      deepLink: result.deepLink,
+      message: result.sent
+        ? `WhatsApp message delivered via ${result.mode} to +${result.phone}`
+        : `Formatted WhatsApp link ready for +${result.phone} (add Meta Cloud API or Twilio keys in backend/.env for automatic background delivery)`,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -639,6 +677,7 @@ export {
   sendAdminAppointmentReminder,
   getCommunicationsStatus,
   sendTestEmail,
+  sendTestWhatsApp,
   getAnnouncementsAdmin,
   createAnnouncement,
   toggleAnnouncement,

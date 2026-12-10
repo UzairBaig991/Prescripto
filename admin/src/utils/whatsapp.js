@@ -27,7 +27,24 @@ export const getPatientReminderWhatsAppInfo = (appointment) => {
   const date = appointment?.slotDate || '';
   const time = appointment?.slotTime || '';
 
-  const message = `Hello ${patientName}, this is a friendly reminder from Prescripto about your upcoming appointment with ${doctorName} on ${date} at ${time}. Please reply if you need to reschedule.`;
+  const ref = appointment?.bookingRef || String(appointment?._id || '').slice(-8).toUpperCase();
+  const message = [
+    '*PRESCRIPTO HEALTHCARE*',
+    '_Official Appointment Reminder_',
+    '━━━━━━━━━━━━━━━━━━━━━━━━',
+    `Hello *${patientName}*,`,
+    `This is a reminder for your upcoming consultation:`,
+    ref ? `• Booking Ref: ${ref}` : null,
+    `• Doctor: ${doctorName}`,
+    `• Date & Time: ${date} at ${time}`,
+    appointment?.consultationType === 'video' && appointment?.meetingLink
+      ? `• Video Room: ${appointment.meetingLink}`
+      : null,
+    '━━━━━━━━━━━━━━━━━━━━━━━━',
+    '_Please arrive 10 minutes early or reply if you need to reschedule._',
+  ]
+    .filter(Boolean)
+    .join('\n');
   const encoded = encodeURIComponent(message);
 
   return {

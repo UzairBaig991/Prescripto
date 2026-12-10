@@ -46,7 +46,9 @@ test('buildAppointmentWhatsAppUrl encodes doctor, date, time, and fee cleanly', 
   );
   const decoded = decodeURIComponent(url);
   assert.ok(url.startsWith('https://wa.me/?text='));
-  assert.ok(decoded.includes('Dr. Ayesha Khan (Cardiologist)'));
+  assert.ok(decoded.includes('PRESCRIPTO HEALTHCARE'));
+  assert.ok(decoded.includes('Dr. Ayesha Khan'));
+  assert.ok(decoded.includes('Cardiologist'));
   assert.ok(decoded.includes('2026-12-10'));
   assert.ok(decoded.includes('11:30'));
   assert.ok(decoded.includes('Rs. 2500'));
