@@ -98,6 +98,10 @@ const Navbar = () => {
           <li className="py-1">HEALTH TOOLS</li>
           <hr className="border-none outline-none h-0.5 bg-primary w-3/5 m-auto hidden" />
         </NavLink>
+        <NavLink to="/symptom-checker">
+          <li className="py-1">SYMPTOM CHECKER</li>
+          <hr className="border-none outline-none h-0.5 bg-primary w-3/5 m-auto hidden" />
+        </NavLink>
         <NavLink to="/about">
           <li className="py-1">ABOUT</li>
           <hr className="border-none outline-none h-0.5 bg-primary w-3/5 m-auto hidden" />
@@ -109,6 +113,15 @@ const Navbar = () => {
       </ul>
 
       <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event('prescripto:open-command'))}
+          title="Quick Search (Ctrl + K)"
+          className="hidden lg:inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-500 hover:border-primary hover:text-primary transition"
+        >
+          <span>Search…</span>
+          <kbd className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-500">Ctrl K</kbd>
+        </button>
         <button
           type="button"
           onClick={() => setDarkMode((prev) => !prev)}
@@ -292,6 +305,9 @@ const Navbar = () => {
             </NavLink>
             <NavLink onClick={() => setShowMenu(false)} to="/health-tools">
               <p className="px-4 py-2 rounded inline-block">HEALTH TOOLS</p>
+            </NavLink>
+            <NavLink onClick={() => setShowMenu(false)} to="/symptom-checker">
+              <p className="px-4 py-2 rounded inline-block">SYMPTOM CHECKER</p>
             </NavLink>
             <NavLink onClick={() => setShowMenu(false)} to="/about">
               <p className="px-4 py-2 rounded inline-block">ABOUT</p>

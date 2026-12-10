@@ -5,6 +5,9 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 ## Features
 
 ### Patient Web App (`frontend/`)
+- **Interactive 3-Step Smart Symptom Checker (`/symptom-checker`)**: Guided triage wizard with urgency assessment, red-flag safety alerts, preparation tips, live matched specialists, and one-click booking with symptoms pre-filled
+- **Quick Command Palette (`Ctrl + K` / `⌘ + K`)**: Keyboard-first search across all live doctors, specialities, and pages
+- **Visual SVG Vitals Trend Chart** inside **Health Tools (`/health-tools`)**: interactive multi-line Blood Pressure (Systolic/Diastolic) and Heart Rate chart over your logged readings
 - **Personal Health Hub (`/dashboard`)**: Health Profile Readiness score, KPI summary cards, printable & WhatsApp-shareable **Emergency Medical ID Card** (blood group, allergies, chronic conditions, ICE contact), **Daily Medication Adherence Tracker** (with one-click import from prescriptions), and a **Unified Medical Timeline**
 - **Side-by-Side Doctor Comparison**: Compare up to 3 specialists simultaneously on fees (highlighting lowest), experience, ratings (highlighting top rated), and availability
 - **Live Clinic Announcement Banner**: Dismissible top notice bar powered by Admin broadcasts

@@ -4,6 +4,7 @@ import './index.css';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import AnnouncementBar from './components/AnnouncementBar';
+import CommandPalette from './components/CommandPalette';
 import WhatsAppWidget from './components/WhatsAppWidget';
 import Home from './pages/Home';
 import Login from './pages/Login';
@@ -16,6 +17,7 @@ import Doctors from './pages/Doctors';
 import SavedDoctors from './pages/SavedDoctors';
 import HealthTools from './pages/HealthTools';
 import PatientDashboard from './pages/PatientDashboard';
+import SymptomChecker from './pages/SymptomChecker';
 import NotFound from './pages/NotFound';
 
 const App = () => {
@@ -45,10 +47,12 @@ const App = () => {
         <Route path="/my-appointment" element={<MyAppointments />} />
         <Route path="/saved-doctors" element={<SavedDoctors />} />
         <Route path="/health-tools" element={<HealthTools />} />
+        <Route path="/symptom-checker" element={<SymptomChecker />} />
         <Route path="/appointment/:docId" element={<Appointment />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
       <Footer />
+      <CommandPalette />
       <WhatsAppWidget />
     </div>
   );
