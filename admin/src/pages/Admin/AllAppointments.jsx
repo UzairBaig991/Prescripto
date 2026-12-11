@@ -29,6 +29,7 @@ const AllAppointments = () => {
   const [search, setSearch] = useState('');
   const [updatingId, setUpdatingId] = useState('');
   const [confirmCancelId, setConfirmCancelId] = useState('');
+  const [receiptTarget, setReceiptTarget] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -399,6 +400,13 @@ const AllAppointments = () => {
                               )}
                             </>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => setReceiptTarget(appointment)}
+                            className="whitespace-nowrap rounded border border-gray-300 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                          >
+                            Receipt
+                          </button>
                           {!appointment.cancelled && !appointment.payment && (
                             <button
                               type="button"
@@ -421,6 +429,85 @@ const AllAppointments = () => {
           </div>
         )}
       </section>
+
+      {/* Front-Desk White-Paper Confirmation Receipt Modal */}
+      {receiptTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="w-full max-w-lg rounded-xl overflow-hidden shadow-2xl border border-slate-300" style={{ backgroundColor: '#ffffff', color: '#0f172a' }}>
+            <div className="h-2 bg-slate-900" />
+            <div className="h-1 bg-emerald-600" />
+            <div className="p-6">
+              <div className="flex items-start justify-between border-b border-slate-200 pb-3">
+                <div>
+                  <h2 className="text-lg font-extrabold tracking-tight" style={{ color: '#0f172a' }}>
+                    PRESCRIPTO HEALTHCARE
+                  </h2>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: '#64748b' }}>
+                    Front-Desk Official Appointment Receipt
+                  </p>
+                </div>
+                <span
+                  className="rounded border-2 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider"
+                  style={{ borderColor: '#059669', color: '#047857', backgroundColor: '#ecfdf5' }}
+                >
+                  {getStatus(receiptTarget)}
+                </span>
+              </div>
+
+              <dl className="mt-4 divide-y divide-slate-200 rounded-lg border border-slate-200 text-xs">
+                <div className="grid grid-cols-3 px-3.5 py-2" style={{ backgroundColor: '#f8fafc' }}>
+                  <dt className="font-semibold" style={{ color: '#64748b' }}>Booking Ref</dt>
+                  <dd className="col-span-2 font-mono font-bold" style={{ color: '#0f172a' }}>
+                    {receiptTarget.bookingRef || String(receiptTarget._id).slice(-8).toUpperCase()}
+                  </dd>
+                </div>
+                <div className="grid grid-cols-3 px-3.5 py-2">
+                  <dt className="font-semibold" style={{ color: '#64748b' }}>Patient</dt>
+                  <dd className="col-span-2 font-semibold" style={{ color: '#0f172a' }}>
+                    {receiptTarget.userData?.name} ({receiptTarget.userData?.phone || 'No phone'})
+                  </dd>
+                </div>
+                <div className="grid grid-cols-3 px-3.5 py-2" style={{ backgroundColor: '#f8fafc' }}>
+                  <dt className="font-semibold" style={{ color: '#64748b' }}>Doctor</dt>
+                  <dd className="col-span-2 font-semibold" style={{ color: '#0f172a' }}>
+                    {receiptTarget.docData?.name} — {receiptTarget.docData?.speciality}
+                  </dd>
+                </div>
+                <div className="grid grid-cols-3 px-3.5 py-2">
+                  <dt className="font-semibold" style={{ color: '#64748b' }}>Schedule</dt>
+                  <dd className="col-span-2 font-bold" style={{ color: '#4338ca' }}>
+                    {formatDate(receiptTarget.slotDate)} at {receiptTarget.slotTime}
+                  </dd>
+                </div>
+                <div className="grid grid-cols-3 px-3.5 py-2" style={{ backgroundColor: '#f8fafc' }}>
+                  <dt className="font-semibold" style={{ color: '#64748b' }}>Fee &amp; Payment</dt>
+                  <dd className="col-span-2 font-bold" style={{ color: '#0f172a' }}>
+                    Rs. {receiptTarget.amount ?? 0} ({receiptTarget.payment ? 'PAID' : 'Pay at clinic'})
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="rounded-full border border-slate-300 px-4 py-1.5 text-xs font-semibold"
+                  style={{ color: '#0f172a', backgroundColor: '#ffffff' }}
+                >
+                  Print Slip
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReceiptTarget(null)}
+                  className="rounded-full bg-primary px-5 py-1.5 text-xs font-semibold text-white"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 };
