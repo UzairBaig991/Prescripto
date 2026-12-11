@@ -12,6 +12,7 @@ import {
 } from '../utils/whatsapp';
 import { buildGoogleCalendarUrl, downloadAppointmentIcs } from '../utils/calendar';
 import WhatsAppConfirmationReceipt from '../components/WhatsAppConfirmationReceipt';
+import DigitalPrescriptionLetter from '../components/DigitalPrescriptionLetter';
 import { assets } from '../assets/assets_frontend/assets';
 
 const formatAppointmentDate = (date) => {
@@ -683,106 +684,15 @@ const MyAppointments = () => {
         </div>
       )}
 
-      {/* Digital Prescription Modal */}
+      {/* Official White-Paper Digital Prescription Modal */}
       {prescriptionTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
-            <div className="flex items-start justify-between border-b pb-3">
-              <div>
-                <h2 className="text-lg font-semibold text-gray-900">Digital Prescription</h2>
-                <p className="text-xs text-gray-500">
-                  Dr. {prescriptionTarget.docData?.name} · {prescriptionTarget.docData?.speciality}
-                </p>
-              </div>
-              <span className="text-xs text-gray-500">
-                {formatAppointmentDate(prescriptionTarget.slotDate)}
-              </span>
-            </div>
-
-            <div className="mt-4 space-y-4 text-sm text-gray-700">
-              {prescriptionTarget.prescription?.diagnosis && (
-                <div>
-                  <p className="text-xs font-semibold uppercase text-gray-500">Diagnosis</p>
-                  <p className="mt-1 font-medium text-gray-900">{prescriptionTarget.prescription.diagnosis}</p>
-                </div>
-              )}
-
-              {prescriptionTarget.prescription?.medicines?.length > 0 && (
-                <div>
-                  <p className="text-xs font-semibold uppercase text-gray-500">Prescribed Medicines</p>
-                  <ul className="mt-1.5 space-y-1.5">
-                    {prescriptionTarget.prescription.medicines.map((med, idx) => (
-                      <li key={idx} className="flex items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-1.5">
-                        <span>{med}</span>
-                        <button
-                          type="button"
-                          onClick={() => addMedicineToTracker(med)}
-                          className="shrink-0 rounded-full border border-indigo-200 bg-white px-2.5 py-0.5 text-[11px] font-medium text-primary hover:bg-indigo-50"
-                        >
-                          + Track
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {prescriptionTarget.prescription?.notes && (
-                <div>
-                  <p className="text-xs font-semibold uppercase text-gray-500">Doctor Advice</p>
-                  <p className="mt-1 whitespace-pre-line">{prescriptionTarget.prescription.notes}</p>
-                </div>
-              )}
-
-              {prescriptionTarget.prescription?.followUpDate && (
-                <div>
-                  <p className="text-xs font-semibold uppercase text-gray-500">Recommended Follow-up</p>
-                  <p className="mt-1 font-medium text-primary">
-                    {formatAppointmentDate(prescriptionTarget.prescription.followUpDate)}
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <div className="mt-6 flex flex-wrap justify-end gap-2">
-              <a
-                href={buildPrescriptionWhatsAppUrl(prescriptionTarget)}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Share prescription summary via WhatsApp"
-                className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100"
-              >
-                Share on WhatsApp
-              </a>
-              <button
-                type="button"
-                onClick={() =>
-                  copyToClipboard(
-                    formatPrescriptionSummaryText(prescriptionTarget),
-                    'Prescription'
-                  )
-                }
-                className="rounded-lg border px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
-              >
-                Copy
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="rounded-lg border px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
-              >
-                Print
-              </button>
-              <button
-                type="button"
-                onClick={() => setPrescriptionTarget(null)}
-                className="rounded-lg bg-primary px-5 py-2 text-sm font-medium text-white"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
+        <DigitalPrescriptionLetter
+          appointment={prescriptionTarget}
+          formatDate={formatAppointmentDate}
+          onTrackMedicine={addMedicineToTracker}
+          onCopy={copyToClipboard}
+          onClose={() => setPrescriptionTarget(null)}
+        />
       )}
 
       {/* Rate Doctor Modal */}
