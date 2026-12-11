@@ -5,10 +5,31 @@ import { AppContext } from '../Context/AppContext';
 import { buildGoogleCalendarUrl } from '../utils/calendar';
 import { buildAppointmentWhatsAppUrl } from '../utils/whatsapp';
 
+const getCountdownLabel = (slotDate, slotTime) => {
+  if (!slotDate || !slotTime) return '';
+  const target = new Date(`${slotDate}T${slotTime}:00`);
+  if (Number.isNaN(target.getTime())) return '';
+  const diffMs = target.getTime() - Date.now();
+  if (diffMs <= 0) return 'Starting soon';
+  const totalMinutes = Math.floor(diffMs / 60000);
+  const days = Math.floor(totalMinutes / (60 * 24));
+  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+  const mins = totalMinutes % 60;
+  if (days > 0) return `In ${days}d ${hours}h`;
+  if (hours > 0) return `In ${hours}h ${mins}m`;
+  return `In ${Math.max(1, mins)}m`;
+};
+
 const NextVisitBanner = () => {
   const { token, backendUrl, currencySymbol } = useContext(AppContext);
   const navigate = useNavigate();
   const [nextVisit, setNextVisit] = useState(null);
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => setTick((t) => t + 1), 60000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (!token) {
@@ -50,7 +71,14 @@ const NextVisitBanner = () => {
   return (
     <section className="mt-6 flex flex-col gap-3 rounded-xl border border-indigo-200 bg-indigo-50/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="text-sm">
-        <p className="text-xs font-semibold uppercase tracking-wide text-primary">Your Next Upcoming Visit</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">Your Next Upcoming Visit</p>
+          {getCountdownLabel(nextVisit.slotDate, nextVisit.slotTime) && (
+            <span className="rounded-full bg-white border border-indigo-200 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+              ⏱ {getCountdownLabel(nextVisit.slotDate, nextVisit.slotTime)}
+            </span>
+          )}
+        </div>
         <p className="mt-0.5 font-medium text-gray-900">
           {nextVisit.docData?.name || 'Doctor'} ({nextVisit.docData?.speciality || 'Specialist'}) ·{' '}
           <span className="text-primary">
