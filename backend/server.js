@@ -8,6 +8,7 @@ import connectDB from './config/mongodb.js';
 import adminRouter from './routes/adminRoute.js';
 import doctorRouter from './routes/doctorRoute.js';
 import userRouter from './routes/userRoute.js';
+import sanitizeRequest from './middlewares/sanitize.js';
 import { getWhatsAppProviderMode } from './utils/whatsappConfig.js';
 
 const app = express();
@@ -53,6 +54,7 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ limit: '10mb', extended: true }));
+app.use(sanitizeRequest);
 app.use(cors());
 
 // Serve static files from uploads folder
