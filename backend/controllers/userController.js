@@ -924,6 +924,26 @@ const addUserFollowUpMessage = async (req, res) => {
   }
 };
 
+// Fetch a single appointment receipt by Booking Reference for the authenticated patient
+const getAppointmentReceiptByRef = async (req, res) => {
+  try {
+    const rawRef = String(req.params.bookingRef || '').trim().toUpperCase();
+    if (!rawRef || rawRef.length > 40) {
+      return res.status(400).json({ success: false, message: 'Valid booking reference is required.' });
+    }
+    const appointment = await appointmentModel.findOne({
+      userId: req.userId,
+      bookingRef: rawRef,
+    });
+    if (!appointment) {
+      return res.status(404).json({ success: false, message: 'No appointment found for that Booking Ref.' });
+    }
+    res.json({ success: true, appointment });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 // Online payments are unavailable until a payment provider is configured.
 const payAppointment = async (req, res) => {
   res.status(501).json({
@@ -939,6 +959,7 @@ export {
   updateProfile,
   bookAppointment,
   getUserAppointments,
+  getAppointmentReceiptByRef,
   rescheduleAppointment,
   cancelAppointment,
   submitReview,

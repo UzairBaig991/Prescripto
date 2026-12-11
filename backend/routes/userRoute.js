@@ -6,6 +6,7 @@ import {
   updateProfile,
   bookAppointment,
   getUserAppointments,
+  getAppointmentReceiptByRef,
   rescheduleAppointment,
   cancelAppointment,
   submitReview,
@@ -42,6 +43,7 @@ userRouter.post('/change-password', authUser, changeUserPassword);
 userRouter.post('/favorites/toggle', authUser, toggleFavoriteDoctor);
 userRouter.post('/book-appointment', authUser, bookAppointment);
 userRouter.get('/my-appointments', authUser, getUserAppointments);
+userRouter.get('/appointment-receipt/:bookingRef', authUser, getAppointmentReceiptByRef);
 userRouter.post('/reschedule-appointment', authUser, rescheduleAppointment);
 userRouter.post('/cancel-appointment', authUser, cancelAppointment);
 userRouter.patch('/appointments/:id/switch-mode', authUser, switchAppointmentMode);
