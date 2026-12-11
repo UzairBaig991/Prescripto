@@ -1,4 +1,5 @@
 import Header from '../components/Header';
+import LiveStatsStrip from '../components/LiveStatsStrip';
 import NextVisitBanner from '../components/NextVisitBanner';
 import SpecialityMenu from '../components/SpecialityMenu';
 import SymptomHelper from '../components/SymptomHelper';
@@ -10,6 +11,7 @@ const Home = () => {
   return (
     <div>
       <Header />
+      <LiveStatsStrip />
       <NextVisitBanner />
       <SpecialityMenu />
       <SymptomHelper />
