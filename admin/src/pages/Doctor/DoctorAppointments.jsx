@@ -35,6 +35,36 @@ const DoctorAppointments = () => {
   const [notes, setNotes] = useState('');
   const [followUpDate, setFollowUpDate] = useState('');
 
+  // Follow-Up Care Handoff Chat modal state
+  const [chatAppointment, setChatAppointment] = useState(null);
+  const [chatText, setChatText] = useState('');
+  const [sendingChat, setSendingChat] = useState(false);
+
+  const handleSendFollowUp = async (event) => {
+    event.preventDefault();
+    if (!chatAppointment || !chatText.trim()) return;
+    setSendingChat(true);
+    try {
+      const { data } = await axios.post(
+        `${backendUrl}/api/doctor/appointments/${chatAppointment._id}/messages`,
+        { text: chatText },
+        { headers: { dtoken: dToken } }
+      );
+      if (data.success) {
+        const updatedMsgs = data.followUpMessages || [];
+        setAppointments((prev) =>
+          prev.map((a) => (a._id === chatAppointment._id ? { ...a, followUpMessages: updatedMsgs } : a))
+        );
+        setChatAppointment((prev) => ({ ...prev, followUpMessages: updatedMsgs }));
+        setChatText('');
+      }
+    } catch {
+      toast.error('Unable to send message.');
+    } finally {
+      setSendingChat(false);
+    }
+  };
+
   useEffect(() => {
     let active = true;
     axios
@@ -249,11 +279,33 @@ const DoctorAppointments = () => {
                         {formatDate(appointment.slotDate)}
                         <br />
                         <span className="text-xs text-gray-500">{appointment.slotTime}</span>
-                        {appointment.consultationType === 'video' && (
-                          <span className="mt-1 block w-fit rounded bg-purple-50 px-1.5 py-0.5 text-[10px] font-semibold text-purple-700">
-                            Video Call
+                        {appointment.visitTiming?.doctorStartTime && (
+                          <span className="block text-[10px] text-gray-400">
+                            Intake {appointment.visitTiming.intakeStartTime} → Dr {appointment.visitTiming.doctorStartTime}
                           </span>
                         )}
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {appointment.consultationType === 'video' && (
+                            <span className="rounded bg-purple-50 px-1.5 py-0.5 text-[10px] font-semibold text-purple-700">
+                              Video Call
+                            </span>
+                          )}
+                          {appointment.priorityLevel === 'urgent' && (
+                            <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">
+                              URGENT ({appointment.triageScore})
+                            </span>
+                          )}
+                          {appointment.priorityLevel === 'priority' && (
+                            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                              PRIORITY
+                            </span>
+                          )}
+                          {appointment.preVisitIntake?.intakeCompleted && (
+                            <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+                              ✓ Intake Ready
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-5 py-4 max-w-xs">
                         <p className="text-xs text-gray-600 line-clamp-2">
@@ -357,6 +409,13 @@ const DoctorAppointments = () => {
                               {hasRx ? 'Edit Prescription' : 'Add Prescription'}
                             </button>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => setChatAppointment(appointment)}
+                            className="rounded border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                          >
+                            Chat ({appointment.followUpMessages?.length || 0})
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -367,6 +426,59 @@ const DoctorAppointments = () => {
           </div>
         )}
       </section>
+
+      {chatAppointment && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+            <div className="flex items-center justify-between border-b pb-3">
+              <div>
+                <h2 className="text-base font-semibold text-gray-900">Care Handoff &amp; Follow-Up Chat</h2>
+                <p className="text-xs text-gray-500">Patient: {chatAppointment.userData?.name}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setChatAppointment(null)}
+                className="rounded-full px-2 py-0.5 text-sm text-gray-500 hover:bg-gray-100"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="mt-3 max-h-60 overflow-y-auto space-y-2.5 text-xs">
+              {!chatAppointment.followUpMessages?.length ? (
+                <p className="py-6 text-center text-gray-400">No messages yet. Send a pre-visit or follow-up note.</p>
+              ) : (
+                chatAppointment.followUpMessages.map((msg, i) => (
+                  <div
+                    key={msg._id || i}
+                    className={`rounded-xl px-3 py-2 ${
+                      msg.senderRole === 'doctor' ? 'ml-6 bg-indigo-50 text-gray-900' : 'mr-6 bg-gray-100 text-gray-800'
+                    }`}
+                  >
+                    <p className="font-semibold text-[11px]">{msg.senderName}</p>
+                    <p className="mt-0.5">{msg.text}</p>
+                  </div>
+                ))
+              )}
+            </div>
+            <form onSubmit={handleSendFollowUp} className="mt-3 flex gap-2">
+              <input
+                type="text"
+                value={chatText}
+                onChange={(e) => setChatText(e.target.value)}
+                placeholder="Write a follow-up message…"
+                className="flex-1 rounded-lg border px-3 py-2 text-xs"
+              />
+              <button
+                type="submit"
+                disabled={sendingChat}
+                className="rounded-lg bg-primary px-4 py-2 text-xs font-medium text-white disabled:opacity-60"
+              >
+                Send
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       {selectedAppointment && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">

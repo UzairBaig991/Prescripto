@@ -11,7 +11,8 @@ import notificationModel from '../models/notificationModel.js';
 import vitalModel from '../models/vitalModel.js';
 import medicationModel from '../models/medicationModel.js';
 import crypto from 'crypto';
-import { isSlotValidForSchedule } from '../utils/scheduleHelper.js';
+import { isSlotValidForSchedule, computeDualPhaseTiming, normalizeSchedule } from '../utils/scheduleHelper.js';
+import { isSlotLockedByOther, releaseSlot } from '../utils/slotLockManager.js';
 import {
   sendPatientWelcomeEmail,
   sendAppointmentConfirmationEmail,
@@ -216,11 +217,21 @@ const bookAppointment = async (req, res) => {
       patientEmail = '',
       patientName = '',
       consultationType = 'in-person',
+      triageScore = 0,
+      priorityLevel = 'routine',
+      preVisitIntake = {},
     } = req.body;
     const normalizedType = consultationType === 'video' ? 'video' : 'in-person';
 
     if (!mongoose.Types.ObjectId.isValid(docId)) {
       return res.status(400).json({ success: false, message: 'Invalid doctor' });
+    }
+
+    if (isSlotLockedByOther(docId, slotDate, slotTime, req.userId)) {
+      return res.status(409).json({
+        success: false,
+        message: 'Another patient is currently completing a booking for this slot. Please choose another time.',
+      });
     }
 
     const confirmationEmail = String(patientEmail || '').trim().toLowerCase();
@@ -281,6 +292,33 @@ const bookAppointment = async (req, res) => {
       phone: effectivePhone,
     };
 
+    const normSched = normalizeSchedule(doctorRecord.schedule);
+    const intakeMinutes = Math.min(10, Math.floor(normSched.slotDurationMinutes / 3));
+    const doctorMinutes = Math.max(10, normSched.slotDurationMinutes - intakeMinutes);
+    const visitTiming = computeDualPhaseTiming(slotTime, intakeMinutes, doctorMinutes) || {
+      intakeStartTime: slotTime,
+      doctorStartTime: slotTime,
+      endTime: slotTime,
+      intakeMinutes,
+      doctorMinutes,
+    };
+
+    const allowedPayments = ['clinic_pay', 'upfront_express', 'insurance'];
+    const preferredPaymentMethod = allowedPayments.includes(preVisitIntake?.preferredPaymentMethod)
+      ? preVisitIntake.preferredPaymentMethod
+      : 'clinic_pay';
+    const intakeCompleted = Boolean(
+      preVisitIntake?.currentMedications ||
+        preVisitIntake?.insuranceProvider ||
+        preferredPaymentMethod !== 'clinic_pay' ||
+        reason
+    );
+
+    const safePriority = ['routine', 'priority', 'urgent'].includes(priorityLevel)
+      ? priorityLevel
+      : 'routine';
+    const safeScore = Math.min(100, Math.max(0, Number(triageScore) || 0));
+
     let savedAppointment;
     try {
       const newAppointment = new appointmentModel({
@@ -290,14 +328,25 @@ const bookAppointment = async (req, res) => {
         userData: patientSnapshot,
         docData: doctorSnapshot,
         amount: docData.fees,
+        payment: preferredPaymentMethod === 'upfront_express',
         slotTime,
         slotDate,
         consultationType: normalizedType,
         meetingLink,
+        triageScore: safeScore,
+        priorityLevel: safePriority,
+        visitTiming,
+        preVisitIntake: {
+          currentMedications: String(preVisitIntake?.currentMedications || '').trim().slice(0, 400),
+          preferredPaymentMethod,
+          insuranceProvider: String(preVisitIntake?.insuranceProvider || '').trim().slice(0, 120),
+          intakeCompleted,
+        },
         reason: String(reason || '').trim().slice(0, 500),
         date: Date.now(),
       });
       savedAppointment = await newAppointment.save();
+      releaseSlot(docId, slotDate, slotTime, req.userId);
     } catch (error) {
       await doctorModel.updateOne({ _id: docId }, { $pull: { [slotField]: slotTime } });
       throw error;
@@ -809,6 +858,72 @@ const deleteUserMedication = async (req, res) => {
   }
 };
 
+// Seamless care handoff: switch between In-Clinic and Video Consultation
+const switchAppointmentMode = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid appointment ID' });
+    }
+    const appointment = await appointmentModel.findOne({
+      _id: id,
+      userId: req.userId,
+      cancelled: false,
+      isCompleted: false,
+    });
+    if (!appointment) {
+      return res.status(404).json({ success: false, message: 'Upcoming appointment not found' });
+    }
+
+    const nextMode = appointment.consultationType === 'video' ? 'in-person' : 'video';
+    appointment.consultationType = nextMode;
+    if (nextMode === 'video' && !appointment.meetingLink) {
+      appointment.meetingLink = `https://meet.jit.si/Prescripto-${crypto.randomBytes(6).toString('hex')}`;
+    }
+    await appointment.save();
+
+    res.json({
+      success: true,
+      message:
+        nextMode === 'video'
+          ? 'Switched to Video Consultation with a private room link'
+          : 'Switched to In-Clinic Visit',
+      appointment,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Patient sends a follow-up / care handoff message on an appointment
+const addUserFollowUpMessage = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const text = String(req.body?.text || '').trim().slice(0, 600);
+    if (!mongoose.Types.ObjectId.isValid(id) || !text) {
+      return res.status(400).json({ success: false, message: 'Message text is required' });
+    }
+    const appointment = await appointmentModel.findOne({ _id: id, userId: req.userId });
+    if (!appointment) {
+      return res.status(404).json({ success: false, message: 'Appointment not found' });
+    }
+    appointment.followUpMessages.push({
+      senderRole: 'patient',
+      senderName: appointment.userData?.name || 'Patient',
+      text,
+      createdAt: new Date(),
+    });
+    await appointment.save();
+    res.status(201).json({
+      success: true,
+      message: 'Message sent to doctor',
+      followUpMessages: appointment.followUpMessages,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 // Online payments are unavailable until a payment provider is configured.
 const payAppointment = async (req, res) => {
   res.status(501).json({
@@ -839,5 +954,7 @@ export {
   addUserMedication,
   toggleMedicationTakenToday,
   deleteUserMedication,
+  switchAppointmentMode,
+  addUserFollowUpMessage,
   payAppointment,
 };

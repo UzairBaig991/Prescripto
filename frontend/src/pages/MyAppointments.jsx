@@ -62,6 +62,58 @@ const MyAppointments = () => {
   const [reviewComment, setReviewComment] = useState('');
   const [savingReview, setSavingReview] = useState(false);
 
+  // Care Handoff: mode switch & follow-up chat state
+  const [switchingModeId, setSwitchingModeId] = useState('');
+  const [chatTarget, setChatTarget] = useState(null);
+  const [chatMessage, setChatMessage] = useState('');
+  const [sendingChat, setSendingChat] = useState(false);
+
+  const handleSwitchMode = async (appointmentId) => {
+    setSwitchingModeId(appointmentId);
+    try {
+      const { data } = await axios.patch(
+        `${backendUrl}/api/user/appointments/${appointmentId}/switch-mode`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (data.success && data.appointment) {
+        setAppointments((prev) => prev.map((a) => (a._id === appointmentId ? data.appointment : a)));
+        toast.success(data.message);
+      } else {
+        toast.error(data.message || 'Unable to switch mode.');
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Unable to switch mode.');
+    } finally {
+      setSwitchingModeId('');
+    }
+  };
+
+  const handleSendChat = async (event) => {
+    event.preventDefault();
+    if (!chatTarget || !chatMessage.trim()) return;
+    setSendingChat(true);
+    try {
+      const { data } = await axios.post(
+        `${backendUrl}/api/user/appointments/${chatTarget._id}/messages`,
+        { text: chatMessage },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (data.success) {
+        const updatedMsgs = data.followUpMessages || [];
+        setAppointments((prev) =>
+          prev.map((a) => (a._id === chatTarget._id ? { ...a, followUpMessages: updatedMsgs } : a))
+        );
+        setChatTarget((prev) => ({ ...prev, followUpMessages: updatedMsgs }));
+        setChatMessage('');
+      }
+    } catch {
+      toast.error('Unable to send message.');
+    } finally {
+      setSendingChat(false);
+    }
+  };
+
   const days = useMemo(
     () =>
       Array.from({ length: 7 }, (_, index) => {
@@ -391,11 +443,31 @@ const MyAppointments = () => {
                         Video Call
                       </span>
                     )}
+                    {appointment.priorityLevel === 'urgent' && (
+                      <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-700">
+                        Urgent Priority
+                      </span>
+                    )}
+                    {appointment.coverageStatus === 'reassigned' && (
+                      <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-primary">
+                        Covering Doctor Assigned
+                      </span>
+                    )}
+                    {appointment.preVisitIntake?.intakeCompleted && (
+                      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                        ✓ Express Intake
+                      </span>
+                    )}
                   </div>
                   <p>{doctor.speciality || 'Medical professional'}</p>
                   <p className="mt-2 font-medium text-gray-800">
                     {formatAppointmentDate(appointment.slotDate)} at {appointment.slotTime}
                   </p>
+                  {appointment.visitTiming?.doctorStartTime && (
+                    <p className="text-xs text-gray-500">
+                      Dual-Phase Timing: Intake {appointment.visitTiming.intakeStartTime} ({appointment.visitTiming.intakeMinutes}m) → Doctor {appointment.visitTiming.doctorStartTime} ({appointment.visitTiming.doctorMinutes}m)
+                    </p>
+                  )}
                   {appointment.reason && (
                     <p className="mt-1 text-xs text-gray-500">Reason: {appointment.reason}</p>
                   )}
@@ -429,6 +501,18 @@ const MyAppointments = () => {
                         className="rounded-lg border border-primary px-4 py-2 text-xs font-medium text-primary transition hover:bg-indigo-50"
                       >
                         Reschedule
+                      </button>
+                      <button
+                        type="button"
+                        disabled={switchingModeId === appointment._id}
+                        onClick={() => handleSwitchMode(appointment._id)}
+                        className="rounded-lg border border-purple-200 bg-purple-50 px-3 py-1.5 text-xs font-medium text-purple-700 transition hover:bg-purple-100 disabled:opacity-50"
+                      >
+                        {switchingModeId === appointment._id
+                          ? 'Switching…'
+                          : appointment.consultationType === 'video'
+                            ? 'Switch to In-Clinic'
+                            : 'Switch to Video Call'}
                       </button>
                       <div className="grid grid-cols-2 gap-1.5">
                         <a
@@ -505,6 +589,13 @@ const MyAppointments = () => {
                       </button>
                     </>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setChatTarget(appointment)}
+                    className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                  >
+                    Follow-Up Chat ({appointment.followUpMessages?.length || 0})
+                  </button>
                 </div>
               </article>
             );
@@ -730,6 +821,66 @@ const MyAppointments = () => {
           </form>
         </div>
       )}
+      {/* Care Handoff & Follow-Up Chat Modal */}
+      {chatTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+            <div className="flex items-center justify-between border-b pb-3">
+              <div>
+                <h2 className="text-base font-semibold text-gray-900">Care Handoff &amp; Follow-Up Chat</h2>
+                <p className="text-xs text-gray-500">
+                  {chatTarget.docData?.name} · {chatTarget.slotDate}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setChatTarget(null)}
+                className="rounded-full px-2 py-0.5 text-sm text-gray-500 hover:bg-gray-100"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="mt-3 max-h-60 overflow-y-auto space-y-2.5 text-xs">
+              {!chatTarget.followUpMessages?.length ? (
+                <p className="py-6 text-center text-gray-400">
+                  No messages yet. Ask a quick pre-visit or follow-up question.
+                </p>
+              ) : (
+                chatTarget.followUpMessages.map((msg, i) => (
+                  <div
+                    key={msg._id || i}
+                    className={`rounded-xl px-3 py-2 ${
+                      msg.senderRole === 'patient'
+                        ? 'ml-6 bg-indigo-50 text-gray-900'
+                        : 'mr-6 bg-gray-100 text-gray-800'
+                    }`}
+                  >
+                    <p className="font-semibold text-[11px]">{msg.senderName}</p>
+                    <p className="mt-0.5">{msg.text}</p>
+                  </div>
+                ))
+              )}
+            </div>
+            <form onSubmit={handleSendChat} className="mt-3 flex gap-2">
+              <input
+                type="text"
+                value={chatMessage}
+                onChange={(e) => setChatMessage(e.target.value)}
+                placeholder="Write a message to your doctor…"
+                className="flex-1 rounded-lg border px-3 py-2 text-xs"
+              />
+              <button
+                type="submit"
+                disabled={sendingChat}
+                className="rounded-lg bg-primary px-4 py-2 text-xs font-medium text-white disabled:opacity-60"
+              >
+                Send
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Calm Cancel Confirmation Modal */}
       {cancelTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">

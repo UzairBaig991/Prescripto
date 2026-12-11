@@ -30,6 +30,10 @@ const DoctorsList = () => {
   const [search, setSearch] = useState('');
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [coverageDoctor, setCoverageDoctor] = useState(null);
+  const [coverageMode, setCoverageMode] = useState('auto_reassign');
+  const [coverageReason, setCoverageReason] = useState('Covering hospital rounds');
+  const [runningCoverage, setRunningCoverage] = useState(false);
   const [selectedDoctorId, setSelectedDoctorId] = useState(null);
   const [editForm, setEditForm] = useState({
     docImg: null,
@@ -168,6 +172,32 @@ const DoctorsList = () => {
     }
   };
 
+  const handleCoverageSubmit = async (e) => {
+    e.preventDefault();
+    if (!coverageDoctor) return;
+    setRunningCoverage(true);
+    try {
+      const { data } = await axios.post(
+        `${backendUrl}/api/admin/doctors/${coverageDoctor._id}/coverage-alert`,
+        { mode: coverageMode, reason: coverageReason, markUnavailable: true },
+        { headers: { atoken: aToken } }
+      );
+      if (data.success) {
+        toast.success(data.message);
+        setDoctors((prev) =>
+          prev.map((d) => (d._id === coverageDoctor._id ? { ...d, available: false } : d))
+        );
+        setCoverageDoctor(null);
+      } else {
+        toast.error(data.message || 'Coverage update failed.');
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Coverage update failed.');
+    } finally {
+      setRunningCoverage(false);
+    }
+  };
+
   const filteredDoctors = doctors.filter((doctor) => {
     const q = search.trim().toLowerCase();
     if (!q) return true;
@@ -221,13 +251,24 @@ const DoctorsList = () => {
                     ★ {doctor.rating} ({doctor.reviewCount})
                   </p>
                 )}
-                <div className="flex justify-center gap-4 my-3">
+                <div className="flex justify-center gap-3 my-3">
                   <button
                     type="button"
                     onClick={() => openEditModal(doctor)}
                     className="text-blue-600 hover:underline text-xs font-medium"
                   >
                     Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCoverageDoctor(doctor);
+                      setCoverageMode('auto_reassign');
+                      setCoverageReason('Covering hospital rounds');
+                    }}
+                    className="text-amber-700 hover:underline text-xs font-medium"
+                  >
+                    Coverage
                   </button>
                   <button
                     type="button"
@@ -252,6 +293,56 @@ const DoctorsList = () => {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {coverageDoctor && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <form onSubmit={handleCoverageSubmit} className="bg-white p-6 rounded-xl shadow-lg max-w-md w-full space-y-4 text-sm">
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900">Flexible Provider Coverage</h3>
+              <p className="text-xs text-gray-500 mt-0.5">
+                {coverageDoctor.name} ({coverageDoctor.speciality}) — handle upcoming visits when calling out.
+              </p>
+            </div>
+            <div>
+              <label className="block text-gray-700 font-medium">Coverage Action</label>
+              <select
+                value={coverageMode}
+                onChange={(e) => setCoverageMode(e.target.value)}
+                className="mt-1 w-full rounded-lg border px-3 py-2"
+              >
+                <option value="auto_reassign">Auto-Reassign to Available Same-Speciality Doctor</option>
+                <option value="flag_only">Flag Affected Appointments for Manual Coverage</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-gray-700 font-medium">Reason</label>
+              <input
+                type="text"
+                value={coverageReason}
+                onChange={(e) => setCoverageReason(e.target.value)}
+                required
+                className="mt-1 w-full rounded-lg border px-3 py-2"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setCoverageDoctor(null)}
+                className="border text-gray-700 px-4 py-2 rounded-lg text-xs hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={runningCoverage}
+                className="bg-amber-600 text-white px-4 py-2 rounded-lg text-xs font-medium hover:bg-amber-700 disabled:opacity-60"
+              >
+                {runningCoverage ? 'Updating…' : 'Apply Coverage'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

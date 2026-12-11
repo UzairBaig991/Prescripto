@@ -27,12 +27,19 @@ const Appointment = () => {
   const [selectedTime, setSelectedTime] = useState('');
   const [consultationType, setConsultationType] = useState('in-person');
   const [reason, setReason] = useState(() => location.state?.prefilledReason || '');
+  const [triageScore] = useState(() => Number(location.state?.triageScore) || 0);
+  const [priorityLevel] = useState(() => location.state?.priorityLevel || 'routine');
+  const [currentMedications, setCurrentMedications] = useState('');
+  const [preferredPaymentMethod, setPreferredPaymentMethod] = useState('clinic_pay');
+  const [insuranceProvider, setInsuranceProvider] = useState('');
   const [patientName, setPatientName] = useState('');
   const [patientEmail, setPatientEmail] = useState('');
   const [whatsappNumber, setWhatsappNumber] = useState('');
   const [autoOpenWhatsApp, setAutoOpenWhatsApp] = useState(true);
   const [confirmedBooking, setConfirmedBooking] = useState(null);
   const [bookedSlots, setBookedSlots] = useState({});
+  const [lockedSlots, setLockedSlots] = useState({});
+  const [slotHoldUntil, setSlotHoldUntil] = useState(null);
   const [doctorSchedule, setDoctorSchedule] = useState({
     workingDays: [0, 1, 2, 3, 4, 5, 6],
     startHour: 10,
@@ -84,6 +91,7 @@ const Appointment = () => {
         if (!active) return;
         if (slotsRes.data.success) {
           setBookedSlots(slotsRes.data.slots_booked || {});
+          setLockedSlots(slotsRes.data.locked_slots || {});
           if (slotsRes.data.schedule) {
             setDoctorSchedule(slotsRes.data.schedule);
           }
@@ -108,6 +116,49 @@ const Appointment = () => {
     };
   }, [backendUrl, docId, docInfo]);
 
+  // Live schedule sync polling every 15s to prevent stale availability
+  useEffect(() => {
+    if (!docInfo) return;
+    const syncSlots = () => {
+      axios
+        .get(`${backendUrl}/api/doctor/get-slots/${docId}`)
+        .then(({ data }) => {
+          if (data.success) {
+            setBookedSlots(data.slots_booked || {});
+            setLockedSlots(data.locked_slots || {});
+          }
+        })
+        .catch(() => {});
+    };
+    const interval = setInterval(syncSlots, 15000);
+    window.addEventListener('focus', syncSlots);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', syncSlots);
+    };
+  }, [backendUrl, docId, docInfo]);
+
+  const handleSelectTime = async (time) => {
+    setSelectedTime(time);
+    setSlotHoldUntil(null);
+    if (!token || !selectedDateKey) return;
+    try {
+      const { data } = await axios.post(
+        `${backendUrl}/api/doctor/${docId}/hold-slot`,
+        { slotDate: selectedDateKey, slotTime: time },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (data.success && data.expiresAt) {
+        setSlotHoldUntil(data.expiresAt);
+      }
+    } catch (error) {
+      if (error.response?.status === 409) {
+        toast.info(error.response?.data?.message || 'That slot is being held by another patient.');
+        setSelectedTime('');
+      }
+    }
+  };
+
   const selectedDayIsWorking = useMemo(() => {
     const dayObj = days[selectedDay];
     if (!dayObj) return false;
@@ -118,6 +169,9 @@ const Appointment = () => {
     if (!selectedDateKey || !selectedDayIsWorking) return [];
     const now = new Date();
     const booked = bookedSlots[selectedDateKey] || [];
+    const lockedByOthers = (lockedSlots[selectedDateKey] || [])
+      .filter((lock) => lock.userId !== String(userProfile?._id || ''))
+      .map((lock) => lock.slotTime);
     const startMin = (doctorSchedule.startHour ?? 10) * 60;
     const endMin = (doctorSchedule.endHour ?? 17) * 60;
     const step = doctorSchedule.slotDurationMinutes || 30;
@@ -129,12 +183,12 @@ const Appointment = () => {
       const time = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
       const slotDateTime = new Date(days[selectedDay]);
       slotDateTime.setHours(hour, minute, 0, 0);
-      if (!booked.includes(time) && slotDateTime > now) {
+      if (!booked.includes(time) && !lockedByOthers.includes(time) && slotDateTime > now) {
         generated.push(time);
       }
     }
     return generated;
-  }, [bookedSlots, days, doctorSchedule, selectedDateKey, selectedDay, selectedDayIsWorking]);
+  }, [bookedSlots, days, doctorSchedule, lockedSlots, selectedDateKey, selectedDay, selectedDayIsWorking, userProfile?._id]);
 
   const handleBooking = async () => {
     if (!token) {
@@ -157,6 +211,13 @@ const Appointment = () => {
           patientEmail,
           whatsappNumber,
           consultationType,
+          triageScore,
+          priorityLevel,
+          preVisitIntake: {
+            currentMedications,
+            preferredPaymentMethod,
+            insuranceProvider,
+          },
         },
         { headers: { Authorization: `Bearer ${token}` } }
       );
@@ -316,7 +377,20 @@ const Appointment = () => {
 
       <section className="mt-10 rounded-xl border bg-white p-6 shadow-sm">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-medium text-gray-800">Choose an appointment time</h2>
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-xl font-medium text-gray-800">Choose an appointment time</h2>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Live Sync
+              </span>
+            </div>
+            {(priorityLevel === 'urgent' || priorityLevel === 'priority') && (
+              <p className="mt-1 text-xs font-medium text-amber-700">
+                ⚡ Smart Triage ({triageScore}/100): Earliest available slot is highlighted for priority care.
+              </p>
+            )}
+          </div>
           <div className="inline-flex rounded-full bg-gray-100 p-1 text-xs font-medium">
             <button
               type="button"
@@ -372,21 +446,27 @@ const Appointment = () => {
           <p className="py-6 text-sm text-amber-700">This doctor is not currently accepting appointments.</p>
         ) : availableTimes.length ? (
           <div className="mt-4 flex flex-wrap gap-3">
-            {availableTimes.map((time) => (
-              <button
-                type="button"
-                key={time}
-                onClick={() => setSelectedTime(time)}
-                aria-pressed={selectedTime === time}
-                className={`rounded-full border px-4 py-2 text-sm transition ${
-                  selectedTime === time
-                    ? 'border-primary bg-primary text-white'
-                    : 'border-gray-300 text-gray-700 hover:border-primary'
-                }`}
-              >
-                {time}
-              </button>
-            ))}
+            {availableTimes.map((time, idx) => {
+              const isPrioritySlot = idx === 0 && (priorityLevel === 'urgent' || priorityLevel === 'priority');
+              return (
+                <button
+                  type="button"
+                  key={time}
+                  onClick={() => handleSelectTime(time)}
+                  aria-pressed={selectedTime === time}
+                  className={`rounded-full border px-4 py-2 text-sm transition ${
+                    selectedTime === time
+                      ? 'border-primary bg-primary text-white'
+                      : isPrioritySlot
+                        ? 'border-amber-400 bg-amber-50 text-amber-900 font-medium hover:border-primary'
+                        : 'border-gray-300 text-gray-700 hover:border-primary'
+                  }`}
+                >
+                  {time}
+                  {isPrioritySlot && <span className="ml-1.5 text-[10px] uppercase">★ Priority</span>}
+                </button>
+              );
+            })}
           </div>
         ) : (
           <p className="py-6 text-sm text-gray-500">
@@ -465,14 +545,77 @@ const Appointment = () => {
               className="mt-1.5 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none"
             />
           </div>
+          {/* Pre-Visit Intake & Payment Method (cuts front-desk delays) */}
+          <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-4 space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-600">
+              Pre-Visit Intake &amp; Express Check-In (Optional)
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="intake-meds" className="block text-xs font-medium text-gray-700">
+                  Current Medications / Allergies
+                </label>
+                <input
+                  id="intake-meds"
+                  type="text"
+                  value={currentMedications}
+                  onChange={(e) => setCurrentMedications(e.target.value)}
+                  placeholder="e.g., Metformin 500mg, Penicillin allergy"
+                  className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label htmlFor="intake-pay" className="block text-xs font-medium text-gray-700">
+                  Fee Payment Preference
+                </label>
+                <select
+                  id="intake-pay"
+                  value={preferredPaymentMethod}
+                  onChange={(e) => setPreferredPaymentMethod(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs"
+                >
+                  <option value="clinic_pay">Pay at Clinic Reception</option>
+                  <option value="upfront_express">Pre-Authorize Upfront (Express Check-In)</option>
+                  <option value="insurance">Health Insurance Coverage</option>
+                </select>
+              </div>
+            </div>
+            {preferredPaymentMethod === 'insurance' && (
+              <div>
+                <label htmlFor="intake-ins" className="block text-xs font-medium text-gray-700">
+                  Insurance Provider / Policy Note
+                </label>
+                <input
+                  id="intake-ins"
+                  type="text"
+                  value={insuranceProvider}
+                  onChange={(e) => setInsuranceProvider(e.target.value)}
+                  placeholder="e.g., State Life / Jubilee Health — Policy #..."
+                  className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs"
+                />
+              </div>
+            )}
+          </div>
         </div>
 
         {selectedTime && (
-          <div className="mt-6 max-w-xl rounded-xl border border-indigo-100 bg-indigo-50/60 p-4 text-sm">
-            <p className="text-xs font-semibold uppercase tracking-wide text-primary">Booking Summary</p>
+          <div className="mt-6 max-w-2xl rounded-xl border border-indigo-100 bg-indigo-50/60 p-4 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+                Booking Summary &amp; Dual-Phase Timing
+              </p>
+              {slotHoldUntil && (
+                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800">
+                  🔒 Slot locked for you (3 min hold)
+                </span>
+              )}
+            </div>
             <div className="mt-2 grid grid-cols-2 gap-2 text-gray-700">
               <span>Doctor: <strong className="text-gray-900">{docInfo.name}</strong></span>
-              <span>Fee: <strong className="text-gray-900">{currencySymbol} {docInfo.fees}</strong> (at clinic)</span>
+              <span>
+                Fee: <strong className="text-gray-900">{currencySymbol} {docInfo.fees}</strong>{' '}
+                ({preferredPaymentMethod === 'upfront_express' ? 'Express Pre-Auth' : preferredPaymentMethod === 'insurance' ? 'Insurance' : 'At clinic'})
+              </span>
               <span>
                 Date:{' '}
                 <strong className="text-gray-900">
@@ -484,6 +627,13 @@ const Appointment = () => {
                 Mode:{' '}
                 <strong className={consultationType === 'video' ? 'text-purple-700' : 'text-gray-900'}>
                   {consultationType === 'video' ? 'Video Consultation' : 'In-Clinic Visit'}
+                </strong>
+              </span>
+              <span>
+                Visit Split:{' '}
+                <strong className="text-gray-900">
+                  {Math.min(10, Math.floor((doctorSchedule.slotDurationMinutes || 30) / 3))}m Intake →{' '}
+                  {Math.max(10, (doctorSchedule.slotDurationMinutes || 30) - Math.min(10, Math.floor((doctorSchedule.slotDurationMinutes || 30) / 3)))}m Doctor
                 </strong>
               </span>
             </div>

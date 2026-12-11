@@ -2,6 +2,8 @@ import express from 'express';
 import {
   doctorList,
   getDoctorSlots,
+  holdDoctorSlot,
+  releaseDoctorSlot,
   getDoctorReviews,
   getActiveAnnouncements,
   loginDoctor,
@@ -13,8 +15,10 @@ import {
   updateDoctorProfile,
   changeDoctorPassword,
   sendDoctorAppointmentReminder,
+  addDoctorFollowUpMessage,
 } from '../controllers/doctorController.js';
 import authDoctor from '../middlewares/authDoctor.js';
+import authUser from '../middlewares/userAuth.js';
 
 const doctorRouter = express.Router();
 
@@ -22,6 +26,8 @@ const doctorRouter = express.Router();
 doctorRouter.get('/list', doctorList);
 doctorRouter.get('/announcements', getActiveAnnouncements);
 doctorRouter.get('/get-slots/:id', getDoctorSlots);
+doctorRouter.post('/:id/hold-slot', authUser, holdDoctorSlot);
+doctorRouter.post('/:id/release-slot', authUser, releaseDoctorSlot);
 doctorRouter.get('/:id/reviews', getDoctorReviews);
 
 // Doctor portal routes
@@ -31,6 +37,7 @@ doctorRouter.get('/appointments', authDoctor, getDoctorAppointments);
 doctorRouter.patch('/appointments/:id/complete', authDoctor, completeDoctorAppointment);
 doctorRouter.patch('/appointments/:id/cancel', authDoctor, cancelDoctorAppointment);
 doctorRouter.post('/appointments/:id/remind-email', authDoctor, sendDoctorAppointmentReminder);
+doctorRouter.post('/appointments/:id/messages', authDoctor, addDoctorFollowUpMessage);
 doctorRouter.get('/profile', authDoctor, getDoctorProfile);
 doctorRouter.patch('/profile', authDoctor, updateDoctorProfile);
 doctorRouter.post('/change-password', authDoctor, changeDoctorPassword);
