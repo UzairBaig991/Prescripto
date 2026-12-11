@@ -14,35 +14,119 @@ html {
 body {
   background-color: #fcfcff;
   color: #1f2937;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
+/* =========================================================
+   DARK MODE: "Midnight Emerald & Cyber-Teal Obsidian" Theme
+   Completely transforms palette from Clinical Indigo (Light)
+   into Midnight Obsidian + Glowing Emerald-Teal (Dark)
+   ========================================================= */
 html.dark body {
-  background-color: #0f172a;
+  background: radial-gradient(circle at 12% 10%, #0d2137 0%, #070e1a 48%, #040811 100%);
+  background-attachment: fixed;
   color: #e2e8f0;
 }
 
+/* Primary accent switches from Indigo (#5f6FFF) to Emerald-Cyan gradient */
+html.dark .bg-primary {
+  background: linear-gradient(135deg, #0ea5e9 0%, #10b981 100%) !important;
+  box-shadow: 0 6px 20px -6px rgba(16, 185, 129, 0.45);
+}
+
+html.dark .text-primary {
+  color: #34d399 !important;
+}
+
+html.dark .border-primary {
+  border-color: #10b981 !important;
+}
+
+/* Hero & gradient banners shift to deep Midnight Teal-Emerald */
+html.dark .from-\[\#4b5bff\] {
+  background: linear-gradient(135deg, #064e3b 0%, #0f766e 50%, #0369a1 100%) !important;
+  border: 1px solid rgba(52, 211, 153, 0.25);
+  box-shadow: 0 20px 45px -18px rgba(16, 185, 129, 0.35);
+}
+
+/* Elevated obsidian glass cards & surfaces */
 html.dark .bg-white {
-  background-color: #1e293b !important;
+  background-color: rgba(15, 23, 42, 0.88) !important;
   color: #e2e8f0;
+  backdrop-filter: blur(10px);
 }
 
 html.dark .bg-gray-50,
-html.dark .bg-gray-100 {
-  background-color: #1e293b !important;
+html.dark .bg-gray-50\/50,
+html.dark .bg-gray-50\/60,
+html.dark .bg-gray-50\/70,
+html.dark .bg-gray-100,
+html.dark .bg-gray-100\/80 {
+  background-color: rgba(30, 41, 59, 0.72) !important;
 }
 
+/* Tinted jewel-tone badges & banners for dark readability */
+html.dark .bg-indigo-50,
+html.dark .bg-indigo-50\/40,
+html.dark .bg-indigo-50\/50,
+html.dark .bg-indigo-50\/60,
+html.dark .bg-indigo-50\/70,
+html.dark .bg-blue-50 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+  color: #a7f3d0;
+}
+
+html.dark .bg-emerald-50,
+html.dark .bg-green-50,
+html.dark .bg-green-50\/70,
+html.dark .bg-emerald-100,
+html.dark .bg-green-100 {
+  background-color: rgba(16, 185, 129, 0.18) !important;
+  color: #6ee7b7 !important;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/70,
+html.dark .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.18) !important;
+  color: #fcd34d !important;
+}
+
+html.dark .bg-red-50,
+html.dark .bg-red-50\/70,
+html.dark .bg-red-100 {
+  background-color: rgba(239, 68, 68, 0.18) !important;
+  color: #fca5a5 !important;
+}
+
+html.dark .bg-purple-50 {
+  background-color: rgba(168, 85, 247, 0.18) !important;
+  color: #d8b4fe !important;
+}
+
+/* Crisp teal-slate borders */
 html.dark .border,
+html.dark .border-gray-100,
 html.dark .border-gray-200,
 html.dark .border-gray-300,
-html.dark .border-indigo-100 {
-  border-color: #334155 !important;
+html.dark .border-b-gray-300,
+html.dark .border-indigo-100,
+html.dark .border-indigo-200,
+html.dark .border-blue-200 {
+  border-color: rgba(56, 189, 248, 0.2) !important;
 }
 
+html.dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-gray-200 > :not([hidden]) ~ :not([hidden]),
+html.dark hr {
+  border-color: rgba(56, 189, 248, 0.16) !important;
+}
+
+/* Luminous high-contrast typography */
 html.dark .text-gray-900,
 html.dark .text-gray-800,
 html.dark .text-neutral-800 {
-  color: #f1f5f9 !important;
+  color: #f8fafc !important;
 }
 
 html.dark .text-gray-700,
@@ -52,12 +136,32 @@ html.dark .text-zinc-600 {
   color: #94a3b8 !important;
 }
 
+html.dark .text-indigo-600,
+html.dark .text-indigo-900 {
+  color: #38bdf8 !important;
+}
+
+/* Form controls */
 html.dark input,
 html.dark select,
 html.dark textarea {
-  background-color: #0f172a !important;
+  background-color: #0b1324 !important;
+  color: #f8fafc !important;
+  border-color: rgba(56, 189, 248, 0.28) !important;
+}
+
+html.dark input:focus,
+html.dark select:focus,
+html.dark textarea:focus {
+  border-color: #10b981 !important;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+}
+
+/* Dark Toastify styling */
+html.dark .Toastify__toast {
+  background: #0f1c2e !important;
   color: #f1f5f9 !important;
-  border-color: #475569 !important;
+  border: 1px solid rgba(52, 211, 153, 0.3);
 }
 
 .active hr {
@@ -84,5 +188,6 @@ html.dark textarea {
   }
   body {
     background: #ffffff !important;
+    color: #111827 !important;
   }
 }

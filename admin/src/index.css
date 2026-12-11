@@ -3,10 +3,116 @@
 @tailwind components;
 @tailwind utilities;
 
-::-webkit-scrollbar{
-    @apply hidden
+::-webkit-scrollbar {
+  @apply hidden;
 }
 
-*{
-    font-family: Outfit;
+* {
+  font-family: Outfit, sans-serif;
+}
+
+body {
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* =========================================================
+   DARK MODE: "Midnight Emerald & Cyber-Teal Obsidian" Theme
+   ========================================================= */
+html.dark body,
+html.dark .bg-\[\#F8F9FD\] {
+  background: radial-gradient(circle at 12% 10%, #0d2137 0%, #070e1a 50%, #040811 100%) !important;
+  color: #e2e8f0 !important;
+}
+
+html.dark .bg-primary {
+  background: linear-gradient(135deg, #0ea5e9 0%, #10b981 100%) !important;
+  box-shadow: 0 6px 18px -6px rgba(16, 185, 129, 0.45);
+}
+
+html.dark .text-primary {
+  color: #34d399 !important;
+}
+
+html.dark .border-primary {
+  border-color: #10b981 !important;
+}
+
+html.dark .bg-white {
+  background-color: rgba(15, 23, 42, 0.9) !important;
+  color: #e2e8f0;
+}
+
+html.dark .bg-\[\#F2F3FF\],
+html.dark .bg-indigo-50,
+html.dark .bg-gray-50,
+html.dark .bg-gray-100 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+
+html.dark .bg-emerald-50,
+html.dark .bg-green-50 {
+  background-color: rgba(16, 185, 129, 0.2) !important;
+  color: #6ee7b7 !important;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.2) !important;
+  color: #fcd34d !important;
+}
+
+html.dark .bg-red-50,
+html.dark .bg-red-100 {
+  background-color: rgba(239, 68, 68, 0.2) !important;
+  color: #fca5a5 !important;
+}
+
+html.dark .bg-blue-50 {
+  background-color: rgba(14, 165, 233, 0.2) !important;
+  color: #7dd3fc !important;
+}
+
+html.dark .bg-purple-50 {
+  background-color: rgba(168, 85, 247, 0.2) !important;
+  color: #d8b4fe !important;
+}
+
+html.dark .border,
+html.dark .border-b,
+html.dark .border-r,
+html.dark .border-gray-200,
+html.dark .border-indigo-100 {
+  border-color: rgba(56, 189, 248, 0.2) !important;
+}
+
+html.dark .divide-y > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(56, 189, 248, 0.15) !important;
+}
+
+html.dark .text-gray-900,
+html.dark .text-gray-800,
+html.dark .text-neutral-800 {
+  color: #f8fafc !important;
+}
+
+html.dark .text-gray-700,
+html.dark .text-gray-600,
+html.dark .text-gray-500,
+html.dark .text-\[\#515151\],
+html.dark .text-\[\#5E5E5E\] {
+  color: #94a3b8 !important;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #0b1324 !important;
+  color: #f8fafc !important;
+  border-color: rgba(56, 189, 248, 0.28) !important;
+}
+
+html.dark .Toastify__toast {
+  background: #0f1c2e !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(52, 211, 153, 0.3);
 }
