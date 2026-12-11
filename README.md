@@ -5,6 +5,11 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 ## Features
 
 ### Patient Web App (`frontend/`)
+- **Official White-Paper Appointment Confirmation Receipt & Digital Rx Letterhead**: Crisp printable white stationery receipts (stays crisp white paper even in Dark Mode) with Prescripto Healthcare letterhead crest, tilted green rubber-stamp seal, watermark, verification barcode, **one-click PNG Receipt Image Download**, **Print / Save PDF**, and structured 3-section **WhatsApp Confirmation Letter**
+- **Midnight Emerald & Cyber-Teal Obsidian Dark Theme**: Complete premium dark theme transformation across both Patient and Admin/Doctor portals with frosted-glass cards, emerald-cyan primary gradients, and sticky frosted-glass navigation
+- **Live Clinic Statistics Strip & Countdown Banner**: Homepage real-time clinic metrics (`GET /api/doctor/clinic-stats`) and live countdown timer in the Next Visit Banner
+- **Karvonen Target Heart Rate Zone Calculator**: Added alongside BMI, Daily Hydration, BP Reference Guide, and persisted MongoDB Vitals Log with SVG Trend Chart
+- **Accessibility & Offline Resilience**: Keyboard-accessible Skip-to-Content link, floating Scroll-to-Top button, Web Share API Doctor Profile sharing, instant Booking Ref search, and automatic Offline Network Status banner
 - **Live Schedule Syncing & Temporary Slot Locks**: Real-time 15-second availability sync + 3-minute soft slot holds during checkout so patients never face double bookings or stale slots
 - **Smart Triage Urgency Scoring & Priority Routing (`/symptom-checker`)**: Calculates a 0–100 urgency score (`routine`, `priority`, `urgent`), highlights earliest priority/same-day slots, and lets clinics sort queues by **Urgent / Priority First**
 - **Dual-Phase Visit Timing**: Splits every appointment into Pre-Visit Intake/Prep time and Doctor Consultation time so clinics stay on schedule
@@ -32,9 +37,9 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 - **Contact & Support Inquiry Form** with direct WhatsApp chat, connected to the Admin Messages inbox
 
 ### Admin & Doctor Portal (`admin/`)
-- Role-based login switching between **Admin Portal** and **Doctor Portal**
-- **Admin Analytics Dashboard** with clinic revenue, speciality demand breakdown, top doctors leaderboard, and recent bookings
-- **Admin Appointment Management** with search, status filters, Mark Completed, inline Cancel confirmation, Mark Paid (clinic payments), **WhatsApp & Email Patient Reminders**, and **CSV Export**
+- Role-based login switching between **Admin Portal** and **Doctor Portal** with sticky frosted-glass navbar and **Midnight Emerald Dark Mode** toggle
+- **Admin Analytics Dashboard** with live **System Health & Channel Status Bar** (DB state, uptime, memory, Email SMTP, WhatsApp mode), clinic revenue, speciality demand breakdown, top doctors leaderboard, and recent bookings
+- **Admin Appointment Management** with Booking Ref / phone search, **Consultation Mode filter** (`In-Clinic` / `Video`), status filters, **Front-Desk White-Paper Receipt Slip Modal**, Mark Completed, inline Cancel confirmation, Mark Paid (clinic payments), **WhatsApp & Email Patient Reminders**, and **CSV Export**
 - **Clinic Broadcast Announcements** (`/announcements`) to publish, pause, or delete live notices, health camps, and alerts to the patient website banner
 - **Email & WhatsApp Communications Panel** (`/communications`) to verify live SMTP status, send a **Test Email**, and test WhatsApp phone normalization & links
 - **Patients Directory** with search, blood group / allergy badges, emergency contacts, and visit counts
@@ -44,9 +49,9 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 
 ### Backend API (`backend/`)
 - Express + MongoDB (Mongoose) REST API with JWT authentication (`authUser`, `authAdmin`, `authDoctor`)
-- Security headers, sliding-window rate limiting on auth/contact routes, and graceful MongoDB shutdown (`SIGINT`/`SIGTERM`)
-- Atomic slot booking, cancellation, and rescheduling to prevent double-booking
-- Health check endpoint (`GET /health`)
+- Recursive **NoSQL-injection & prototype-pollution request sanitizer**, security headers (`Permissions-Policy`, `X-Response-Time`), sliding-window rate limiting on auth/contact routes, and graceful MongoDB shutdown (`SIGINT`/`SIGTERM`)
+- Atomic slot booking, cancellation, and rescheduling to prevent double-booking, plus **Booking Reference Receipt Lookup (`GET /api/user/appointment-receipt/:bookingRef`)** and **Live Clinic Stats (`GET /api/doctor/clinic-stats`)**
+- Structured health & channel telemetry endpoints (`GET /health` and `GET /api/health`)
 - Environment templates (`.env.example`) for `backend/`, `frontend/`, and `admin/`
 
 ## Automated Tests
