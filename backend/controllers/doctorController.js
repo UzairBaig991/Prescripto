@@ -473,8 +473,41 @@ const addDoctorFollowUpMessage = async (req, res) => {
   }
 };
 
+// Public API to fetch live clinic statistics for homepage / about trust strip
+const getClinicStats = async (req, res) => {
+  try {
+    const [doctors, completedAppointments, totalReviews] = await Promise.all([
+      doctorModel.find().select('available speciality rating'),
+      appointmentModel.countDocuments({ isCompleted: true }),
+      reviewModel.countDocuments(),
+    ]);
+    const availableDoctors = doctors.filter((d) => d.available).length;
+    const specialities = new Set(doctors.map((d) => String(d.speciality || '').trim()).filter(Boolean));
+    const rated = doctors.filter((d) => Number(d.rating) > 0);
+    const averageRating = rated.length
+      ? Number((rated.reduce((sum, d) => sum + Number(d.rating), 0) / rated.length).toFixed(1))
+      : 4.9;
+
+    res.json({
+      success: true,
+      stats: {
+        totalDoctors: doctors.length,
+        availableDoctors,
+        specialityCount: specialities.size,
+        completedAppointments,
+        totalReviews,
+        averageRating,
+      },
+    });
+  } catch (error) {
+    console.error('Error in getClinicStats:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 export {
   doctorList,
+  getClinicStats,
   getDoctorSlots,
   holdDoctorSlot,
   releaseDoctorSlot,
