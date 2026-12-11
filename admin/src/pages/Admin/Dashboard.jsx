@@ -15,7 +15,21 @@ const formatDate = (date) => {
 const Dashboard = () => {
   const { backendUrl, aToken } = useContext(AdminContext);
   const [dashboardData, setDashboardData] = useState(null);
+  const [health, setHealth] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    axios
+      .get(`${backendUrl}/api/health`)
+      .then(({ data }) => {
+        if (active && data) setHealth(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [backendUrl]);
 
   useEffect(() => {
     let active = true;
@@ -98,6 +112,29 @@ const Dashboard = () => {
               </article>
             ))}
           </section>
+
+          {health && (
+            <section className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white px-5 py-3.5 text-xs shadow-sm">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-gray-800">
+                  <span className={`h-2 w-2 rounded-full ${health.database === 'connected' ? 'bg-emerald-500' : 'bg-red-500'}`} />
+                  System: {health.status === 'ok' ? 'Operational' : 'Degraded'}
+                </span>
+                <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-gray-600">
+                  DB: {health.database}
+                </span>
+                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-emerald-700 font-medium">
+                  Email SMTP: {health.channels?.emailConfigured ? 'Active' : 'Not Configured'}
+                </span>
+                <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-indigo-700 font-medium">
+                  WhatsApp: {health.channels?.whatsappMode || 'direct_link'}
+                </span>
+              </div>
+              <span className="text-gray-500">
+                Uptime: {Math.floor((health.uptimeSeconds || 0) / 60)}m · RAM: {health.memoryMb || 0} MB
+              </span>
+            </section>
+          )}
 
           <section className="mt-7 grid gap-6 lg:grid-cols-2">
             {/* Speciality Demand Breakdown */}
