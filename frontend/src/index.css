@@ -14,24 +14,58 @@ html {
 body {
   background-color: #fcfcff;
   color: #1f2937;
-  transition: background-color 0.3s ease, color 0.3s ease;
+  transition: background-color 0.35s ease, color 0.35s ease;
+}
+
+@keyframes fadeInSoft {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+section,
+main {
+  animation: fadeInSoft 0.25s ease-out;
 }
 
 /* =========================================================
    DARK MODE: "Midnight Emerald & Cyber-Teal Obsidian" Theme
-   Completely transforms palette from Clinical Indigo (Light)
-   into Midnight Obsidian + Glowing Emerald-Teal (Dark)
    ========================================================= */
 html.dark body {
-  background: radial-gradient(circle at 12% 10%, #0d2137 0%, #070e1a 48%, #040811 100%);
+  background:
+    radial-gradient(ellipse 80% 50% at 15% 0%, rgba(16, 185, 129, 0.16), transparent 60%),
+    radial-gradient(ellipse 70% 45% at 88% 12%, rgba(14, 165, 233, 0.15), transparent 55%),
+    linear-gradient(180deg, #060d1b 0%, #071122 50%, #040812 100%);
   background-attachment: fixed;
   color: #e2e8f0;
 }
 
-/* Primary accent switches from Indigo (#5f6FFF) to Emerald-Cyan gradient */
+/* Crisp luminous white logo in dark mode */
+html.dark img[alt="Prescripto Logo"],
+html.dark img[alt="Prescripto"] {
+  filter: brightness(0) invert(1) drop-shadow(0 0 10px rgba(52, 211, 153, 0.35));
+}
+
+/* Subtle dark-mode inversion for small monochrome UI icons */
+html.dark img[alt="Menu"],
+html.dark img[alt="Close"] {
+  filter: brightness(0) invert(1);
+}
+
+/* Primary accent switches from Indigo (#5f6FFF) to luminous Emerald-Cyan gradient */
 html.dark .bg-primary {
   background: linear-gradient(135deg, #0ea5e9 0%, #10b981 100%) !important;
-  box-shadow: 0 6px 20px -6px rgba(16, 185, 129, 0.45);
+  box-shadow: 0 8px 24px -6px rgba(16, 185, 129, 0.5);
+  border: 1px solid rgba(110, 231, 183, 0.25);
+}
+
+html.dark .bg-primary:hover {
+  filter: brightness(1.08);
 }
 
 html.dark .text-primary {
@@ -42,18 +76,27 @@ html.dark .border-primary {
   border-color: #10b981 !important;
 }
 
-/* Hero & gradient banners shift to deep Midnight Teal-Emerald */
+/* Hero & gradient banners shift to deep Midnight Teal-Emerald aurora */
 html.dark .from-\[\#4b5bff\] {
-  background: linear-gradient(135deg, #064e3b 0%, #0f766e 50%, #0369a1 100%) !important;
-  border: 1px solid rgba(52, 211, 153, 0.25);
-  box-shadow: 0 20px 45px -18px rgba(16, 185, 129, 0.35);
+  background: linear-gradient(135deg, #064e3b 0%, #0f766e 48%, #0369a1 100%) !important;
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  box-shadow: 0 24px 55px -20px rgba(16, 185, 129, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
-/* Elevated obsidian glass cards & surfaces */
-html.dark .bg-white {
-  background-color: rgba(15, 23, 42, 0.88) !important;
+/* Elevated frosted obsidian glass cards & surfaces */
+html.dark .bg-white,
+html.dark .bg-white\/90,
+html.dark .bg-white\/95 {
+  background-color: rgba(15, 23, 42, 0.86) !important;
   color: #e2e8f0;
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 rgba(148, 163, 184, 0.1), 0 10px 28px -12px rgba(2, 6, 23, 0.65);
+}
+
+html.dark .hover\:shadow-md:hover,
+html.dark .hover\:shadow-sm:hover {
+  border-color: rgba(52, 211, 153, 0.45) !important;
+  box-shadow: 0 14px 32px -12px rgba(16, 185, 129, 0.28) !important;
 }
 
 html.dark .bg-gray-50,
@@ -62,7 +105,7 @@ html.dark .bg-gray-50\/60,
 html.dark .bg-gray-50\/70,
 html.dark .bg-gray-100,
 html.dark .bg-gray-100\/80 {
-  background-color: rgba(30, 41, 59, 0.72) !important;
+  background-color: rgba(30, 41, 59, 0.68) !important;
 }
 
 /* Tinted jewel-tone badges & banners for dark readability */
@@ -81,26 +124,26 @@ html.dark .bg-green-50,
 html.dark .bg-green-50\/70,
 html.dark .bg-emerald-100,
 html.dark .bg-green-100 {
-  background-color: rgba(16, 185, 129, 0.18) !important;
+  background-color: rgba(16, 185, 129, 0.2) !important;
   color: #6ee7b7 !important;
 }
 
 html.dark .bg-amber-50,
 html.dark .bg-amber-50\/70,
 html.dark .bg-amber-100 {
-  background-color: rgba(245, 158, 11, 0.18) !important;
+  background-color: rgba(245, 158, 11, 0.2) !important;
   color: #fcd34d !important;
 }
 
 html.dark .bg-red-50,
 html.dark .bg-red-50\/70,
 html.dark .bg-red-100 {
-  background-color: rgba(239, 68, 68, 0.18) !important;
+  background-color: rgba(239, 68, 68, 0.2) !important;
   color: #fca5a5 !important;
 }
 
 html.dark .bg-purple-50 {
-  background-color: rgba(168, 85, 247, 0.18) !important;
+  background-color: rgba(168, 85, 247, 0.2) !important;
   color: #d8b4fe !important;
 }
 
@@ -113,7 +156,7 @@ html.dark .border-b-gray-300,
 html.dark .border-indigo-100,
 html.dark .border-indigo-200,
 html.dark .border-blue-200 {
-  border-color: rgba(56, 189, 248, 0.2) !important;
+  border-color: rgba(56, 189, 248, 0.22) !important;
 }
 
 html.dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]),
@@ -145,7 +188,7 @@ html.dark .text-indigo-900 {
 html.dark input,
 html.dark select,
 html.dark textarea {
-  background-color: #0b1324 !important;
+  background-color: #091224 !important;
   color: #f8fafc !important;
   border-color: rgba(56, 189, 248, 0.28) !important;
 }
@@ -154,14 +197,15 @@ html.dark input:focus,
 html.dark select:focus,
 html.dark textarea:focus {
   border-color: #10b981 !important;
-  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
 }
 
 /* Dark Toastify styling */
 html.dark .Toastify__toast {
   background: #0f1c2e !important;
   color: #f1f5f9 !important;
-  border: 1px solid rgba(52, 211, 153, 0.3);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.7);
 }
 
 .active hr {
