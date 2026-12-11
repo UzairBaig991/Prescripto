@@ -1,6 +1,7 @@
 import express from 'express';
 import {
   doctorList,
+  getClinicStats,
   getDoctorSlots,
   holdDoctorSlot,
   releaseDoctorSlot,
@@ -24,6 +25,7 @@ const doctorRouter = express.Router();
 
 // Public routes
 doctorRouter.get('/list', doctorList);
+doctorRouter.get('/clinic-stats', getClinicStats);
 doctorRouter.get('/announcements', getActiveAnnouncements);
 doctorRouter.get('/get-slots/:id', getDoctorSlots);
 doctorRouter.post('/:id/hold-slot', authUser, holdDoctorSlot);
