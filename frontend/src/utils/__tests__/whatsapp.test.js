@@ -86,3 +86,33 @@ test('buildGoogleCalendarUrl creates a valid 30-minute event link', () => {
   assert.ok(url.includes('dates=20261210T140000%2F20261210T143000'));
   assert.ok(url.includes('Dr.+Sara'));
 });
+
+test('buildAppointmentWhatsAppUrl includes 3-section receipt layout, dual-phase timing, triage, and payment mode', () => {
+  const url = buildAppointmentWhatsAppUrl(
+    {
+      bookingRef: 'PRS-20261211-991A',
+      userData: { name: 'Uzair Baig', email: 'baiguzair53@gmail.com', phone: '03001234567' },
+      docData: { name: 'Dr. Hamza Ali', degree: 'MBBS, FCPS', speciality: 'Cardiologist' },
+      slotDate: '2026-12-12',
+      slotTime: '10:00',
+      amount: 3000,
+      consultationType: 'video',
+      meetingLink: 'https://meet.jit.si/Prescripto-Demo',
+      dualPhaseTiming: { intakeStart: '10:00', doctorStart: '10:10', visitEnd: '10:30' },
+      triage: { level: 'Urgent', score: 82 },
+      preVisitIntake: { preferredPaymentMethod: 'upfront_express' },
+      reason: 'Chest tightness',
+    },
+    'Rs.',
+    '03001234567'
+  );
+  const decoded = decodeURIComponent(url);
+  assert.ok(url.startsWith('https://wa.me/923001234567?text='));
+  assert.ok(decoded.includes('1. PATIENT PARTICULARS'));
+  assert.ok(decoded.includes('2. CONSULTATION DETAILS'));
+  assert.ok(decoded.includes('3. FEE & PAYMENT RECEIPT'));
+  assert.ok(decoded.includes('PRS-20261211-991A'));
+  assert.ok(decoded.includes('10:00–10:10 Intake'));
+  assert.ok(decoded.includes('Priority Triage: Urgent'));
+  assert.ok(decoded.includes('Express Pre-Authorized'));
+});
