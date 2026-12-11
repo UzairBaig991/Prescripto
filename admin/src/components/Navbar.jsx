@@ -1,4 +1,4 @@
-import { useContext } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { assets } from '../assets/assets';
 import { AdminContext } from '../context/AdminContext';
@@ -8,6 +8,12 @@ const Navbar = () => {
   const { aToken, setAToken } = useContext(AdminContext);
   const { dToken, setDToken } = useContext(DoctorContext);
   const navigate = useNavigate();
+  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('prescripto-admin-theme') === 'dark');
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    localStorage.setItem('prescripto-admin-theme', darkMode ? 'dark' : 'light');
+  }, [darkMode]);
 
   const logout = () => {
     navigate('/');
@@ -34,13 +40,28 @@ const Navbar = () => {
           {aToken ? 'Admin' : 'Doctor'}
         </p>
       </div>
-      <button
-        type="button"
-        onClick={logout}
-        className="bg-primary text-white text-sm px-8 py-2 rounded-full hover:opacity-95"
-      >
-        Logout
-      </button>
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => setDarkMode((prev) => !prev)}
+          aria-label={darkMode ? 'Switch to Clinical Light theme' : 'Switch to Midnight Emerald theme'}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
+            darkMode
+              ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+              : 'border-gray-300 bg-white text-gray-600 hover:border-primary hover:text-primary'
+          }`}
+        >
+          <span>{darkMode ? '☀' : '☾'}</span>
+          <span className="hidden sm:inline">{darkMode ? 'Light' : 'Midnight'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={logout}
+          className="bg-primary text-white text-sm px-8 py-2 rounded-full hover:opacity-95"
+        >
+          Logout
+        </button>
+      </div>
     </div>
   );
 };

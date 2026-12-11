@@ -125,11 +125,16 @@ const Navbar = () => {
         <button
           type="button"
           onClick={() => setDarkMode((prev) => !prev)}
-          aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
-          title={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 hover:border-primary hover:text-primary transition"
+          aria-label={darkMode ? 'Switch to Clinical Light theme' : 'Switch to Midnight Emerald theme'}
+          title={darkMode ? 'Switch to Clinical Light theme' : 'Switch to Midnight Emerald theme'}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+            darkMode
+              ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+              : 'border-gray-200 bg-white text-gray-600 hover:border-primary hover:text-primary'
+          }`}
         >
-          {darkMode ? '☀' : '☾'}
+          <span>{darkMode ? '☀' : '☾'}</span>
+          <span className="hidden sm:inline">{darkMode ? 'Light' : 'Midnight'}</span>
         </button>
         {token && (
           <div ref={notifRef} className="relative">
