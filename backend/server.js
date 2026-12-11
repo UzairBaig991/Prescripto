@@ -8,6 +8,7 @@ import connectDB from './config/mongodb.js';
 import adminRouter from './routes/adminRoute.js';
 import doctorRouter from './routes/doctorRoute.js';
 import userRouter from './routes/userRoute.js';
+import { getWhatsAppProviderMode } from './utils/whatsappConfig.js';
 
 const app = express();
 
@@ -36,9 +37,18 @@ const uploadsDir = path.join(__dirname, 'uploads');
 
 // Middlewares
 app.use((req, res, next) => {
+  const startedAt = Date.now();
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()');
+  const originalEnd = res.end;
+  res.end = function (...args) {
+    if (!res.headersSent) {
+      res.setHeader('X-Response-Time', `${Date.now() - startedAt}ms`);
+    }
+    return originalEnd.apply(this, args);
+  };
   next();
 });
 app.use(express.json({ limit: '10mb' }));
@@ -53,13 +63,32 @@ app.use('/api/admin', adminRouter);
 app.use('/api/doctor', doctorRouter);
 app.use('/api/user', userRouter);
 
-app.get('/health', (req, res) => {
+const buildHealthPayload = () => {
   const isDatabaseConnected = mongoose.connection.readyState === 1;
-  res.status(isDatabaseConnected ? 200 : 503).json({
+  const uptimeSeconds = Math.floor(process.uptime());
+  const memoryMb = Math.round(process.memoryUsage().rss / (1024 * 1024));
+  return {
     success: isDatabaseConnected,
     status: isDatabaseConnected ? 'ok' : 'unavailable',
     database: isDatabaseConnected ? 'connected' : 'disconnected',
-  });
+    uptimeSeconds,
+    memoryMb,
+    channels: {
+      emailConfigured: Boolean(process.env.EMAIL_USER && process.env.EMAIL_PASS),
+      whatsappMode: getWhatsAppProviderMode(),
+    },
+    timestamp: new Date().toISOString(),
+  };
+};
+
+app.get('/health', (req, res) => {
+  const payload = buildHealthPayload();
+  res.status(payload.success ? 200 : 503).json(payload);
+});
+
+app.get('/api/health', (req, res) => {
+  const payload = buildHealthPayload();
+  res.status(payload.success ? 200 : 503).json(payload);
 });
 
 app.get('/', (req, res) => {
