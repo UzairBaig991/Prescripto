@@ -4,6 +4,7 @@ import './index.css';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import AnnouncementBar from './components/AnnouncementBar';
+import NetworkStatusBanner from './components/NetworkStatusBanner';
 import CommandPalette from './components/CommandPalette';
 import ScrollToTop from './components/ScrollToTop';
 import WhatsAppWidget from './components/WhatsAppWidget';
@@ -35,6 +36,7 @@ const App = () => {
         theme="light"
       />
       <Navbar />
+      <NetworkStatusBanner />
       <AnnouncementBar />
       <Routes>
         <Route path="/" element={<Home />} />
