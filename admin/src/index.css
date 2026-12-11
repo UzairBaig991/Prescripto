@@ -20,8 +20,19 @@ body {
    ========================================================= */
 html.dark body,
 html.dark .bg-\[\#F8F9FD\] {
-  background: radial-gradient(circle at 12% 10%, #0d2137 0%, #070e1a 50%, #040811 100%) !important;
+  background:
+    radial-gradient(ellipse 80% 50% at 15% 0%, rgba(16, 185, 129, 0.14), transparent 60%),
+    radial-gradient(ellipse 70% 45% at 88% 12%, rgba(14, 165, 233, 0.14), transparent 55%),
+    linear-gradient(180deg, #060d1b 0%, #071122 50%, #040812 100%) !important;
   color: #e2e8f0 !important;
+}
+
+html.dark img[alt="Prescripto"] {
+  filter: brightness(0) invert(1) drop-shadow(0 0 10px rgba(52, 211, 153, 0.35));
+}
+
+html.dark ul img {
+  filter: brightness(0) invert(0.85);
 }
 
 html.dark .bg-primary {

@@ -83,7 +83,7 @@ const Navbar = () => {
   };
 
   return (
-    <div className="flex items-center justify-between text-sm py-4 mb-5 border-b border-b-gray-300">
+    <div className="sticky top-0 z-30 flex items-center justify-between text-sm py-3.5 mb-5 border-b border-b-gray-300 bg-white/95 backdrop-blur-md px-2 -mx-2 rounded-b-xl">
       <img onClick={() => navigate('/')} className="w-44 cursor-pointer" src={assets.logo} alt="Prescripto Logo" />
       <ul className="hidden md:flex items-start gap-5 font-medium">
         <NavLink to="/">
