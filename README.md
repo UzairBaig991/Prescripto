@@ -5,7 +5,12 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 ## Features
 
 ### Patient Web App (`frontend/`)
-- **Interactive 3-Step Smart Symptom Checker (`/symptom-checker`)**: Guided triage wizard with urgency assessment, red-flag safety alerts, preparation tips, live matched specialists, and one-click booking with symptoms pre-filled
+- **Live Schedule Syncing & Temporary Slot Locks**: Real-time 15-second availability sync + 3-minute soft slot holds during checkout so patients never face double bookings or stale slots
+- **Smart Triage Urgency Scoring & Priority Routing (`/symptom-checker`)**: Calculates a 0–100 urgency score (`routine`, `priority`, `urgent`), highlights earliest priority/same-day slots, and lets clinics sort queues by **Urgent / Priority First**
+- **Dual-Phase Visit Timing**: Splits every appointment into Pre-Visit Intake/Prep time and Doctor Consultation time so clinics stay on schedule
+- **Flexible Provider Coverage**: Admin **Coverage / Call-Out** workflow automatically reassigns affected visits to an available same-speciality colleague or flags them when a doctor covers hospital rounds
+- **Seamless Care Handoffs**: Patients can switch upcoming visits between **Video Call** and **In-Clinic** in 1 click without losing their slot, plus exchange **Follow-Up Chat** messages directly with their doctor
+- **Pre-Visit Intake & Upfront Express Check-In**: Captures current medications, allergies, and payment/insurance preference upfront to eliminate front-desk delays
 - **Quick Command Palette (`Ctrl + K` / `⌘ + K`)**: Keyboard-first search across all live doctors, specialities, and pages
 - **Visual SVG Vitals Trend Chart** inside **Health Tools (`/health-tools`)**: interactive multi-line Blood Pressure (Systolic/Diastolic) and Heart Rate chart over your logged readings
 - **Personal Health Hub (`/dashboard`)**: Health Profile Readiness score, KPI summary cards, printable & WhatsApp-shareable **Emergency Medical ID Card** (blood group, allergies, chronic conditions, ICE contact), **Daily Medication Adherence Tracker** (with one-click import from prescriptions), and a **Unified Medical Timeline**

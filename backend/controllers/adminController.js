@@ -659,6 +659,112 @@ const deleteAnnouncement = async (req, res) => {
   }
 };
 
+// Flexible Provider Coverage: handle doctor call-out / hospital rounds
+const triggerProviderCoverage = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { mode = 'auto_reassign', reason = 'Doctor covering hospital rounds', markUnavailable = true } = req.body;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid doctor ID' });
+    }
+
+    const originalDoc = await doctorModel.findById(id).select('-password');
+    if (!originalDoc) {
+      return res.status(404).json({ success: false, message: 'Doctor not found' });
+    }
+
+    if (markUnavailable) {
+      originalDoc.available = false;
+      await originalDoc.save();
+    }
+
+    const upcoming = await appointmentModel.find({
+      docId: String(id),
+      cancelled: false,
+      isCompleted: false,
+    });
+
+    if (upcoming.length === 0) {
+      return res.json({
+        success: true,
+        message: `${originalDoc.name} marked unavailable. No upcoming appointments were affected.`,
+        affectedCount: 0,
+        reassignedCount: 0,
+        flaggedCount: 0,
+      });
+    }
+
+    let coveringDoc = null;
+    if (mode === 'auto_reassign') {
+      coveringDoc = await doctorModel
+        .findOne({ _id: { $ne: id }, speciality: originalDoc.speciality, available: true })
+        .select('-password');
+    }
+
+    let reassignedCount = 0;
+    let flaggedCount = 0;
+
+    for (const appt of upcoming) {
+      const slotField = `slots_booked.${appt.slotDate}`;
+      if (coveringDoc) {
+        const claimed = await doctorModel.findOneAndUpdate(
+          { _id: coveringDoc._id, [slotField]: { $ne: appt.slotTime } },
+          { $addToSet: { [slotField]: appt.slotTime } },
+          { new: true }
+        );
+        if (claimed) {
+          await doctorModel.updateOne({ _id: originalDoc._id }, { $pull: { [slotField]: appt.slotTime } });
+          const snapshot = coveringDoc.toObject();
+          delete snapshot.slots_booked;
+          appt.docId = String(coveringDoc._id);
+          appt.docData = snapshot;
+          appt.coverageStatus = 'reassigned';
+          appt.reassignedFromDocName = originalDoc.name;
+          await appt.save();
+          reassignedCount += 1;
+
+          notificationModel
+            .create({
+              userId: String(appt.userId),
+              title: 'Covering Doctor Assigned',
+              message: `${originalDoc.name} is unavailable (${reason}). Your ${appt.slotDate} ${appt.slotTime} slot is now covered by ${coveringDoc.name}.`,
+              type: 'reschedule',
+            })
+            .catch(() => {});
+          continue;
+        }
+      }
+
+      appt.coverageStatus = 'flagged_for_coverage';
+      await appt.save();
+      flaggedCount += 1;
+      notificationModel
+        .create({
+          userId: String(appt.userId),
+          title: 'Schedule Coverage Alert',
+          message: `${originalDoc.name} is temporarily unavailable (${reason}). Our clinic desk is coordinating coverage for your ${appt.slotDate} visit.`,
+          type: 'reminder',
+        })
+        .catch(() => {});
+    }
+
+    res.json({
+      success: true,
+      message:
+        reassignedCount > 0
+          ? `Coverage updated: ${reassignedCount} reassigned to ${coveringDoc.name}, ${flaggedCount} flagged.`
+          : `Coverage updated: ${flaggedCount} upcoming appointment(s) flagged for coverage.`,
+      affectedCount: upcoming.length,
+      reassignedCount,
+      flaggedCount,
+      coveringDoctorName: coveringDoc?.name || null,
+    });
+  } catch (error) {
+    console.error('Error in triggerProviderCoverage:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 export {
   addDoctor,
   loginAdmin,
@@ -682,4 +788,5 @@ export {
   createAnnouncement,
   toggleAnnouncement,
   deleteAnnouncement,
+  triggerProviderCoverage,
 };

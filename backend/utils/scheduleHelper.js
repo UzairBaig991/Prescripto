@@ -40,6 +40,24 @@ export const generateDaySlots = (scheduleInput) => {
   return slots;
 };
 
+export const computeDualPhaseTiming = (slotTime, intakeMinutes = 10, doctorMinutes = 20) => {
+  if (!/^\d{2}:\d{2}$/.test(slotTime || '')) return null;
+  const [h, m] = slotTime.split(':').map(Number);
+  const startTotal = h * 60 + m;
+  const doctorStartTotal = startTotal + intakeMinutes;
+  const endTotal = doctorStartTotal + doctorMinutes;
+  const fmt = (total) =>
+    `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+
+  return {
+    intakeStartTime: fmt(startTotal),
+    doctorStartTime: fmt(doctorStartTotal),
+    endTime: fmt(endTotal),
+    intakeMinutes,
+    doctorMinutes,
+  };
+};
+
 export const isSlotValidForSchedule = (slotDate, slotTime, scheduleInput) => {
   const hasDateFormat = /^\d{4}-\d{2}-\d{2}$/.test(slotDate || '');
   const requestedDate = hasDateFormat ? new Date(`${slotDate}T00:00:00.000Z`) : null;

@@ -24,6 +24,7 @@ const AllAppointments = () => {
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('All');
+  const [sortByPriority, setSortByPriority] = useState(false);
   const [search, setSearch] = useState('');
   const [updatingId, setUpdatingId] = useState('');
   const [confirmCancelId, setConfirmCancelId] = useState('');
@@ -99,7 +100,7 @@ const AllAppointments = () => {
 
   const visibleAppointments = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return appointments.filter((appointment) => {
+    const filtered = appointments.filter((appointment) => {
       const status = getStatus(appointment);
       const matchesStatus = statusFilter === 'All' || status === statusFilter;
       const matchesSearch =
@@ -112,7 +113,16 @@ const AllAppointments = () => {
         ].some((value) => value?.toLowerCase().includes(query));
       return matchesStatus && matchesSearch;
     });
-  }, [appointments, search, statusFilter]);
+    if (sortByPriority) {
+      const rank = { urgent: 3, priority: 2, routine: 1 };
+      return [...filtered].sort(
+        (a, b) =>
+          (rank[b.priorityLevel] || 1) - (rank[a.priorityLevel] || 1) ||
+          (b.triageScore || 0) - (a.triageScore || 0)
+      );
+    }
+    return filtered;
+  }, [appointments, search, sortByPriority, statusFilter]);
 
   const exportCsv = () => {
     if (!visibleAppointments.length) {
@@ -169,20 +179,31 @@ const AllAppointments = () => {
             placeholder="Search patient or doctor"
             className="w-full rounded-lg border px-3 py-2 text-sm sm:max-w-xs"
           />
-          <label className="flex items-center gap-2 text-sm text-gray-600">
-            Status
-            <select
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
-              className="rounded-lg border px-3 py-2"
-            >
-              {['All', 'Upcoming', 'Completed', 'Cancelled'].map((status) => (
-                <option key={status} value={status}>
-                  {status}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-xs font-medium text-gray-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={sortByPriority}
+                onChange={(e) => setSortByPriority(e.target.checked)}
+                className="h-4 w-4 accent-primary"
+              />
+              Urgent / Priority First
+            </label>
+            <label className="flex items-center gap-2 text-sm text-gray-600">
+              Status
+              <select
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value)}
+                className="rounded-lg border px-3 py-2"
+              >
+                {['All', 'Upcoming', 'Completed', 'Cancelled'].map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
 
         {loading ? (
@@ -224,11 +245,43 @@ const AllAppointments = () => {
                         {formatDate(appointment.slotDate)}
                         <br />
                         <span className="text-xs text-gray-500">{appointment.slotTime}</span>
-                        {appointment.consultationType === 'video' && (
-                          <span className="mt-1 block w-fit rounded bg-purple-50 px-1.5 py-0.5 text-[10px] font-semibold text-purple-700">
-                            Video Call
+                        {appointment.visitTiming?.doctorStartTime && (
+                          <span className="block text-[10px] text-gray-400">
+                            Intake {appointment.visitTiming.intakeStartTime} → Dr {appointment.visitTiming.doctorStartTime}
                           </span>
                         )}
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {appointment.consultationType === 'video' && (
+                            <span className="rounded bg-purple-50 px-1.5 py-0.5 text-[10px] font-semibold text-purple-700">
+                              Video Call
+                            </span>
+                          )}
+                          {appointment.priorityLevel === 'urgent' && (
+                            <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">
+                              URGENT ({appointment.triageScore})
+                            </span>
+                          )}
+                          {appointment.priorityLevel === 'priority' && (
+                            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                              PRIORITY ({appointment.triageScore})
+                            </span>
+                          )}
+                          {appointment.coverageStatus === 'flagged_for_coverage' && (
+                            <span className="rounded bg-orange-100 px-1.5 py-0.5 text-[10px] font-semibold text-orange-800">
+                              Needs Coverage
+                            </span>
+                          )}
+                          {appointment.coverageStatus === 'reassigned' && (
+                            <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                              Reassigned
+                            </span>
+                          )}
+                          {appointment.preVisitIntake?.intakeCompleted && (
+                            <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+                              ✓ Intake Ready
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-5 py-4">Rs. {appointment.amount}</td>
                       <td className="px-5 py-4">

@@ -7,6 +7,7 @@ import reviewModel from '../models/reviewModel.js';
 import notificationModel from '../models/notificationModel.js';
 import announcementModel from '../models/announcementModel.js';
 import { normalizeSchedule } from '../utils/scheduleHelper.js';
+import { holdSlot, releaseSlot, getActiveLocksForDoctor } from '../utils/slotLockManager.js';
 import {
   sendPrescriptionEmail,
   sendAppointmentCancelledEmail,
@@ -43,10 +44,41 @@ const getDoctorSlots = async (req, res) => {
     res.json({
       success: true,
       slots_booked: doctor.slots_booked || {},
+      locked_slots: getActiveLocksForDoctor(id),
       schedule: normalizeSchedule(doctor.schedule),
+      serverTime: Date.now(),
     });
   } catch (error) {
     console.error('Error in getDoctorSlots:', error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// Temporarily hold a slot for 3 minutes while a patient finishes checkout
+const holdDoctorSlot = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { slotDate, slotTime } = req.body;
+    if (!mongoose.Types.ObjectId.isValid(id) || !slotDate || !slotTime) {
+      return res.status(400).json({ success: false, message: 'Invalid slot request' });
+    }
+    const result = holdSlot(id, slotDate, slotTime, req.userId);
+    if (!result.acquired) {
+      return res.status(409).json({ success: false, message: result.reason });
+    }
+    res.json({ success: true, expiresAt: result.expiresAt });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const releaseDoctorSlot = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { slotDate, slotTime } = req.body;
+    releaseSlot(id, slotDate, slotTime, req.userId);
+    res.json({ success: true });
+  } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
 };
@@ -405,9 +437,47 @@ const getActiveAnnouncements = async (req, res) => {
   }
 };
 
+// Doctor sends a follow-up care handoff message on an appointment
+const addDoctorFollowUpMessage = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const text = String(req.body?.text || '').trim().slice(0, 600);
+    if (!mongoose.Types.ObjectId.isValid(id) || !text) {
+      return res.status(400).json({ success: false, message: 'Message text is required' });
+    }
+    const appointment = await appointmentModel.findOne({ _id: id, docId: req.docId });
+    if (!appointment) {
+      return res.status(404).json({ success: false, message: 'Appointment not found' });
+    }
+    const entry = {
+      senderRole: 'doctor',
+      senderName: appointment.docData?.name || 'Doctor',
+      text,
+      createdAt: new Date(),
+    };
+    appointment.followUpMessages.push(entry);
+    await appointment.save();
+
+    notificationModel
+      .create({
+        userId: String(appointment.userId),
+        title: `New message from ${entry.senderName}`,
+        message: text.slice(0, 180),
+        type: 'info',
+      })
+      .catch(() => {});
+
+    res.status(201).json({ success: true, message: 'Message sent', followUpMessages: appointment.followUpMessages });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 export {
   doctorList,
   getDoctorSlots,
+  holdDoctorSlot,
+  releaseDoctorSlot,
   getDoctorReviews,
   getActiveAnnouncements,
   loginDoctor,
@@ -419,4 +489,5 @@ export {
   updateDoctorProfile,
   changeDoctorPassword,
   sendDoctorAppointmentReminder,
+  addDoctorFollowUpMessage,
 };

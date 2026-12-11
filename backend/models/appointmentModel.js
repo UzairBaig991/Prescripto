@@ -16,6 +16,39 @@ const appointmentSchema = new mongoose.Schema({
   consultationType: { type: String, enum: ["in-person", "video"], default: "in-person" },
   meetingLink: { type: String, default: "" },
   reason: { type: String, default: "", maxlength: 500 },
+  triageScore: { type: Number, default: 0, min: 0, max: 100 },
+  priorityLevel: { type: String, enum: ["routine", "priority", "urgent"], default: "routine" },
+  coverageStatus: {
+    type: String,
+    enum: ["normal", "flagged_for_coverage", "reassigned"],
+    default: "normal",
+  },
+  reassignedFromDocName: { type: String, default: "" },
+  visitTiming: {
+    intakeStartTime: { type: String, default: "" },
+    doctorStartTime: { type: String, default: "" },
+    endTime: { type: String, default: "" },
+    intakeMinutes: { type: Number, default: 10 },
+    doctorMinutes: { type: Number, default: 20 },
+  },
+  preVisitIntake: {
+    currentMedications: { type: String, default: "", maxlength: 400 },
+    preferredPaymentMethod: {
+      type: String,
+      enum: ["clinic_pay", "upfront_express", "insurance"],
+      default: "clinic_pay",
+    },
+    insuranceProvider: { type: String, default: "", maxlength: 120 },
+    intakeCompleted: { type: Boolean, default: false },
+  },
+  followUpMessages: [
+    {
+      senderRole: { type: String, enum: ["patient", "doctor"], required: true },
+      senderName: { type: String, default: "" },
+      text: { type: String, required: true, maxlength: 600 },
+      createdAt: { type: Date, default: Date.now },
+    },
+  ],
   prescription: {
     diagnosis: { type: String, default: "" },
     medicines: { type: [String], default: [] },

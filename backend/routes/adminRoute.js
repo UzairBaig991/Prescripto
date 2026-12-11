@@ -22,6 +22,7 @@ import {
   createAnnouncement,
   toggleAnnouncement,
   deleteAnnouncement,
+  triggerProviderCoverage,
 } from '../controllers/adminController.js';
 import upload from '../middlewares/multer.js';
 import authAdmin from '../middlewares/authAdmin.js';
@@ -40,6 +41,7 @@ adminRouter.post('/appointments/:id/remind-email', authAdmin, sendAdminAppointme
 adminRouter.delete('/delete-doctor/:id', authAdmin, deleteDoctor);
 adminRouter.patch('/update-doctor/:id', authAdmin, upload.single('image'), updateDoctor);
 adminRouter.patch('/toggle-availability/:id', authAdmin, toggleAvailability);
+adminRouter.post('/doctors/:id/coverage-alert', authAdmin, triggerProviderCoverage);
 adminRouter.get('/patients', authAdmin, getPatients);
 adminRouter.get('/messages', authAdmin, getContactMessages);
 adminRouter.patch('/messages/:id/status', authAdmin, updateMessageStatus);

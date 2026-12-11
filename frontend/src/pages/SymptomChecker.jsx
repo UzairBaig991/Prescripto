@@ -85,22 +85,34 @@ const SymptomChecker = () => {
   const urgency = useMemo(() => {
     if (!category) return null;
     const hasRedFlag = (category.redFlags || []).some((rf) => selectedSymptoms.includes(rf));
-    if (severity === 'Severe' && hasRedFlag) {
+    let score = 20 + (severity === 'Severe' ? 45 : severity === 'Moderate' ? 25 : 10);
+    score += duration === '1+ week' ? 15 : duration === '2–5 days' ? 8 : 5;
+    score += Math.min(15, selectedSymptoms.length * 4);
+    if (hasRedFlag) score += 20;
+    score = Math.min(100, Math.max(10, score));
+
+    if (score >= 80 || (severity === 'Severe' && hasRedFlag)) {
       return {
-        level: 'Urgent Attention Recommended',
+        score,
+        priorityLevel: 'urgent',
+        level: `Urgent Priority · Score ${score}/100`,
         badge: 'bg-red-100 text-red-800 border-red-200',
-        note: 'Severe chest or breathing symptoms should be evaluated at an emergency care center immediately.',
+        note: 'High urgency detected — your booking will be flagged for Priority / Same-Day placement (seek emergency care if symptoms worsen).',
       };
     }
-    if (severity === 'Severe' || duration === '1+ week') {
+    if (score >= 55) {
       return {
-        level: 'Priority Consultation (Within 24–48 hrs)',
+        score,
+        priorityLevel: 'priority',
+        level: `Priority Consultation · Score ${score}/100`,
         badge: 'bg-amber-100 text-amber-800 border-amber-200',
-        note: 'We recommend booking an early in-clinic or video consultation with a specialist.',
+        note: 'We recommend booking an early same-day or 24–48h slot with a specialist.',
       };
     }
     return {
-      level: 'Routine Specialist Consultation',
+      score,
+      priorityLevel: 'routine',
+      level: `Routine Visit · Score ${score}/100`,
       badge: 'bg-emerald-100 text-emerald-800 border-emerald-200',
       note: 'A standard scheduled visit (in-clinic or video) is a great next step.',
     };
@@ -352,7 +364,11 @@ const SymptomChecker = () => {
                         type="button"
                         onClick={() => {
                           navigate(`/appointment/${doc._id}`, {
-                            state: { prefilledReason: prefilledSummary },
+                            state: {
+                              prefilledReason: prefilledSummary,
+                              triageScore: urgency.score,
+                              priorityLevel: urgency.priorityLevel,
+                            },
                           });
                           window.scrollTo(0, 0);
                         }}

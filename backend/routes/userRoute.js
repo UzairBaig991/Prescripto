@@ -21,6 +21,8 @@ import {
   addUserMedication,
   toggleMedicationTakenToday,
   deleteUserMedication,
+  switchAppointmentMode,
+  addUserFollowUpMessage,
   payAppointment,
 } from '../controllers/userController.js';
 import authUser from '../middlewares/userAuth.js';
@@ -42,6 +44,8 @@ userRouter.post('/book-appointment', authUser, bookAppointment);
 userRouter.get('/my-appointments', authUser, getUserAppointments);
 userRouter.post('/reschedule-appointment', authUser, rescheduleAppointment);
 userRouter.post('/cancel-appointment', authUser, cancelAppointment);
+userRouter.patch('/appointments/:id/switch-mode', authUser, switchAppointmentMode);
+userRouter.post('/appointments/:id/messages', authUser, addUserFollowUpMessage);
 userRouter.post('/reviews', authUser, submitReview);
 userRouter.get('/notifications', authUser, getUserNotifications);
 userRouter.patch('/notifications/read-all', authUser, markNotificationsRead);
