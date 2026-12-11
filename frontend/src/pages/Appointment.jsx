@@ -5,8 +5,8 @@ import { toast } from 'react-toastify';
 import { AppContext } from '../Context/AppContext';
 import getAssetUrl from '../utils/imageUrl';
 import { buildWhatsAppUrl, formatAppointmentSummaryText, normalizeWhatsAppPhone } from '../utils/whatsapp';
-import { buildGoogleCalendarUrl } from '../utils/calendar';
 import RelatedDoctor from '../components/RelatedDoctor';
+import WhatsAppConfirmationReceipt from '../components/WhatsAppConfirmationReceipt';
 import { assets } from '../assets/assets_frontend/assets';
 
 const formatDateKey = (date) => {
@@ -721,190 +721,24 @@ const Appointment = () => {
 
       <RelatedDoctor docId={docId} speciality={docInfo.speciality} />
 
-      {/* Official Printable Appointment Confirmation Letter Modal */}
+      {/* Official White-Paper Appointment Confirmation Letter & Receipt */}
       {confirmedBooking && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto">
-          <div className="w-full max-w-xl rounded-2xl bg-white shadow-2xl my-auto overflow-hidden border border-gray-200">
-            {/* Official Clinic Letterhead */}
-            <div className="bg-gradient-to-r from-[#4b5bff] to-primary px-6 py-4 text-white flex items-start justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-widest text-indigo-100">
-                  Prescripto Healthcare · Official Confirmation Letter
-                </p>
-                <h2 className="mt-0.5 text-lg font-semibold">Appointment Confirmation Slip</h2>
-                <p className="text-xs text-indigo-100">
-                  Issued: {new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
-                </p>
-              </div>
-              <div className="text-right">
-                <span className="inline-block rounded-md bg-emerald-400/20 border border-emerald-200/50 px-2.5 py-0.5 text-[11px] font-bold tracking-wider uppercase text-white">
-                  ✓ CONFIRMED
-                </span>
-                {confirmedBooking.bookingRef && (
-                  <p className="mt-1 text-xs font-mono font-semibold text-white">
-                    {confirmedBooking.bookingRef}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="p-6">
-              {/* Live Delivery Status Pills */}
-              <div className="flex flex-wrap gap-2 text-xs">
-                {confirmedBooking.emailSent ? (
-                  <span className="rounded-full bg-green-50 border border-green-200 px-3 py-1 font-medium text-green-700">
-                    ✓ Confirmation Letter Emailed to {confirmedBooking.emailRecipient}
-                  </span>
-                ) : (
-                  <span className="rounded-full bg-gray-100 px-3 py-1 text-gray-600">
-                    Email: {confirmedBooking.emailRecipient || 'Not provided'}
-                  </span>
-                )}
-                {confirmedBooking.autoSent ? (
-                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 font-medium text-emerald-700">
-                    ✓ Delivered via WhatsApp API
-                  </span>
-                ) : confirmedBooking.whatsappPhone ? (
-                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 font-medium text-emerald-700">
-                    ✓ WhatsApp Ready (+{confirmedBooking.whatsappPhone})
-                  </span>
-                ) : null}
-              </div>
-
-              {/* Complete Paper-Style Confirmation Letter Body */}
-              <div className="mt-4 overflow-hidden rounded-xl border border-gray-200 text-xs sm:text-sm">
-                <div className="bg-gray-100/80 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-gray-600 border-b">
-                  Patient &amp; Consultation Record
-                </div>
-                <dl className="divide-y divide-gray-200">
-                  <div className="grid grid-cols-3 bg-gray-50/60 px-4 py-2.5">
-                    <dt className="font-medium text-gray-500">Patient Name</dt>
-                    <dd className="col-span-2 font-medium text-gray-900">
-                      {confirmedBooking.appointment.userData?.name || 'Patient'}
-                    </dd>
-                  </div>
-                  <div className="grid grid-cols-3 px-4 py-2.5">
-                    <dt className="font-medium text-gray-500">Email</dt>
-                    <dd className="col-span-2 text-gray-800 break-all">
-                      {confirmedBooking.appointment.userData?.email || '—'}
-                    </dd>
-                  </div>
-                  <div className="grid grid-cols-3 bg-gray-50/60 px-4 py-2.5">
-                    <dt className="font-medium text-gray-500">Phone / WhatsApp</dt>
-                    <dd className="col-span-2 text-gray-800">
-                      {confirmedBooking.appointment.userData?.phone || 'Not provided'}
-                    </dd>
-                  </div>
-                  <div className="grid grid-cols-3 px-4 py-2.5">
-                    <dt className="font-medium text-gray-500">Doctor</dt>
-                    <dd className="col-span-2 font-medium text-gray-900">
-                      {confirmedBooking.appointment.docData?.name}
-                      {confirmedBooking.appointment.docData?.degree
-                        ? ` (${confirmedBooking.appointment.docData.degree})`
-                        : ''}{' '}
-                      — {confirmedBooking.appointment.docData?.speciality}
-                    </dd>
-                  </div>
-                  <div className="grid grid-cols-3 bg-gray-50/60 px-4 py-2.5">
-                    <dt className="font-medium text-gray-500">Date &amp; Time</dt>
-                    <dd className="col-span-2 font-semibold text-primary">
-                      {confirmedBooking.appointment.slotDate} at {confirmedBooking.appointment.slotTime}
-                    </dd>
-                  </div>
-                  <div className="grid grid-cols-3 px-4 py-2.5">
-                    <dt className="font-medium text-gray-500">Consultation Mode</dt>
-                    <dd className="col-span-2 text-gray-800">
-                      {confirmedBooking.appointment.consultationType === 'video'
-                        ? 'Video Consultation (Online)'
-                        : 'In-Clinic Visit'}
-                    </dd>
-                  </div>
-                  {(confirmedBooking.appointment.docData?.address?.line1 ||
-                    confirmedBooking.appointment.docData?.address?.line2) && (
-                    <div className="grid grid-cols-3 bg-gray-50/60 px-4 py-2.5">
-                      <dt className="font-medium text-gray-500">Clinic Address</dt>
-                      <dd className="col-span-2 text-gray-800">
-                        {[
-                          confirmedBooking.appointment.docData?.address?.line1,
-                          confirmedBooking.appointment.docData?.address?.line2,
-                        ]
-                          .filter(Boolean)
-                          .join(', ')}
-                      </dd>
-                    </div>
-                  )}
-                  <div className="grid grid-cols-3 px-4 py-2.5">
-                    <dt className="font-medium text-gray-500">Consultation Fee</dt>
-                    <dd className="col-span-2 font-semibold text-gray-900">
-                      {currencySymbol} {confirmedBooking.appointment.amount} (Pay at clinic)
-                    </dd>
-                  </div>
-                  <div className="grid grid-cols-3 bg-gray-50/60 px-4 py-2.5">
-                    <dt className="font-medium text-gray-500">Reason / Notes</dt>
-                    <dd className="col-span-2 text-gray-800">
-                      {confirmedBooking.appointment.reason || 'General consultation'}
-                    </dd>
-                  </div>
-                </dl>
-                <div className="border-t bg-gray-50 px-4 py-2 text-[11px] text-gray-500 flex justify-between">
-                  <span>Electronically verified by Prescripto Healthcare</span>
-                  <span>Please arrive 10 mins early</span>
-                </div>
-              </div>
-
-              <div className="mt-5 flex flex-col gap-2">
-                {confirmedBooking.appointment.consultationType === 'video' &&
-                  confirmedBooking.appointment.meetingLink && (
-                    <a
-                      href={confirmedBooking.appointment.meetingLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full rounded-full bg-purple-600 py-2.5 text-center text-sm font-medium text-white hover:bg-purple-700 transition"
-                    >
-                      Open Video Consultation Room
-                    </a>
-                  )}
-                <a
-                  href={confirmedBooking.whatsappUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full rounded-full bg-[#25D366] py-2.5 text-center text-sm font-medium text-white hover:bg-[#1ebe5d] transition"
-                >
-                  {confirmedBooking.whatsappPhone
-                    ? `Send Confirmation Letter to WhatsApp (+${confirmedBooking.whatsappPhone})`
-                    : 'Send Confirmation Letter via WhatsApp'}
-                </a>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className="rounded-full border border-gray-300 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
-                  >
-                    Print / Save Letter (PDF)
-                  </button>
-                  <a
-                    href={buildGoogleCalendarUrl(confirmedBooking.appointment)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="rounded-full border border-gray-300 py-2 text-center text-xs font-medium text-gray-700 hover:bg-gray-50"
-                  >
-                    Add to Calendar
-                  </a>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmedBooking(null);
-                    navigate('/my-appointment');
-                  }}
-                  className="w-full rounded-full bg-primary py-2.5 text-sm font-medium text-white hover:bg-blue-700 transition"
-                >
-                  Go to My Appointments
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <WhatsAppConfirmationReceipt
+          appointment={confirmedBooking.appointment}
+          bookingRef={confirmedBooking.bookingRef}
+          currencySymbol={currencySymbol}
+          emailSent={confirmedBooking.emailSent}
+          emailRecipient={confirmedBooking.emailRecipient}
+          whatsappAutoSent={confirmedBooking.autoSent}
+          whatsappPhone={confirmedBooking.whatsappPhone}
+          whatsappUrl={confirmedBooking.whatsappUrl}
+          primaryActionLabel="Go to My Appointments"
+          onPrimaryAction={() => {
+            setConfirmedBooking(null);
+            navigate('/my-appointment');
+          }}
+          onClose={() => setConfirmedBooking(null)}
+        />
       )}
     </div>
   );

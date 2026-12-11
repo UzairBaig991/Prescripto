@@ -11,6 +11,7 @@ import {
   formatPrescriptionSummaryText,
 } from '../utils/whatsapp';
 import { buildGoogleCalendarUrl, downloadAppointmentIcs } from '../utils/calendar';
+import WhatsAppConfirmationReceipt from '../components/WhatsAppConfirmationReceipt';
 import { assets } from '../assets/assets_frontend/assets';
 
 const formatAppointmentDate = (date) => {
@@ -43,6 +44,7 @@ const MyAppointments = () => {
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('Upcoming');
+  const [receiptTarget, setReceiptTarget] = useState(null);
   const [cancellingId, setCancellingId] = useState('');
   const [cancelTarget, setCancelTarget] = useState(null);
 
@@ -531,6 +533,13 @@ const MyAppointments = () => {
                           Save .ics
                         </button>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => setReceiptTarget(appointment)}
+                        className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+                      >
+                        Paper Receipt / WA Letter
+                      </button>
                       <div className="grid grid-cols-2 gap-1.5">
                         <a
                           href={buildAppointmentWhatsAppUrl(appointment, currencySymbol)}
@@ -879,6 +888,19 @@ const MyAppointments = () => {
             </form>
           </div>
         </div>
+      )}
+
+      {/* White-Paper Confirmation Letter & Receipt Modal */}
+      {receiptTarget && (
+        <WhatsAppConfirmationReceipt
+          appointment={receiptTarget}
+          bookingRef={receiptTarget.bookingRef}
+          currencySymbol={currencySymbol}
+          emailRecipient={receiptTarget.userData?.email || ''}
+          primaryActionLabel="Close Receipt"
+          onPrimaryAction={() => setReceiptTarget(null)}
+          onClose={() => setReceiptTarget(null)}
+        />
       )}
 
       {/* Calm Cancel Confirmation Modal */}
