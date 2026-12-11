@@ -345,6 +345,26 @@ const Appointment = () => {
               )}
               <button
                 type="button"
+                onClick={async () => {
+                  const shareUrl = window.location.href;
+                  const shareText = `Book an appointment with ${docInfo.name} (${docInfo.speciality}) on Prescripto Healthcare`;
+                  try {
+                    if (navigator.share) {
+                      await navigator.share({ title: docInfo.name, text: shareText, url: shareUrl });
+                    } else {
+                      await navigator.clipboard.writeText(`${shareText} — ${shareUrl}`);
+                      toast.success('Doctor profile link copied!');
+                    }
+                  } catch {
+                    // User dismissed native share sheet
+                  }
+                }}
+                className="rounded-full border border-gray-300 px-3.5 py-1 text-xs font-medium text-gray-600 transition hover:border-primary hover:text-primary"
+              >
+                Share Profile
+              </button>
+              <button
+                type="button"
                 onClick={() => toggleFavorite(docInfo._id)}
                 className={`rounded-full border px-3.5 py-1 text-xs font-medium transition ${
                   isSaved
