@@ -5,6 +5,7 @@ import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import AnnouncementBar from './components/AnnouncementBar';
 import CommandPalette from './components/CommandPalette';
+import ScrollToTop from './components/ScrollToTop';
 import WhatsAppWidget from './components/WhatsAppWidget';
 import Home from './pages/Home';
 import Login from './pages/Login';
@@ -53,6 +54,7 @@ const App = () => {
       </Routes>
       <Footer />
       <CommandPalette />
+      <ScrollToTop />
       <WhatsAppWidget />
     </div>
   );
