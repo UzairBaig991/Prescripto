@@ -24,6 +24,7 @@ const AllAppointments = () => {
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('All');
+  const [modeFilter, setModeFilter] = useState('All');
   const [sortByPriority, setSortByPriority] = useState(false);
   const [search, setSearch] = useState('');
   const [updatingId, setUpdatingId] = useState('');
@@ -103,15 +104,22 @@ const AllAppointments = () => {
     const filtered = appointments.filter((appointment) => {
       const status = getStatus(appointment);
       const matchesStatus = statusFilter === 'All' || status === statusFilter;
+      const isVideo = appointment.consultationType === 'video';
+      const matchesMode =
+        modeFilter === 'All' ||
+        (modeFilter === 'Video' && isVideo) ||
+        (modeFilter === 'In-Clinic' && !isVideo);
       const matchesSearch =
         !query ||
         [
+          appointment.bookingRef,
           appointment.userData?.name,
           appointment.userData?.email,
+          appointment.userData?.phone,
           appointment.docData?.name,
           appointment.docData?.speciality,
         ].some((value) => value?.toLowerCase().includes(query));
-      return matchesStatus && matchesSearch;
+      return matchesStatus && matchesMode && matchesSearch;
     });
     if (sortByPriority) {
       const rank = { urgent: 3, priority: 2, routine: 1 };
@@ -122,7 +130,7 @@ const AllAppointments = () => {
       );
     }
     return filtered;
-  }, [appointments, search, sortByPriority, statusFilter]);
+  }, [appointments, modeFilter, search, sortByPriority, statusFilter]);
 
   const exportCsv = () => {
     if (!visibleAppointments.length) {
@@ -176,7 +184,7 @@ const AllAppointments = () => {
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search patient or doctor"
+            placeholder="Search patient, doctor, phone, or Ref…"
             className="w-full rounded-lg border px-3 py-2 text-sm sm:max-w-xs"
           />
           <div className="flex flex-wrap items-center gap-3">
@@ -188,6 +196,20 @@ const AllAppointments = () => {
                 className="h-4 w-4 accent-primary"
               />
               Urgent / Priority First
+            </label>
+            <label className="flex items-center gap-2 text-sm text-gray-600">
+              Mode
+              <select
+                value={modeFilter}
+                onChange={(event) => setModeFilter(event.target.value)}
+                className="rounded-lg border px-3 py-2"
+              >
+                {['All', 'In-Clinic', 'Video'].map((mode) => (
+                  <option key={mode} value={mode}>
+                    {mode}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className="flex items-center gap-2 text-sm text-gray-600">
               Status
