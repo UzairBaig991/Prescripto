@@ -25,6 +25,12 @@ import NotFound from './pages/NotFound';
 const App = () => {
   return (
     <div className="mx-4 sm:mx-[10%]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       <ToastContainer
         position="bottom-left"
         autoClose={2800}
@@ -38,22 +44,24 @@ const App = () => {
       <Navbar />
       <NetworkStatusBanner />
       <AnnouncementBar />
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/dashboard" element={<PatientDashboard />} />
-        <Route path="/doctors" element={<Doctors />} />
-        <Route path="/doctors/:speciality" element={<Doctors />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/about" element={<About />} />
-        <Route path="/contact" element={<Contact />} />
-        <Route path="/my-profile" element={<MyProfile />} />
-        <Route path="/my-appointment" element={<MyAppointments />} />
-        <Route path="/saved-doctors" element={<SavedDoctors />} />
-        <Route path="/health-tools" element={<HealthTools />} />
-        <Route path="/symptom-checker" element={<SymptomChecker />} />
-        <Route path="/appointment/:docId" element={<Appointment />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
+      <main id="main-content">
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/dashboard" element={<PatientDashboard />} />
+          <Route path="/doctors" element={<Doctors />} />
+          <Route path="/doctors/:speciality" element={<Doctors />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/contact" element={<Contact />} />
+          <Route path="/my-profile" element={<MyProfile />} />
+          <Route path="/my-appointment" element={<MyAppointments />} />
+          <Route path="/saved-doctors" element={<SavedDoctors />} />
+          <Route path="/health-tools" element={<HealthTools />} />
+          <Route path="/symptom-checker" element={<SymptomChecker />} />
+          <Route path="/appointment/:docId" element={<Appointment />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </main>
       <Footer />
       <CommandPalette />
       <ScrollToTop />
