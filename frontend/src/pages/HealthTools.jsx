@@ -20,6 +20,8 @@ const HealthTools = () => {
   const [vitals, setVitals] = useState([]);
   const [vitalsLoading, setVitalsLoading] = useState(false);
   const [savingVital, setSavingVital] = useState(false);
+  const [hrAge, setHrAge] = useState('28');
+  const [restingHr, setRestingHr] = useState('68');
   const [vitalForm, setVitalForm] = useState({
     systolic: '',
     diastolic: '',
@@ -223,6 +225,68 @@ const HealthTools = () => {
             Adjust upward in hot weather or during fever/recovery.
           </p>
         </div>
+      </div>
+
+      <div className="mt-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-semibold text-gray-900">Target Heart Rate Zone Calculator</h2>
+            <p className="mt-1 text-xs text-gray-500">
+              Estimate your maximum heart rate and safe cardio training zones using the Karvonen method.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <label className="flex items-center gap-1.5 text-gray-600">
+              Age
+              <input
+                type="number"
+                min="10"
+                max="100"
+                value={hrAge}
+                onChange={(e) => setHrAge(e.target.value)}
+                className="w-16 rounded-lg border px-2 py-1 text-gray-900"
+              />
+            </label>
+            <label className="flex items-center gap-1.5 text-gray-600">
+              Resting BPM
+              <input
+                type="number"
+                min="35"
+                max="120"
+                value={restingHr}
+                onChange={(e) => setRestingHr(e.target.value)}
+                className="w-16 rounded-lg border px-2 py-1 text-gray-900"
+              />
+            </label>
+          </div>
+        </div>
+        {(() => {
+          const age = Math.min(100, Math.max(10, Number(hrAge) || 28));
+          const rest = Math.min(120, Math.max(35, Number(restingHr) || 68));
+          const maxHr = 220 - age;
+          const hrr = Math.max(20, maxHr - rest);
+          const zone = (low, high) => `${Math.round(rest + hrr * low)}–${Math.round(rest + hrr * high)} bpm`;
+          return (
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5">
+                <p className="font-semibold text-indigo-800">Estimated Max HR</p>
+                <p className="mt-1 text-base font-bold text-primary">{maxHr} bpm</p>
+              </div>
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5">
+                <p className="font-semibold text-emerald-800">Warm-Up / Fat Burn (50–65%)</p>
+                <p className="mt-1 text-sm font-bold text-emerald-700">{zone(0.5, 0.65)}</p>
+              </div>
+              <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5">
+                <p className="font-semibold text-amber-800">Aerobic Cardio (65–80%)</p>
+                <p className="mt-1 text-sm font-bold text-amber-700">{zone(0.65, 0.8)}</p>
+              </div>
+              <div className="rounded-xl border border-red-200 bg-red-50/70 p-3.5">
+                <p className="font-semibold text-red-800">Peak Effort (80–90%)</p>
+                <p className="mt-1 text-sm font-bold text-red-700">{zone(0.8, 0.9)}</p>
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       <div className="mt-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
