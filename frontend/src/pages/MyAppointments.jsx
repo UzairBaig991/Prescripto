@@ -45,6 +45,7 @@ const MyAppointments = () => {
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('Upcoming');
+  const [searchQuery, setSearchQuery] = useState('');
   const [receiptTarget, setReceiptTarget] = useState(null);
   const [cancellingId, setCancellingId] = useState('');
   const [cancelTarget, setCancelTarget] = useState(null);
@@ -171,17 +172,34 @@ const MyAppointments = () => {
   }, [appointments]);
 
   const visibleAppointments = useMemo(() => {
-    if (activeTab === 'All') return appointments;
+    let list = appointments;
     if (activeTab === 'Prescriptions') {
-      return appointments.filter(
+      list = appointments.filter(
         (appt) =>
           appt.prescription?.diagnosis ||
           appt.prescription?.medicines?.length ||
           appt.prescription?.notes
       );
+    } else if (activeTab !== 'All') {
+      list = appointments.filter((appt) => getStatus(appt) === activeTab);
     }
-    return appointments.filter((appt) => getStatus(appt) === activeTab);
-  }, [activeTab, appointments]);
+
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((appt) => {
+      const hay = [
+        appt.docData?.name,
+        appt.docData?.speciality,
+        appt.bookingRef,
+        appt.slotDate,
+        appt.reason,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [activeTab, appointments, searchQuery]);
 
   const cancelAppointment = async (appointmentId) => {
     setCancellingId(appointmentId);
@@ -334,22 +352,31 @@ const MyAppointments = () => {
         </button>
       </div>
 
-      {/* Status Filter Tabs */}
-      <div className="mb-6 flex flex-wrap gap-2">
-        {['Upcoming', 'Completed', 'Prescriptions', 'Cancelled', 'All'].map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => setActiveTab(tab)}
-            className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
-              activeTab === tab
-                ? 'bg-primary text-white'
-                : 'border border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
-            }`}
-          >
-            {tab} ({counts[tab]})
-          </button>
-        ))}
+      {/* Status Filter Tabs & Instant Search */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          {['Upcoming', 'Completed', 'Prescriptions', 'Cancelled', 'All'].map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setActiveTab(tab)}
+              className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
+                activeTab === tab
+                  ? 'bg-primary text-white'
+                  : 'border border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
+              }`}
+            >
+              {tab} ({counts[tab]})
+            </button>
+          ))}
+        </div>
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search doctor, speciality, or Ref…"
+          className="w-full sm:w-64 rounded-full border border-gray-200 bg-white px-4 py-1.5 text-sm text-gray-700 focus:border-primary focus:outline-none"
+        />
       </div>
 
       {loading ? (
@@ -577,6 +604,13 @@ const MyAppointments = () => {
 
                   {status === 'Completed' && (
                     <>
+                      <button
+                        type="button"
+                        onClick={() => setReceiptTarget(appointment)}
+                        className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+                      >
+                        Paper Receipt / WA Letter
+                      </button>
                       {hasPrescription && (
                         <button
                           type="button"
