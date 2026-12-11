@@ -222,16 +222,121 @@ html.dark .Toastify__toast {
   }
 }
 
+/* =========================================================
+   OFFICIAL WHITE-PAPER RECEIPT / CONFIRMATION LETTER SHEET
+   Always renders as crisp white stationery paper (even in Dark Mode)
+   ========================================================= */
+.paper-receipt-sheet {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow:
+    0 24px 60px -15px rgba(15, 23, 42, 0.38),
+    0 2px 6px rgba(15, 23, 42, 0.08),
+    inset 0 0 0 6px #ffffff,
+    inset 0 0 0 7px #e2e8f0 !important;
+  position: relative;
+}
+
+.paper-receipt-sheet * {
+  color: inherit;
+}
+
+/* Override dark-mode utility inversions inside the white paper sheet */
+html.dark .paper-receipt-sheet,
+html.dark .paper-receipt-sheet .paper-bg-white {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  backdrop-filter: none !important;
+}
+
+html.dark .paper-receipt-sheet .paper-bg-subtle {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+html.dark .paper-receipt-sheet .paper-bg-tint {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+html.dark .paper-receipt-sheet .paper-bg-emerald {
+  background-color: #ecfdf5 !important;
+  color: #065f46 !important;
+  border-color: #a7f3d0 !important;
+}
+
+html.dark .paper-receipt-sheet .paper-bg-indigo {
+  background-color: #eef2ff !important;
+  color: #3730a3 !important;
+  border-color: #c7d2fe !important;
+}
+
+html.dark .paper-receipt-sheet .paper-ink {
+  color: #0f172a !important;
+}
+
+html.dark .paper-receipt-sheet .paper-ink-secondary {
+  color: #334155 !important;
+}
+
+html.dark .paper-receipt-sheet .paper-ink-muted {
+  color: #64748b !important;
+}
+
+html.dark .paper-receipt-sheet .paper-ink-emerald {
+  color: #047857 !important;
+}
+
+html.dark .paper-receipt-sheet .paper-ink-indigo {
+  color: #4338ca !important;
+}
+
+html.dark .paper-receipt-sheet .paper-border {
+  border-color: #cbd5e1 !important;
+}
+
+html.dark .paper-receipt-sheet .paper-border-soft {
+  border-color: #e2e8f0 !important;
+}
+
+/* Rubber stamp seal effect */
+.paper-stamp {
+  border: 2px solid #059669 !important;
+  color: #047857 !important;
+  background: rgba(236, 253, 245, 0.92) !important;
+  transform: rotate(-4deg);
+  box-shadow: inset 0 0 0 2px #ffffff, inset 0 0 0 3px rgba(5, 150, 105, 0.45);
+}
+
+/* Subtle serrated receipt edge at the bottom */
+.paper-perforation {
+  border-top: 1.5px dashed #cbd5e1 !important;
+}
+
 @media print {
-  header,
-  footer,
-  nav,
-  button,
-  a {
+  body * {
+    visibility: hidden;
+  }
+  .paper-receipt-print-area,
+  .paper-receipt-print-area * {
+    visibility: visible;
+  }
+  .paper-receipt-print-area {
+    position: fixed !important;
+    inset: 0 !important;
+    margin: 0 auto !important;
+    width: 100% !important;
+    max-width: 720px !important;
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+    background: #ffffff !important;
+  }
+  .no-print {
     display: none !important;
   }
   body {
     background: #ffffff !important;
-    color: #111827 !important;
+    color: #0f172a !important;
   }
 }

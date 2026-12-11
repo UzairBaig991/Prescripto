@@ -39,7 +39,8 @@ export const buildWhatsAppDeepLink = (phone, message) => {
   return normalized ? `https://wa.me/${normalized}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
 };
 
-const DIVIDER = '━━━━━━━━━━━━━━━━━━━━━━━━';
+const TOP_RULE = '══════════════════════════';
+const DIVIDER = '──────────────────────────';
 
 export const formatAppointmentConfirmationLetter = (appointment) => {
   const ref = appointment?.bookingRef || String(appointment?._id || '').slice(-8).toUpperCase();
@@ -47,31 +48,55 @@ export const formatAppointmentConfirmationLetter = (appointment) => {
   const doc = appointment?.docData || {};
   const clinic = [doc.address?.line1, doc.address?.line2].filter(Boolean).join(', ');
   const isVideo = appointment?.consultationType === 'video';
+  const paymentLabel = appointment?.payment
+    ? 'Paid'
+    : appointment?.preVisitIntake?.preferredPaymentMethod === 'upfront_express'
+      ? 'Express Pre-Authorized'
+      : appointment?.preVisitIntake?.preferredPaymentMethod === 'insurance'
+        ? 'Health Insurance'
+        : 'Pay at clinic';
+  const issuedOn = new Date().toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
 
   return [
+    TOP_RULE,
     '*PRESCRIPTO HEALTHCARE*',
-    '_Official Appointment Confirmation Letter_',
+    '_Official Appointment Confirmation Letter & Receipt_',
+    TOP_RULE,
+    `*Receipt / Booking Ref:* ${ref}`,
+    `*Issued Date:* ${issuedOn}`,
+    '*Status:* ✓ CONFIRMED',
     DIVIDER,
-    `*Booking Ref:* ${ref}`,
-    `*Status:* CONFIRMED`,
-    DIVIDER,
-    '*PATIENT DETAILS*',
-    `• Name: ${patient.name || 'Patient'}`,
+    '*1. PATIENT PARTICULARS*',
+    `• Patient Name: ${patient.name || 'Patient'}`,
     patient.email ? `• Email: ${patient.email}` : null,
     patient.phone ? `• Phone / WA: ${patient.phone}` : null,
     '',
-    '*CONSULTATION DETAILS*',
+    '*2. CONSULTATION DETAILS*',
     `• Doctor: ${doc.name || 'Doctor'}${doc.degree ? ` (${doc.degree})` : ''}`,
     doc.speciality ? `• Speciality: ${doc.speciality}` : null,
     `• Date: ${appointment?.slotDate || 'TBD'}`,
     `• Time: ${appointment?.slotTime || 'TBD'}`,
+    appointment?.dualPhaseTiming
+      ? `• Visit Split: ${appointment.dualPhaseTiming.intakeStart}–${appointment.dualPhaseTiming.doctorStart} Intake | ${appointment.dualPhaseTiming.doctorStart}–${appointment.dualPhaseTiming.visitEnd} Doctor`
+      : null,
     `• Mode: ${isVideo ? 'Video Consultation (Online)' : 'In-Clinic Visit'}`,
     isVideo && appointment?.meetingLink ? `• Video Room: ${appointment.meetingLink}` : null,
     clinic ? `• Clinic Address: ${clinic}` : null,
-    `• Consultation Fee: Rs. ${appointment?.amount ?? 0} (Pay at clinic)`,
+    appointment?.triage?.level && appointment.triage.level !== 'Routine'
+      ? `• Priority Triage: ${appointment.triage.level}`
+      : null,
     `• Reason / Notes: ${appointment?.reason || 'General consultation'}`,
     DIVIDER,
-    '_Please arrive 10 minutes early and keep your Booking Ref handy. You can reschedule or cancel anytime via Prescripto._',
+    '*3. FEE & PAYMENT RECEIPT*',
+    `• Consultation Fee: Rs. ${appointment?.amount ?? 0}`,
+    `• Payment Mode: ${paymentLabel}`,
+    TOP_RULE,
+    '_Authorized Electronic Confirmation — Prescripto Healthcare._',
+    '_Please arrive 10 minutes early and present this confirmation receipt at reception._',
   ]
     .filter((line) => line !== null)
     .join('\n');
