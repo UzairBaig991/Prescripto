@@ -459,6 +459,11 @@ const AllAppointments = () => {
                   <dt className="font-semibold" style={{ color: '#64748b' }}>Booking Ref</dt>
                   <dd className="col-span-2 font-mono font-bold" style={{ color: '#0f172a' }}>
                     {receiptTarget.bookingRef || String(receiptTarget._id).slice(-8).toUpperCase()}
+                    {receiptTarget.verificationCode && (
+                      <span className="ml-2 font-normal" style={{ color: '#64748b' }}>
+                        · Verify code {receiptTarget.verificationCode.slice(0, 4)}-{receiptTarget.verificationCode.slice(4)}
+                      </span>
+                    )}
                   </dd>
                 </div>
                 <div className="grid grid-cols-3 px-3.5 py-2">

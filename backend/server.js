@@ -9,6 +9,8 @@ import adminRouter from './routes/adminRoute.js';
 import doctorRouter from './routes/doctorRoute.js';
 import userRouter from './routes/userRoute.js';
 import sanitizeRequest from './middlewares/sanitize.js';
+import createRateLimiter from './middlewares/rateLimit.js';
+import { verifyDocument } from './controllers/careController.js';
 import { getWhatsAppProviderMode } from './utils/whatsappConfig.js';
 
 const app = express();
@@ -97,6 +99,10 @@ app.use(
 app.use('/api/admin', adminRouter);
 app.use('/api/doctor', doctorRouter);
 app.use('/api/user', userRouter);
+
+// Public document verification (rate-limited so booking refs cannot be brute-forced)
+const verifyLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 40, message: 'Too many verification attempts. Please try again later.' });
+app.get('/api/verify/:bookingRef', verifyLimiter, verifyDocument);
 
 const buildHealthPayload = () => {
   const isDatabaseConnected = mongoose.connection.readyState === 1;

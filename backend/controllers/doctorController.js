@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt';
 import { signRoleToken } from '../utils/tokens.js';
 import { sendServerError } from '../utils/httpErrors.js';
+import { notifyWaitlistForFreedSlot } from '../utils/waitlist.js';
 import mongoose from 'mongoose';
 import doctorModel from '../models/doctorModel.js';
 import appointmentModel from '../models/appointmentModel.js';
@@ -289,6 +290,13 @@ const cancelDoctorAppointment = async (req, res) => {
       { $pull: { [slotField]: appointment.slotTime } }
     );
 
+    notifyWaitlistForFreedSlot({
+      docId: appointment.docId,
+      slotDate: appointment.slotDate,
+      slotTime: appointment.slotTime,
+      docName: appointment.docData?.name,
+      excludeUserId: appointment.userId,
+    });
     sendAppointmentCancelledEmail(appointment, 'cancelled by doctor').catch(() => {});
     sendAppointmentCancelledWhatsApp(appointment, 'cancelled by doctor').catch(() => {});
     notificationModel

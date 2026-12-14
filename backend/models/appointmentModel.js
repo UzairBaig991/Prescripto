@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { computeVerificationCode } from "../utils/verification.js";
 
 const appointmentSchema = new mongoose.Schema({
   bookingRef: { type: String, default: "", index: true },
@@ -57,6 +58,12 @@ const appointmentSchema = new mongoose.Schema({
     issuedAt: { type: Date, default: null },
   },
 });
+
+// Tamper-proof code printed on receipts and prescriptions; checked by /api/verify.
+appointmentSchema.virtual("verificationCode").get(function getVerificationCode() {
+  return this.bookingRef ? computeVerificationCode(this._id, this.bookingRef) : "";
+});
+appointmentSchema.set("toJSON", { virtuals: true, id: false });
 
 const appointmentModel =
   mongoose.models.appointment || mongoose.model("appointment", appointmentSchema);

@@ -1,6 +1,7 @@
 import { useContext, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import WaitlistCard from '../components/WaitlistCard';
 import { toast } from 'react-toastify';
 import { AppContext } from '../Context/AppContext';
 import getAssetUrl from '../utils/imageUrl';
@@ -488,6 +489,13 @@ const Appointment = () => {
               );
             })}
           </div>
+        ) : selectedDayIsWorking ? (
+          <WaitlistCard
+            docId={docId}
+            doctorName={docInfo.name}
+            slotDateKey={selectedDateKey}
+            dateLabel={days[selectedDay]?.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}
+          />
         ) : (
           <p className="py-6 text-sm text-gray-500">
             No appointment times are available on this day. Please choose another date.

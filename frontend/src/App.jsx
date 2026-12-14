@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import './index.css';
@@ -9,18 +10,28 @@ import CommandPalette from './components/CommandPalette';
 import ScrollToTop from './components/ScrollToTop';
 import WhatsAppWidget from './components/WhatsAppWidget';
 import Home from './pages/Home';
-import Login from './pages/Login';
-import About from './pages/About';
-import Contact from './pages/Contact';
-import MyProfile from './pages/MyProfile';
-import MyAppointments from './pages/MyAppointments';
-import Appointment from './pages/Appointment';
-import Doctors from './pages/Doctors';
-import SavedDoctors from './pages/SavedDoctors';
-import HealthTools from './pages/HealthTools';
-import PatientDashboard from './pages/PatientDashboard';
-import SymptomChecker from './pages/SymptomChecker';
-import NotFound from './pages/NotFound';
+
+// Route-level code splitting: each page loads only when first visited.
+const Login = lazy(() => import('./pages/Login'));
+const About = lazy(() => import('./pages/About'));
+const Contact = lazy(() => import('./pages/Contact'));
+const MyProfile = lazy(() => import('./pages/MyProfile'));
+const MyAppointments = lazy(() => import('./pages/MyAppointments'));
+const Appointment = lazy(() => import('./pages/Appointment'));
+const Doctors = lazy(() => import('./pages/Doctors'));
+const SavedDoctors = lazy(() => import('./pages/SavedDoctors'));
+const HealthTools = lazy(() => import('./pages/HealthTools'));
+const PatientDashboard = lazy(() => import('./pages/PatientDashboard'));
+const SymptomChecker = lazy(() => import('./pages/SymptomChecker'));
+const VerifyDocument = lazy(() => import('./pages/VerifyDocument'));
+const NotFound = lazy(() => import('./pages/NotFound'));
+
+const PageLoader = () => (
+  <div className="flex min-h-[50vh] items-center justify-center" role="status" aria-live="polite">
+    <span className="h-9 w-9 animate-spin rounded-full border-4 border-gray-200 border-t-primary" />
+    <span className="sr-only">Loading page…</span>
+  </div>
+);
 
 const App = () => {
   return (
@@ -45,22 +56,26 @@ const App = () => {
       <NetworkStatusBanner />
       <AnnouncementBar />
       <main id="main-content">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/dashboard" element={<PatientDashboard />} />
-          <Route path="/doctors" element={<Doctors />} />
-          <Route path="/doctors/:speciality" element={<Doctors />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/about" element={<About />} />
-          <Route path="/contact" element={<Contact />} />
-          <Route path="/my-profile" element={<MyProfile />} />
-          <Route path="/my-appointment" element={<MyAppointments />} />
-          <Route path="/saved-doctors" element={<SavedDoctors />} />
-          <Route path="/health-tools" element={<HealthTools />} />
-          <Route path="/symptom-checker" element={<SymptomChecker />} />
-          <Route path="/appointment/:docId" element={<Appointment />} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+        <Suspense fallback={<PageLoader />}>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/dashboard" element={<PatientDashboard />} />
+            <Route path="/doctors" element={<Doctors />} />
+            <Route path="/doctors/:speciality" element={<Doctors />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/about" element={<About />} />
+            <Route path="/contact" element={<Contact />} />
+            <Route path="/my-profile" element={<MyProfile />} />
+            <Route path="/my-appointment" element={<MyAppointments />} />
+            <Route path="/saved-doctors" element={<SavedDoctors />} />
+            <Route path="/health-tools" element={<HealthTools />} />
+            <Route path="/symptom-checker" element={<SymptomChecker />} />
+            <Route path="/appointment/:docId" element={<Appointment />} />
+            <Route path="/verify" element={<VerifyDocument />} />
+            <Route path="/verify/:bookingRef" element={<VerifyDocument />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </Suspense>
       </main>
       <Footer />
       <CommandPalette />

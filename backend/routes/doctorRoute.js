@@ -18,6 +18,7 @@ import {
   sendDoctorAppointmentReminder,
   addDoctorFollowUpMessage,
 } from '../controllers/doctorController.js';
+import { getWaitlistDemand } from '../controllers/careController.js';
 import authDoctor from '../middlewares/authDoctor.js';
 import authUser from '../middlewares/userAuth.js';
 import createRateLimiter from '../middlewares/rateLimit.js';
@@ -34,6 +35,7 @@ doctorRouter.get('/get-slots/:id', getDoctorSlots);
 doctorRouter.post('/:id/hold-slot', authUser, holdDoctorSlot);
 doctorRouter.post('/:id/release-slot', authUser, releaseDoctorSlot);
 doctorRouter.get('/:id/reviews', getDoctorReviews);
+doctorRouter.get('/:id/waitlist-count', getWaitlistDemand);
 
 // Doctor portal routes
 doctorRouter.post('/login', loginLimiter, loginDoctor);

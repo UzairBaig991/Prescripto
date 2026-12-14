@@ -26,6 +26,7 @@ import {
   addUserFollowUpMessage,
   payAppointment,
 } from '../controllers/userController.js';
+import { joinWaitlist, getMyWaitlist, leaveWaitlist } from '../controllers/careController.js';
 import authUser from '../middlewares/userAuth.js';
 import upload from '../middlewares/multer.js';
 import createRateLimiter from '../middlewares/rateLimit.js';
@@ -59,5 +60,8 @@ userRouter.post('/medications', authUser, addUserMedication);
 userRouter.patch('/medications/:id/toggle-today', authUser, toggleMedicationTakenToday);
 userRouter.delete('/medications/:id', authUser, deleteUserMedication);
 userRouter.post('/pay-appointment', authUser, payAppointment);
+userRouter.get('/waitlist', authUser, getMyWaitlist);
+userRouter.post('/waitlist', authUser, joinWaitlist);
+userRouter.delete('/waitlist/:id', authUser, leaveWaitlist);
 
 export default userRouter;

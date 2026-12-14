@@ -1,4 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import MyWaitlistPanel from '../components/MyWaitlistPanel';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -351,6 +352,8 @@ const MyAppointments = () => {
           Refresh
         </button>
       </div>
+
+      <MyWaitlistPanel />
 
       {/* Status Filter Tabs & Instant Search */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">

@@ -6,6 +6,7 @@ import {
   formatAppointmentSummaryText,
   normalizeWhatsAppPhone,
 } from '../utils/whatsapp';
+import { buildVerificationUrl, formatVerificationCode } from '../utils/verification';
 
 const formatPaymentLabel = (appointment) => {
   if (appointment?.payment) return 'PAID';
@@ -234,6 +235,15 @@ const drawPaperReceiptToCanvas = (appointment, bookingRef, currencySymbol) => {
     62,
     footerY + 54
   );
+  if (appointment?.verificationCode) {
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText(
+      `Verify at ${window.location.host}/verify  ·  Ref ${bookingRef}  ·  Code ${formatVerificationCode(appointment.verificationCode)}`,
+      62,
+      footerY + 78
+    );
+  }
 
   return canvas.toDataURL('image/png');
 };
@@ -607,6 +617,19 @@ const WhatsAppConfirmationReceipt = ({
                 <p className="mt-1 font-mono text-[10px] tracking-widest text-slate-500 paper-ink-muted">
                   {bookingRef}
                 </p>
+                {appointment?.verificationCode && (
+                  <p className="mt-0.5 text-[10px] text-slate-500 paper-ink-muted">
+                    Verify code{' '}
+                    <a
+                      href={buildVerificationUrl({ ...appointment, bookingRef })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-mono font-bold tracking-widest text-slate-700 underline"
+                    >
+                      {formatVerificationCode(appointment.verificationCode)}
+                    </a>
+                  </p>
+                )}
               </div>
 
               {/* Electronic Signature Block */}

@@ -44,6 +44,11 @@ const Footer = () => {
                 Contact & Support
               </Link>
             </li>
+            <li>
+              <Link to="/verify" onClick={scrollTop} className="hover:text-primary">
+                Verify a Receipt / Rx
+              </Link>
+            </li>
           </ul>
         </div>
 

@@ -7,7 +7,7 @@ const notificationSchema = new mongoose.Schema(
     message: { type: String, required: true, trim: true, maxlength: 500 },
     type: {
       type: String,
-      enum: ['booking', 'reschedule', 'cancel', 'prescription', 'reminder', 'info'],
+      enum: ['booking', 'reschedule', 'cancel', 'prescription', 'reminder', 'waitlist', 'info'],
       default: 'info',
     },
     read: { type: Boolean, default: false },

@@ -3,6 +3,7 @@ import {
   buildPrescriptionWhatsAppUrl,
   formatPrescriptionSummaryText,
 } from '../utils/whatsapp';
+import { buildVerificationUrl, formatVerificationCode } from '../utils/verification';
 
 const DigitalPrescriptionLetter = ({
   appointment,
@@ -156,9 +157,20 @@ const DigitalPrescriptionLetter = ({
 
             {/* Doctor Electronic Signature Footer */}
             <div className="mt-6 pt-4 paper-perforation flex items-end justify-between gap-4">
-              <p className="text-[10px] text-slate-500 paper-ink-muted max-w-xs">
-                Electronically signed &amp; issued via Prescripto Healthcare. Present this digital Rx at any licensed pharmacy.
-              </p>
+              <div className="max-w-xs space-y-1">
+                <p className="text-[10px] text-slate-500 paper-ink-muted">
+                  Electronically signed &amp; issued via Prescripto Healthcare. Present this digital Rx at any licensed pharmacy.
+                </p>
+                {appointment.verificationCode && (
+                  <p className="text-[10px] text-slate-600 paper-ink-secondary">
+                    Pharmacist check: verify at{' '}
+                    <a href={buildVerificationUrl(appointment)} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
+                      {window.location.host}/verify
+                    </a>{' '}
+                    · Code <span className="font-mono font-bold tracking-widest">{formatVerificationCode(appointment.verificationCode)}</span>
+                  </p>
+                )}
+              </div>
               <div className="text-right">
                 <p
                   className="text-base italic font-serif"

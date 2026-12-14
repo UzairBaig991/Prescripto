@@ -2,6 +2,7 @@ import validator from 'validator';
 import bcrypt from 'bcrypt';
 import { signRoleToken, safeEqual } from '../utils/tokens.js';
 import { sendServerError } from '../utils/httpErrors.js';
+import { notifyWaitlistForFreedSlot } from '../utils/waitlist.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -388,6 +389,13 @@ const cancelAppointmentAdmin = async (req, res) => {
       { $pull: { [slotField]: appointment.slotTime } }
     );
 
+    notifyWaitlistForFreedSlot({
+      docId: appointment.docId,
+      slotDate: appointment.slotDate,
+      slotTime: appointment.slotTime,
+      docName: appointment.docData?.name,
+      excludeUserId: appointment.userId,
+    });
     sendAppointmentCancelledEmail(appointment, 'cancelled by clinic admin').catch(() => {});
     sendAppointmentCancelledWhatsApp(appointment, 'cancelled by clinic admin').catch(() => {});
     notificationModel

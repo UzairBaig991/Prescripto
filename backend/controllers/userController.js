@@ -2,6 +2,7 @@ import validator from 'validator';
 import bcrypt from 'bcrypt';
 import { signRoleToken } from '../utils/tokens.js';
 import { sendServerError } from '../utils/httpErrors.js';
+import { notifyWaitlistForFreedSlot, markWaitlistBooked } from '../utils/waitlist.js';
 import mongoose from 'mongoose';
 import userModel from '../models/userModel.js';
 import doctorModel from '../models/doctorModel.js';
@@ -345,6 +346,7 @@ const bookAppointment = async (req, res) => {
       })),
     ]);
 
+    markWaitlistBooked({ userId: req.userId, docId, slotDate });
     createNotification(
       req.userId,
       `Appointment Booked (${bookingRef})`,
@@ -436,6 +438,13 @@ const rescheduleAppointment = async (req, res) => {
       { $pull: { [oldSlotField]: oldSlotTime } }
     );
 
+    notifyWaitlistForFreedSlot({
+      docId: appointment.docId,
+      slotDate: oldSlotDate,
+      slotTime: oldSlotTime,
+      docName: appointment.docData?.name,
+      excludeUserId: req.userId,
+    });
     sendAppointmentRescheduledEmail(appointment, oldSlotDate, oldSlotTime).catch(() => {});
     sendAppointmentRescheduledWhatsApp(appointment, oldSlotDate, oldSlotTime).catch(() => {});
     createNotification(
@@ -489,6 +498,13 @@ const cancelAppointment = async (req, res) => {
       { $pull: { [slotField]: appointment.slotTime } }
     );
 
+    notifyWaitlistForFreedSlot({
+      docId: appointment.docId,
+      slotDate: appointment.slotDate,
+      slotTime: appointment.slotTime,
+      docName: appointment.docData?.name,
+      excludeUserId: req.userId,
+    });
     sendAppointmentCancelledEmail(appointment, 'cancelled by you').catch(() => {});
     sendAppointmentCancelledWhatsApp(appointment, 'cancelled by you').catch(() => {});
     createNotification(
