@@ -5,6 +5,9 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 ## Features
 
 ### Patient Web App (`frontend/`)
+- **Smart Waitlist**: when a doctor's day is fully booked, join a waitlist (Any time / Morning / Afternoon). The moment any patient, doctor, or admin cancels or reschedules a matching slot, everyone waiting gets an instant in-app alert with a one-click **Book now** link. Manage waitlists from **My Appointments**
+- **Tamper-Proof Document Verification (`/verify`)**: every receipt, PNG receipt export, and Digital Rx carries an 8-character verification code. Pharmacists, employers, and insurers can confirm a document is genuine without seeing any medical details (patient initials only)
+- **Verified-Visit Reviews**: only patients with a completed visit can rate a doctor, and each review shows a ✓ Verified visit badge
 - **Official White-Paper Appointment Confirmation Receipt & Digital Rx Letterhead**: Crisp printable white stationery receipts (stays crisp white paper even in Dark Mode) with Prescripto Healthcare letterhead crest, tilted green rubber-stamp seal, watermark, verification barcode, **one-click PNG Receipt Image Download**, **Print / Save PDF**, and structured 3-section **WhatsApp Confirmation Letter**
 - **Midnight Emerald & Cyber-Teal Obsidian Dark Theme**: Complete premium dark theme transformation across both Patient and Admin/Doctor portals with frosted-glass cards, emerald-cyan primary gradients, and sticky frosted-glass navigation
 - **Live Clinic Statistics Strip & Countdown Banner**: Homepage real-time clinic metrics (`GET /api/doctor/clinic-stats`) and live countdown timer in the Next Visit Banner
@@ -48,7 +51,10 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 - **Doctor Portal**: personal dashboard (earnings, visits, unique patients, average rating), appointment list with **patient blood-group & allergy alerts**, **Join Video** teleconsultation links, **WhatsApp & Email Patient Reminders**, **Complete & Issue Digital Prescription** workflow, **Weekly Schedule & Slot Duration Editor** (working days, start/end hours, 15/20/30/60 min slots), editable doctor profile, and password change
 
 ### Backend API (`backend/`)
-- Express + MongoDB (Mongoose) REST API with JWT authentication (`authUser`, `authAdmin`, `authDoctor`)
+- Express + MongoDB (Mongoose) REST API with **role-scoped JWT authentication** (`authUser`, `authAdmin`, `authDoctor`): each token carries its portal role and HS256 is pinned, so a doctor or admin token can never be used on patient routes (and vice versa)
+- **Hardened by default**: constant-time admin credential checks, rate-limited patient/doctor/admin logins, configurable CORS allowlist (`CORS_ORIGINS`), 1 MB body limit, random server-side upload filenames with a strict image MIME allowlist, and generic 500 responses that never leak internals
+- **Smart Waitlist API** (`GET/POST /api/user/waitlist`, `DELETE /api/user/waitlist/:id`, `GET /api/doctor/:id/waitlist-count`) wired into every cancellation and reschedule path
+- **Public Document Verification** (`GET /api/verify/:bookingRef?code=…`): HMAC-derived codes that can't be forged without the server secret, rate-limited and privacy-preserving
 - Recursive **NoSQL-injection & prototype-pollution request sanitizer**, security headers (`Permissions-Policy`, `X-Response-Time`), sliding-window rate limiting on auth/contact routes, and graceful MongoDB shutdown (`SIGINT`/`SIGTERM`)
 - Atomic slot booking, cancellation, and rescheduling to prevent double-booking, plus **Booking Reference Receipt Lookup (`GET /api/user/appointment-receipt/:bookingRef`)** and **Live Clinic Stats (`GET /api/doctor/clinic-stats`)**
 - Structured health & channel telemetry endpoints (`GET /health` and `GET /api/health`)
@@ -80,6 +86,12 @@ MONGODB_URI=mongodb://127.0.0.1:27017/prescripto
 JWT_SECRET=replace-with-a-long-random-secret
 ADMIN_EMAIL=admin@example.com
 ADMIN_PASSWORD=replace-with-a-strong-password
+# Browser origins allowed to call the API (blank = allow all, for local dev only)
+CORS_ORIGINS=http://localhost:5173,http://localhost:5174
+# Reverse proxies in front of the API (e.g. 1 on Render/Nginx) so rate limits see real client IPs
+TRUST_PROXY_HOPS=0
+# Optional: separate secret for document verification codes (defaults to one derived from JWT_SECRET)
+# VERIFICATION_SECRET=
 # Optional SMTP credentials (supports Gmail or custom SMTP_HOST / SMTP_PORT / SMTP_SECURE)
 EMAIL_USER=
 EMAIL_PASS=
