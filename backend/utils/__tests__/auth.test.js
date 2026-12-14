@@ -7,7 +7,10 @@ process.env.ADMIN_EMAIL = 'admin@example.com';
 process.env.ADMIN_PASSWORD = 'correct-horse-battery-staple';
 
 const { signRoleToken, verifyRoleToken, safeEqual } = await import('../tokens.js');
-const { default: authUser } = await import('../../middlewares/userAuth.js');
+const { createAuthUser } = await import('../../middlewares/userAuth.js');
+// Stub the DB lookup: the account currently has tokenVersion 0 unless overridden.
+let storedVersions = {};
+const authUser = createAuthUser({ getTokenVersion: async (id) => (id in storedVersions ? storedVersions[id] : 0) });
 const { default: authDoctor } = await import('../../middlewares/authDoctor.js');
 const { default: authAdmin } = await import('../../middlewares/authAdmin.js');
 const { default: createRateLimiter } = await import('../../middlewares/rateLimit.js');
@@ -119,4 +122,22 @@ test('rate limiter blocks after the limit and sweeps expired entries', async () 
   limiter.sweep();
   assert.equal(limiter.size(), 0);
   limiter.stop();
+});
+
+test('changing the password (tokenVersion bump) revokes older patient tokens', async () => {
+  const oldToken = signRoleToken({ id: OBJECT_ID, tv: 0 }, 'user');
+  storedVersions = { [OBJECT_ID]: 1 };
+  const rejected = await runMiddleware(authUser, { authorization: `Bearer ${oldToken}` });
+  assert.equal(rejected.passed, false);
+  assert.equal(rejected.statusCode, 401);
+
+  const fresh = signRoleToken({ id: OBJECT_ID, tv: 1 }, 'user');
+  assert.equal((await runMiddleware(authUser, { authorization: `Bearer ${fresh}` })).passed, true);
+  storedVersions = {};
+});
+
+test('tokens for deleted accounts are rejected', async () => {
+  const noAccount = createAuthUser({ getTokenVersion: async () => null });
+  const token = signRoleToken({ id: OBJECT_ID, tv: 0 }, 'user');
+  assert.equal((await runMiddleware(noAccount, { authorization: `Bearer ${token}` })).passed, false);
 });

@@ -91,6 +91,37 @@ const AppContextProvider = (props) => {
     getDoctorsData();
   }, [getDoctorsData, token]);
 
+  // If the server rejects our session (expired, or revoked by a password change
+  // on another device), sign out once with a clear message instead of failing silently.
+  useEffect(() => {
+    if (!token) return undefined;
+    const interceptor = axios.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        const sentToken = String(error.config?.headers?.Authorization || '').replace(/^Bearer\s+/, '');
+        if (error.response?.status === 401 && sentToken && sentToken === token) {
+          setToken(null);
+          setUserProfile(null);
+          setFavorites([]);
+          toast.info(error.response?.data?.message || 'Your session has ended. Please sign in again.', {
+            toastId: 'session-ended',
+          });
+        }
+        return Promise.reject(error);
+      }
+    );
+    return () => axios.interceptors.response.eject(interceptor);
+  }, [token]);
+
+  // Keep every open tab in sync when the user signs in or out elsewhere.
+  useEffect(() => {
+    const handleStorage = (event) => {
+      if (event.key === 'token') setToken(event.newValue || null);
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
   useEffect(() => {
     const handleFocus = () => getDoctorsData();
     const handleVisibility = () => {

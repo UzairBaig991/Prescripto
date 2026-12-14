@@ -16,6 +16,8 @@ const appointmentSchema = new mongoose.Schema({
   isCompleted: { type: Boolean, default: false },
   consultationType: { type: String, enum: ["in-person", "video"], default: "in-person" },
   meetingLink: { type: String, default: "" },
+  // Set when the automatic 24-hour reminder is claimed/sent (reset on reschedule).
+  reminderSentAt: { type: Date, default: null },
   reason: { type: String, default: "", maxlength: 500 },
   triageScore: { type: Number, default: 0, min: 0, max: 100 },
   priorityLevel: { type: String, enum: ["routine", "priority", "urgent"], default: "routine" },

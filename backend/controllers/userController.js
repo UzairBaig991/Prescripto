@@ -2,6 +2,7 @@ import validator from 'validator';
 import bcrypt from 'bcrypt';
 import { signRoleToken } from '../utils/tokens.js';
 import { sendServerError } from '../utils/httpErrors.js';
+import { validateNewPassword } from '../utils/passwordReset.js';
 import { notifyWaitlistForFreedSlot, markWaitlistBooked } from '../utils/waitlist.js';
 import mongoose from 'mongoose';
 import userModel from '../models/userModel.js';
@@ -21,6 +22,7 @@ import {
   sendAppointmentRescheduledEmail,
   sendAppointmentCancelledEmail,
   sendContactReceivedEmail,
+  sendPasswordChangedEmail,
 } from '../utils/emailConfig.js';
 import {
   sendAppointmentConfirmationWhatsApp,
@@ -51,8 +53,9 @@ const registerUser = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Please enter a valid email' });
     }
 
-    if (password.length < 8) {
-      return res.status(400).json({ success: false, message: 'Password must be at least 8 characters' });
+    const passwordProblem = validateNewPassword(password, { email: normalizedEmail, name });
+    if (passwordProblem) {
+      return res.status(400).json({ success: false, message: passwordProblem });
     }
 
     const existingUser = await userModel.findOne({ email: normalizedEmail });
@@ -70,7 +73,7 @@ const registerUser = async (req, res) => {
     });
     const user = await newUser.save();
 
-    const token = signRoleToken({ id: String(user._id) }, 'user');
+    const token = signRoleToken({ id: String(user._id), tv: user.tokenVersion || 0 }, 'user');
     sendPatientWelcomeEmail(user.email, user.name).catch(() => {});
     createNotification(
       user._id,
@@ -103,7 +106,7 @@ const loginUser = async (req, res) => {
       return res.status(401).json({ success: false, message: 'Invalid email or password' });
     }
 
-    const token = signRoleToken({ id: String(user._id) }, 'user');
+    const token = signRoleToken({ id: String(user._id), tv: user.tokenVersion || 0 }, 'user');
     res.json({ success: true, token });
   } catch (error) {
     console.error('Error in loginUser:', error.message);
@@ -424,6 +427,7 @@ const rescheduleAppointment = async (req, res) => {
     const oldSlotTime = appointment.slotTime;
     appointment.slotDate = slotDate;
     appointment.slotTime = slotTime;
+    appointment.reminderSentAt = null;
 
     try {
       await appointment.save();
@@ -639,25 +643,37 @@ const changeUserPassword = async (req, res) => {
     if (!currentPassword || !newPassword) {
       return res.status(400).json({ success: false, message: 'Current and new password are required' });
     }
-    if (newPassword.length < 8) {
-      return res.status(400).json({ success: false, message: 'New password must be at least 8 characters' });
-    }
-
     const user = await userModel.findById(req.userId);
     if (!user) {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
+    const passwordProblem = validateNewPassword(newPassword, { email: user.email, name: user.name });
+    if (passwordProblem) {
+      return res.status(400).json({ success: false, message: passwordProblem });
+    }
+
     const isMatch = await bcrypt.compare(currentPassword, user.password);
     if (!isMatch) {
-      return res.status(401).json({ success: false, message: 'Current password is incorrect' });
+      return res.status(400).json({ success: false, message: 'Current password is incorrect' });
+    }
+
+    if (await bcrypt.compare(newPassword, user.password)) {
+      return res.status(400).json({ success: false, message: 'Choose a password different from your current one' });
     }
 
     const salt = await bcrypt.genSalt(10);
     user.password = await bcrypt.hash(newPassword, salt);
+    // Revoke every other session; this device receives a fresh token below.
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save();
 
-    res.json({ success: true, message: 'Password updated successfully' });
+    sendPasswordChangedEmail(user.email, user.name).catch(() => {});
+    res.json({
+      success: true,
+      message: 'Password updated. Other devices have been signed out.',
+      token: signRoleToken({ id: String(user._id), tv: user.tokenVersion }, 'user'),
+    });
   } catch (error) {
     console.error('Error in changeUserPassword:', error.message);
     sendServerError(res, error);

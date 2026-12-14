@@ -5,6 +5,10 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 ## Features
 
 ### Patient Web App (`frontend/`)
+- **Forgot / Reset Password by Email**: secure single-use reset links (30-minute expiry, only a hash stored, token scrubbed from the address bar) that sign you straight back in
+- **Live Password Strength Meter & Shared Rules**: same checks on sign-up, password change and reset (8+ chars, a letter and a number, not your name/email, not a common password)
+- **Session Security**: changing or resetting your password signs out every other device; **Sign out of all other devices** button in My Profile; expired sessions sign out gracefully with a clear message, and sign-in state stays in sync across browser tabs
+- **Automatic 24-Hour Appointment Reminders**: in-app notification + email the day before each visit, with no staff action needed
 - **Smart Waitlist**: when a doctor's day is fully booked, join a waitlist (Any time / Morning / Afternoon). The moment any patient, doctor, or admin cancels or reschedules a matching slot, everyone waiting gets an instant in-app alert with a one-click **Book now** link. Manage waitlists from **My Appointments**
 - **Tamper-Proof Document Verification (`/verify`)**: every receipt, PNG receipt export, and Digital Rx carries an 8-character verification code. Pharmacists, employers, and insurers can confirm a document is genuine without seeing any medical details (patient initials only)
 - **Verified-Visit Reviews**: only patients with a completed visit can rate a doctor, and each review shows a ✓ Verified visit badge
@@ -54,6 +58,10 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 - Express + MongoDB (Mongoose) REST API with **role-scoped JWT authentication** (`authUser`, `authAdmin`, `authDoctor`): each token carries its portal role and HS256 is pinned, so a doctor or admin token can never be used on patient routes (and vice versa)
 - **Hardened by default**: constant-time admin credential checks, rate-limited patient/doctor/admin logins, configurable CORS allowlist (`CORS_ORIGINS`), 1 MB body limit, random server-side upload filenames with a strict image MIME allowlist, and generic 500 responses that never leak internals
 - **Smart Waitlist API** (`GET/POST /api/user/waitlist`, `DELETE /api/user/waitlist/:id`, `GET /api/doctor/:id/waitlist-count`) wired into every cancellation and reschedule path
+- **Account security API**: `POST /api/user/forgot-password`, `POST /api/user/reset-password` (rate-limited, no account enumeration), `POST /api/user/logout-all`; per-account `tokenVersion` revokes old sessions on password change/reset
+- **Automatic reminder scheduler**: runs every 15 minutes, claims each reminder atomically (no duplicates across restarts or multiple instances), skips just-booked visits, and re-arms on reschedule (`REMINDERS_ENABLED`, `TZ`)
+- **Safe doctor removal**: deleting a doctor cancels their upcoming visits, notifies each patient (in-app + email) and closes their waitlists
+- **Slot-hold privacy**: the public availability endpoint never exposes other patients' account IDs
 - **Public Document Verification** (`GET /api/verify/:bookingRef?code=…`): HMAC-derived codes that can't be forged without the server secret, rate-limited and privacy-preserving
 - Recursive **NoSQL-injection & prototype-pollution request sanitizer**, security headers (`Permissions-Policy`, `X-Response-Time`), sliding-window rate limiting on auth/contact routes, and graceful MongoDB shutdown (`SIGINT`/`SIGTERM`)
 - Atomic slot booking, cancellation, and rescheduling to prevent double-booking, plus **Booking Reference Receipt Lookup (`GET /api/user/appointment-receipt/:bookingRef`)** and **Live Clinic Stats (`GET /api/doctor/clinic-stats`)**
@@ -90,6 +98,10 @@ ADMIN_PASSWORD=replace-with-a-strong-password
 CORS_ORIGINS=http://localhost:5173,http://localhost:5174
 # Reverse proxies in front of the API (e.g. 1 on Render/Nginx) so rate limits see real client IPs
 TRUST_PROXY_HOPS=0
+# Patient app URL used in emailed links, automatic reminders, and clinic timezone
+PATIENT_APP_URL=http://localhost:5173
+REMINDERS_ENABLED=true
+TZ=Asia/Karachi
 # Optional: separate secret for document verification codes (defaults to one derived from JWT_SECRET)
 # VERIFICATION_SECRET=
 # Optional SMTP credentials (supports Gmail or custom SMTP_HOST / SMTP_PORT / SMTP_SECURE)

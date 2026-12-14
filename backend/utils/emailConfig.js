@@ -253,6 +253,32 @@ const sendAppointmentReminderEmail = async (appointment) => {
   });
 };
 
+const sendPasswordResetEmail = async (userEmail, userName, resetUrl, expiresInMinutes) =>
+  sendEmail({
+    to: userEmail,
+    subject: 'Reset your Prescripto password',
+    title: 'Password Reset Request',
+    bodyHtml: `
+      <p>Hello <strong>${escapeHtml(userName)}</strong>,</p>
+      <p>We received a request to reset the password for your Prescripto account. Use the button below to choose a new password. The link expires in <strong>${escapeHtml(expiresInMinutes)} minutes</strong> and can be used once.</p>
+      <p style="margin:24px 0;"><a href="${escapeHtml(resetUrl)}" style="background:#5f6fff;color:#ffffff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:600;">Reset my password</a></p>
+      <p style="font-size:12px;color:#64748b;">If the button doesn't work, copy this link into your browser:<br/>${escapeHtml(resetUrl)}</p>
+      <p style="font-size:12px;color:#64748b;">Didn't ask for this? You can safely ignore this email; your password won't change.</p>
+    `,
+  });
+
+const sendPasswordChangedEmail = async (userEmail, userName) =>
+  sendEmail({
+    to: userEmail,
+    subject: 'Your Prescripto password was changed',
+    title: 'Password Changed',
+    bodyHtml: `
+      <p>Hello <strong>${escapeHtml(userName)}</strong>,</p>
+      <p>The password for your Prescripto account was just changed, and all other signed-in devices were signed out.</p>
+      <p>If this wasn't you, reset your password immediately using <strong>Forgot password?</strong> on the sign-in page and contact our support team.</p>
+    `,
+  });
+
 const sendContactReceivedEmail = async ({ name, email, subject }) =>
   sendEmail({
     to: email,
@@ -277,4 +303,6 @@ export {
   sendPrescriptionEmail,
   sendAppointmentReminderEmail,
   sendContactReceivedEmail,
+  sendPasswordResetEmail,
+  sendPasswordChangedEmail,
 };

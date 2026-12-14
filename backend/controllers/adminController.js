@@ -3,6 +3,7 @@ import bcrypt from 'bcrypt';
 import { signRoleToken, safeEqual } from '../utils/tokens.js';
 import { sendServerError } from '../utils/httpErrors.js';
 import { notifyWaitlistForFreedSlot } from '../utils/waitlist.js';
+import waitlistModel from '../models/waitlistModel.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -155,7 +156,38 @@ const deleteDoctor = async (req, res) => {
     }
 
     await doctorModel.findByIdAndDelete(id);
-    res.json({ success: true, message: 'Doctor deleted successfully' });
+
+    // Don't leave patients with "upcoming" visits for a doctor who no longer exists.
+    const upcoming = await appointmentModel.find({ docId: String(id), cancelled: false, isCompleted: false });
+    if (upcoming.length > 0) {
+      await appointmentModel.updateMany(
+        { _id: { $in: upcoming.map((appt) => appt._id) } },
+        { cancelled: true }
+      );
+      await notificationModel
+        .insertMany(
+          upcoming.map((appt) => ({
+            userId: String(appt.userId),
+            title: 'Appointment Cancelled by Clinic',
+            message: `${doctor.name} is no longer available at Prescripto, so your ${appt.slotDate} (${appt.slotTime}) visit was cancelled. Please book with another specialist.`,
+            type: 'cancel',
+          }))
+        )
+        .catch(() => {});
+      for (const appt of upcoming) {
+        sendAppointmentCancelledEmail(appt, 'cancelled by the clinic (doctor no longer available)').catch(() => {});
+      }
+    }
+    await waitlistModel.updateMany({ docId: String(id), status: { $in: ['active', 'notified'] } }, { status: 'left' });
+
+    res.json({
+      success: true,
+      message:
+        upcoming.length > 0
+          ? `Doctor deleted. ${upcoming.length} upcoming appointment(s) were cancelled and the patients notified.`
+          : 'Doctor deleted successfully',
+      cancelledAppointments: upcoming.length,
+    });
   } catch (error) {
     console.error('Error in deleteDoctor:', error.message);
     sendServerError(res, error);

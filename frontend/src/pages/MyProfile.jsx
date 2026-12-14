@@ -1,10 +1,12 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { AppContext } from '../Context/AppContext';
 import getAssetUrl from '../utils/imageUrl';
 import { assets } from '../assets/assets_frontend/assets';
+import PasswordStrength from '../components/PasswordStrength';
+import { passwordProblem } from '../utils/password';
 
 const emptyAddress = { line1: '', line2: '' };
 const emptyEmergency = { name: '', phone: '' };
@@ -23,6 +25,7 @@ const MyProfile = () => {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [changingPassword, setChangingPassword] = useState(false);
+  const [signingOutAll, setSigningOutAll] = useState(false);
 
   const hydrateForm = (profile) => ({
     name: profile.name || '',
@@ -157,8 +160,9 @@ const MyProfile = () => {
 
   const handlePasswordChange = async (event) => {
     event.preventDefault();
-    if (newPassword.length < 8) {
-      toast.error('New password must be at least 8 characters.');
+    const problem = passwordProblem(newPassword, { email: userData?.email, name: userData?.name });
+    if (problem) {
+      toast.error(problem);
       return;
     }
     setChangingPassword(true);
@@ -169,7 +173,9 @@ const MyProfile = () => {
         { headers: { Authorization: `Bearer ${token}` } }
       );
       if (data.success) {
-        toast.success('Password updated successfully.');
+        // The server revoked every other session and issued a fresh token for this device.
+        if (data.token) setToken(data.token);
+        toast.success(data.message || 'Password updated successfully.');
         setCurrentPassword('');
         setNewPassword('');
       } else {
@@ -179,6 +185,26 @@ const MyProfile = () => {
       toast.error(error.response?.data?.message || 'Unable to change password.');
     } finally {
       setChangingPassword(false);
+    }
+  };
+
+  const handleSignOutEverywhere = async () => {
+    if (!window.confirm('Sign out of Prescripto on every other phone, tablet and computer?')) return;
+    setSigningOutAll(true);
+    try {
+      const { data } = await axios.post(
+        `${backendUrl}/api/user/logout-all`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (data.success) {
+        setToken(data.token);
+        toast.success(data.message);
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Unable to sign out other devices.');
+    } finally {
+      setSigningOutAll(false);
     }
   };
 
@@ -482,7 +508,12 @@ const MyProfile = () => {
       <form onSubmit={handlePasswordChange} className="rounded-xl border bg-white p-5 space-y-4">
         <div>
           <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">Account Security</h2>
-          <p className="mt-1 text-xs text-gray-500">Update your password regularly to keep your health records safe.</p>
+          <p className="mt-1 text-xs text-gray-500">
+            Changing your password signs you out everywhere else. Forgot it?{' '}
+            <Link to="/forgot-password" state={{ email: userData?.email }} className="text-primary hover:underline">
+              Reset by email
+            </Link>
+          </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 text-sm">
           <label className="text-gray-600">
@@ -490,20 +521,29 @@ const MyProfile = () => {
             <input
               type="password"
               required
+              autoComplete="current-password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               className="mt-1 w-full rounded border px-3 py-2 text-gray-900"
             />
           </label>
           <label className="text-gray-600">
-            New password (min 8 chars)
+            New password
             <input
               type="password"
               required
               minLength={8}
+              autoComplete="new-password"
+              aria-describedby="profile-password-strength"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               className="mt-1 w-full rounded border px-3 py-2 text-gray-900"
+            />
+            <PasswordStrength
+              id="profile-password-strength"
+              password={newPassword}
+              email={userData?.email}
+              name={userData?.name}
             />
           </label>
         </div>
@@ -514,6 +554,17 @@ const MyProfile = () => {
         >
           {changingPassword ? 'Updating…' : 'Update password'}
         </button>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+          <p className="text-xs text-gray-500">Lost a phone or used a shared computer? End all other sessions.</p>
+          <button
+            type="button"
+            onClick={handleSignOutEverywhere}
+            disabled={signingOutAll}
+            className="rounded-full border border-red-200 px-4 py-2 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-60"
+          >
+            {signingOutAll ? 'Signing out…' : 'Sign out of all other devices'}
+          </button>
+        </div>
       </form>
     </div>
   );

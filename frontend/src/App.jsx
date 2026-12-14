@@ -24,6 +24,8 @@ const HealthTools = lazy(() => import('./pages/HealthTools'));
 const PatientDashboard = lazy(() => import('./pages/PatientDashboard'));
 const SymptomChecker = lazy(() => import('./pages/SymptomChecker'));
 const VerifyDocument = lazy(() => import('./pages/VerifyDocument'));
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 const PageLoader = () => (
@@ -63,6 +65,8 @@ const App = () => {
             <Route path="/doctors" element={<Doctors />} />
             <Route path="/doctors/:speciality" element={<Doctors />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/about" element={<About />} />
             <Route path="/contact" element={<Contact />} />
             <Route path="/my-profile" element={<MyProfile />} />

@@ -11,6 +11,7 @@ import userRouter from './routes/userRoute.js';
 import sanitizeRequest from './middlewares/sanitize.js';
 import createRateLimiter from './middlewares/rateLimit.js';
 import { verifyDocument } from './controllers/careController.js';
+import { startReminderScheduler } from './utils/reminderScheduler.js';
 import { getWhatsAppProviderMode } from './utils/whatsappConfig.js';
 
 const app = express();
@@ -161,9 +162,11 @@ const startServer = async () => {
   const port = validateServerConfig();
   await connectDB();
   const server = app.listen(port, () => console.log(`Server started on port ${port}`));
+  const stopReminders = startReminderScheduler();
 
   const shutdown = async (signal) => {
     console.log(`${signal} received. Closing server and database connection…`);
+    stopReminders();
     server.close(async () => {
       await mongoose.connection.close();
       process.exit(0);

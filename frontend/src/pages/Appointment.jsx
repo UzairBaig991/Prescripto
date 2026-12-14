@@ -78,6 +78,11 @@ const Appointment = () => {
     []
   );
   const selectedDateKey = days[selectedDay] ? formatDateKey(days[selectedDay]) : '';
+  // Sending the token lets the server tell us which slot holds are our own.
+  const slotRequestConfig = useMemo(
+    () => (token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+    [token]
+  );
 
   useEffect(() => {
     if (!docInfo) return;
@@ -85,7 +90,7 @@ const Appointment = () => {
     let active = true;
     setSlotsLoading(true);
     Promise.all([
-      axios.get(`${backendUrl}/api/doctor/get-slots/${docId}`),
+      axios.get(`${backendUrl}/api/doctor/get-slots/${docId}`, slotRequestConfig),
       axios.get(`${backendUrl}/api/doctor/${docId}/reviews`),
     ])
       .then(([slotsRes, reviewsRes]) => {
@@ -115,14 +120,14 @@ const Appointment = () => {
     return () => {
       active = false;
     };
-  }, [backendUrl, docId, docInfo]);
+  }, [backendUrl, docId, docInfo, slotRequestConfig]);
 
   // Live schedule sync polling every 15s to prevent stale availability
   useEffect(() => {
     if (!docInfo) return;
     const syncSlots = () => {
       axios
-        .get(`${backendUrl}/api/doctor/get-slots/${docId}`)
+        .get(`${backendUrl}/api/doctor/get-slots/${docId}`, slotRequestConfig)
         .then(({ data }) => {
           if (data.success) {
             setBookedSlots(data.slots_booked || {});
@@ -137,7 +142,7 @@ const Appointment = () => {
       clearInterval(interval);
       window.removeEventListener('focus', syncSlots);
     };
-  }, [backendUrl, docId, docInfo]);
+  }, [backendUrl, docId, docInfo, slotRequestConfig]);
 
   const handleSelectTime = async (time) => {
     setSelectedTime(time);
@@ -171,7 +176,7 @@ const Appointment = () => {
     const now = new Date();
     const booked = bookedSlots[selectedDateKey] || [];
     const lockedByOthers = (lockedSlots[selectedDateKey] || [])
-      .filter((lock) => lock.userId !== String(userProfile?._id || ''))
+      .filter((lock) => !lock.heldByYou)
       .map((lock) => lock.slotTime);
     const startMin = (doctorSchedule.startHour ?? 10) * 60;
     const endMin = (doctorSchedule.endHour ?? 17) * 60;
@@ -189,7 +194,7 @@ const Appointment = () => {
       }
     }
     return generated;
-  }, [bookedSlots, days, doctorSchedule, lockedSlots, selectedDateKey, selectedDay, selectedDayIsWorking, userProfile?._id]);
+  }, [bookedSlots, days, doctorSchedule, lockedSlots, selectedDateKey, selectedDay, selectedDayIsWorking]);
 
   const handleBooking = async () => {
     if (!token) {

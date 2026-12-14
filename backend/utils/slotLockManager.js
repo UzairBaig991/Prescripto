@@ -49,7 +49,11 @@ export const isSlotLockedByOther = (docId, slotDate, slotTime, userId) => {
   return Boolean(existing && existing.userId !== String(userId));
 };
 
-export const getActiveLocksForDoctor = (docId) => {
+/**
+ * Active holds for a doctor, safe to return from a public endpoint: other
+ * patients' IDs are never exposed, only whether a hold belongs to the viewer.
+ */
+export const getActiveLocksForDoctor = (docId, viewerUserId = '') => {
   const now = Date.now();
   pruneExpiredLocks(now);
   const result = {};
@@ -58,7 +62,11 @@ export const getActiveLocksForDoctor = (docId) => {
     if (key.startsWith(prefix)) {
       const [, slotDate, slotTime] = key.split('|');
       if (!result[slotDate]) result[slotDate] = [];
-      result[slotDate].push({ slotTime, expiresAt: lock.expiresAt, userId: lock.userId });
+      result[slotDate].push({
+        slotTime,
+        expiresAt: lock.expiresAt,
+        heldByYou: Boolean(viewerUserId) && lock.userId === String(viewerUserId),
+      });
     }
   }
   return result;

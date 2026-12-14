@@ -350,7 +350,11 @@ const DoctorsList = () => {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white p-6 rounded-xl shadow-lg max-w-sm w-full">
             <h3 className="text-lg font-semibold mb-2">Confirm Deletion</h3>
-            <p className="text-gray-600 text-sm mb-6">Are you sure you want to delete this doctor?</p>
+            <p className="text-gray-600 text-sm mb-2">Are you sure you want to delete this doctor?</p>
+            <p className="mb-6 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              Their upcoming appointments will be cancelled and each patient notified. This can&apos;t be undone.
+              To pause bookings instead, untick <strong>Available for Booking</strong>.
+            </p>
             <div className="flex justify-end gap-2">
               <button
                 type="button"

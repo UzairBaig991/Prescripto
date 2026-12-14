@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt';
 import { signRoleToken } from '../utils/tokens.js';
 import { sendServerError } from '../utils/httpErrors.js';
+import { verifyRoleToken } from '../utils/tokens.js';
 import { notifyWaitlistForFreedSlot } from '../utils/waitlist.js';
 import mongoose from 'mongoose';
 import doctorModel from '../models/doctorModel.js';
@@ -33,6 +34,14 @@ const doctorList = async (req, res) => {
   }
 };
 
+// Optional, best-effort identification of a signed-in patient on public routes.
+const viewerIdFromRequest = (req) => {
+  const header = String(req.headers.authorization || '');
+  if (!header.startsWith('Bearer ')) return '';
+  const decoded = verifyRoleToken(header.slice(7).trim(), 'user');
+  return decoded ? String(decoded.id) : '';
+};
+
 // Public API to get a doctor's booked slots
 const getDoctorSlots = async (req, res) => {
   try {
@@ -47,7 +56,7 @@ const getDoctorSlots = async (req, res) => {
     res.json({
       success: true,
       slots_booked: doctor.slots_booked || {},
-      locked_slots: getActiveLocksForDoctor(id),
+      locked_slots: getActiveLocksForDoctor(id, viewerIdFromRequest(req)),
       schedule: normalizeSchedule(doctor.schedule),
       serverTime: Date.now(),
     });
