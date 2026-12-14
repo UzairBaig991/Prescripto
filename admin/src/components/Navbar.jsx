@@ -8,12 +8,24 @@ const Navbar = () => {
   const { aToken, setAToken } = useContext(AdminContext);
   const { dToken, setDToken } = useContext(DoctorContext);
   const navigate = useNavigate();
-  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('prescripto-admin-theme') === 'dark');
+  // index.html applies the saved or system theme before React mounts; start from that.
+  const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
-    localStorage.setItem('prescripto-admin-theme', darkMode ? 'dark' : 'light');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', darkMode ? '#0a0d18' : '#5f6FFF');
   }, [darkMode]);
+
+  const toggleTheme = () => {
+    const root = document.documentElement;
+    root.classList.add('theme-transition');
+    window.setTimeout(() => root.classList.remove('theme-transition'), 350);
+    setDarkMode((prev) => {
+      const next = !prev;
+      localStorage.setItem('prescripto-admin-theme', next ? 'dark' : 'light');
+      return next;
+    });
+  };
 
   const logout = () => {
     navigate('/');
@@ -43,16 +55,25 @@ const Navbar = () => {
       <div className="flex items-center gap-3">
         <button
           type="button"
-          onClick={() => setDarkMode((prev) => !prev)}
-          aria-label={darkMode ? 'Switch to Clinical Light theme' : 'Switch to Midnight Emerald theme'}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
-            darkMode
-              ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
-              : 'border-gray-300 bg-white text-gray-600 hover:border-primary hover:text-primary'
-          }`}
+          role="switch"
+          aria-checked={darkMode}
+          onClick={toggleTheme}
+          aria-label="Dark mode"
+          title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+          className="theme-switch"
         >
-          <span>{darkMode ? '☀' : '☾'}</span>
-          <span className="hidden sm:inline">{darkMode ? 'Light' : 'Midnight'}</span>
+          <span className="theme-switch__icon theme-switch__icon--sun" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+            </svg>
+          </span>
+          <span className="theme-switch__icon theme-switch__icon--moon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+            </svg>
+          </span>
+          <span className="theme-switch__thumb" aria-hidden="true" />
         </button>
         <button
           type="button"

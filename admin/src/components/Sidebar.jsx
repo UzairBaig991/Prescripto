@@ -34,7 +34,7 @@ const Sidebar = () => {
             <p className="hidden md:block">Doctors List</p>
           </NavLink>
           <NavLink className={linkClass} to="/patients">
-            <img src={assets.patients_icon || assets.people_icon} alt="" className="w-6 h-6" />
+            <img src={assets.patients_icon || assets.people_icon} alt="" className="w-6 h-6 rounded-md" data-color-icon />
             <p className="hidden md:block">Patients</p>
           </NavLink>
           <NavLink className={linkClass} to="/messages">

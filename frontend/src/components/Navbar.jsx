@@ -13,13 +13,25 @@ const Navbar = () => {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState([]);
-  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('prescripto-theme') === 'dark');
+  // index.html applies the saved or system theme before React mounts; start from that.
+  const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
   const notifRef = useRef(null);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
-    localStorage.setItem('prescripto-theme', darkMode ? 'dark' : 'light');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', darkMode ? '#0a0d18' : '#5f6FFF');
   }, [darkMode]);
+
+  const toggleTheme = () => {
+    const root = document.documentElement;
+    root.classList.add('theme-transition');
+    window.setTimeout(() => root.classList.remove('theme-transition'), 350);
+    setDarkMode((prev) => {
+      const next = !prev;
+      localStorage.setItem('prescripto-theme', next ? 'dark' : 'light');
+      return next;
+    });
+  };
 
   const avatarUrl = getAssetUrl(userProfile?.image, backendUrl) || assets.profile_pic;
   const unreadCount = notifications.filter((n) => !n.read).length;
@@ -84,8 +96,8 @@ const Navbar = () => {
 
   return (
     <div className="sticky top-0 z-30 flex items-center justify-between text-sm py-3.5 mb-5 border-b border-b-gray-300 bg-white/95 backdrop-blur-md px-2 -mx-2 rounded-b-xl">
-      <img onClick={() => navigate('/')} className="w-44 cursor-pointer" src={assets.logo} alt="Prescripto Logo" />
-      <ul className="hidden md:flex items-start gap-5 font-medium">
+      <img onClick={() => navigate('/')} className="w-28 sm:w-36 xl:w-44 shrink-0 cursor-pointer" src={assets.logo} alt="Prescripto Logo" />
+      <ul className="hidden xl:flex items-start gap-4 xl:gap-6 mx-4 font-medium whitespace-nowrap">
         <NavLink to="/">
           <li className="py-1">HOME</li>
           <hr className="border-none outline-none h-0.5 bg-primary w-3/5 m-auto hidden" />
@@ -112,29 +124,37 @@ const Navbar = () => {
         </NavLink>
       </ul>
 
-      <div className="flex items-center gap-3">
+      <div className="flex shrink-0 items-center gap-2 sm:gap-3">
         <button
           type="button"
           onClick={() => window.dispatchEvent(new Event('prescripto:open-command'))}
           title="Quick Search (Ctrl + K)"
-          className="hidden lg:inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-500 hover:border-primary hover:text-primary transition"
+          className="hidden 2xl:inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-500 hover:border-primary hover:text-primary transition"
         >
           <span>Search…</span>
           <kbd className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-500">Ctrl K</kbd>
         </button>
         <button
           type="button"
-          onClick={() => setDarkMode((prev) => !prev)}
-          aria-label={darkMode ? 'Switch to Clinical Light theme' : 'Switch to Midnight Emerald theme'}
-          title={darkMode ? 'Switch to Clinical Light theme' : 'Switch to Midnight Emerald theme'}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
-            darkMode
-              ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
-              : 'border-gray-200 bg-white text-gray-600 hover:border-primary hover:text-primary'
-          }`}
+          role="switch"
+          aria-checked={darkMode}
+          onClick={toggleTheme}
+          aria-label="Dark mode"
+          title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+          className="theme-switch"
         >
-          <span>{darkMode ? '☀' : '☾'}</span>
-          <span className="hidden sm:inline">{darkMode ? 'Light' : 'Midnight'}</span>
+          <span className="theme-switch__icon theme-switch__icon--sun" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+            </svg>
+          </span>
+          <span className="theme-switch__icon theme-switch__icon--moon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+            </svg>
+          </span>
+          <span className="theme-switch__thumb" aria-hidden="true" />
         </button>
         {token && (
           <div ref={notifRef} className="relative">
@@ -283,19 +303,19 @@ const Navbar = () => {
           <button
             type="button"
             onClick={() => navigate('/login')}
-            className="bg-primary text-white px-8 py-3 rounded-full font-light"
+            className="whitespace-nowrap bg-primary text-white px-3.5 sm:px-6 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-medium"
           >
             Create account
           </button>
         )}
 
-        <img onClick={() => setShowMenu(true)} className="w-6 md:hidden cursor-pointer" src={assets.menu_icon} alt="Menu" />
+        <img onClick={() => setShowMenu(true)} className="w-6 shrink-0 xl:hidden cursor-pointer" src={assets.menu_icon} alt="Menu" />
 
         {/* Mobile Menu */}
         <div
           className={`${
             showMenu ? 'fixed w-full' : 'h-0 w-0'
-          } md:hidden right-0 top-0 bottom-0 z-20 overflow-hidden bg-white transition-all`}
+          } xl:hidden right-0 top-0 bottom-0 z-20 overflow-hidden bg-white transition-all`}
         >
           <div className="flex items-center justify-between px-5 py-6">
             <img className="w-36" src={assets.logo} alt="Prescripto" />

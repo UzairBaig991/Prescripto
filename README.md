@@ -9,7 +9,7 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 - **Tamper-Proof Document Verification (`/verify`)**: every receipt, PNG receipt export, and Digital Rx carries an 8-character verification code. Pharmacists, employers, and insurers can confirm a document is genuine without seeing any medical details (patient initials only)
 - **Verified-Visit Reviews**: only patients with a completed visit can rate a doctor, and each review shows a ✓ Verified visit badge
 - **Official White-Paper Appointment Confirmation Receipt & Digital Rx Letterhead**: Crisp printable white stationery receipts (stays crisp white paper even in Dark Mode) with Prescripto Healthcare letterhead crest, tilted green rubber-stamp seal, watermark, verification barcode, **one-click PNG Receipt Image Download**, **Print / Save PDF**, and structured 3-section **WhatsApp Confirmation Letter**
-- **Midnight Emerald & Cyber-Teal Obsidian Dark Theme**: Complete premium dark theme transformation across both Patient and Admin/Doctor portals with frosted-glass cards, emerald-cyan primary gradients, and sticky frosted-glass navigation
+- **Midnight Indigo Dark Theme**: a calm, high-contrast dark mode across the Patient and Admin/Doctor portals: deep ink-navy surfaces, the brand indigo softened for night viewing, readable jewel-tone status colours on every badge and card, a soft aurora backdrop, and frosted-glass hero buttons. Follows your device's light/dark setting on first visit, applies before the page paints (no white flash), cross-fades when switched (respecting reduced-motion), and keeps receipts and prescriptions as crisp white paper
 - **Live Clinic Statistics Strip & Countdown Banner**: Homepage real-time clinic metrics (`GET /api/doctor/clinic-stats`) and live countdown timer in the Next Visit Banner
 - **Karvonen Target Heart Rate Zone Calculator**: Added alongside BMI, Daily Hydration, BP Reference Guide, and persisted MongoDB Vitals Log with SVG Trend Chart
 - **Accessibility & Offline Resilience**: Keyboard-accessible Skip-to-Content link, floating Scroll-to-Top button, Web Share API Doctor Profile sharing, instant Booking Ref search, and automatic Offline Network Status banner
@@ -29,7 +29,7 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 - **Saved / Favorite Doctors** bookmarking with a dedicated `/saved-doctors` page
 - Appointment booking with **In-Clinic vs Video Teleconsultation** mode (auto-generated Jitsi video room link), live 7-day dynamic slot availability based on each doctor's custom schedule, optional **reason / symptoms** note, and **one-click WhatsApp booking confirmation**
 - **Persisted Health & Vitals Log** (`/health-tools`): log Blood Pressure, Heart Rate, Blood Sugar, and Weight in MongoDB alongside BMI & Daily Hydration calculators and a BP reference guide
-- **Light / Dark Theme Toggle** persisted in `localStorage`
+- **Sun / Moon Theme Switch** (accessible `role="switch"`, keyboard focus ring) with the choice remembered in `localStorage`; responsive navbar switches to the slide-out menu below 1280 px so links never wrap
 - **In-App Notifications Center** (bell dropdown in navbar with unread badge and mark-all-read for bookings, reschedules, cancellations, reminders, and issued prescriptions)
 - Full **Appointment History** with status & **Prescriptions** tabs (`Upcoming`, `Completed`, `Prescriptions`, `Cancelled`, `All`)
 - **One-click Rescheduling** with live slot availability and cancellation
@@ -40,7 +40,7 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 - **Contact & Support Inquiry Form** with direct WhatsApp chat, connected to the Admin Messages inbox
 
 ### Admin & Doctor Portal (`admin/`)
-- Role-based login switching between **Admin Portal** and **Doctor Portal** with sticky frosted-glass navbar and **Midnight Emerald Dark Mode** toggle
+- Role-based login switching between **Admin Portal** and **Doctor Portal** with sticky frosted-glass navbar and **Midnight Indigo Dark Mode** switch
 - **Admin Analytics Dashboard** with live **System Health & Channel Status Bar** (DB state, uptime, memory, Email SMTP, WhatsApp mode), clinic revenue, speciality demand breakdown, top doctors leaderboard, and recent bookings
 - **Admin Appointment Management** with Booking Ref / phone search, **Consultation Mode filter** (`In-Clinic` / `Video`), status filters, **Front-Desk White-Paper Receipt Slip Modal**, Mark Completed, inline Cancel confirmation, Mark Paid (clinic payments), **WhatsApp & Email Patient Reminders**, and **CSV Export**
 - **Clinic Broadcast Announcements** (`/announcements`) to publish, pause, or delete live notices, health camps, and alerts to the patient website banner

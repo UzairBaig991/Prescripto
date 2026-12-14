@@ -433,7 +433,7 @@ const AllAppointments = () => {
       {/* Front-Desk White-Paper Confirmation Receipt Modal */}
       {receiptTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="w-full max-w-lg rounded-xl overflow-hidden shadow-2xl border border-slate-300" style={{ backgroundColor: '#ffffff', color: '#0f172a' }}>
+          <div className="paper-receipt-sheet w-full max-w-lg rounded-xl overflow-hidden shadow-2xl border border-slate-300" style={{ backgroundColor: '#ffffff', color: '#0f172a' }}>
             <div className="h-2 bg-slate-900" />
             <div className="h-1 bg-emerald-600" />
             <div className="p-6">

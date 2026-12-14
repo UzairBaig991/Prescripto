@@ -9,6 +9,19 @@
       content="Prescripto Admin & Doctor Portal — Manage appointments, doctors, patients, digital prescriptions, and clinic analytics."
     />
     <meta name="theme-color" content="#5f6FFF" />
+    <script>
+      // Apply the saved (or system) theme before first paint to avoid a white flash.
+      (function () {
+        try {
+          var saved = localStorage.getItem('prescripto-admin-theme');
+          var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (dark) {
+            document.documentElement.classList.add('dark');
+            document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0a0d18');
+          }
+        } catch (e) {}
+      })();
+    </script>
     <title>Prescripto — Admin &amp; Doctor Portal</title>
   </head>
   <body>

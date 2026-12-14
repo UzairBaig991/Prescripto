@@ -9,6 +9,19 @@
       content="Prescripto Healthcare — Browse verified doctors, book live appointment slots, view digital prescriptions, and manage your health profile."
     />
     <meta name="theme-color" content="#5f6FFF" />
+    <script>
+      // Apply the saved (or system) theme before first paint to avoid a white flash.
+      (function () {
+        try {
+          var saved = localStorage.getItem('prescripto-theme');
+          var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (dark) {
+            document.documentElement.classList.add('dark');
+            document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0a0d18');
+          }
+        } catch (e) {}
+      })();
+    </script>
     <title>Prescripto — Book Trusted Doctors Online</title>
   </head>
   <body>
