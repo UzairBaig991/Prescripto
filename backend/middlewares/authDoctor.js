@@ -1,4 +1,4 @@
-import jwt from 'jsonwebtoken';
+import { verifyRoleToken } from '../utils/tokens.js';
 
 // Doctor authentication middleware
 const authDoctor = async (req, res, next) => {
@@ -8,12 +8,12 @@ const authDoctor = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'Not Authorized. Please sign in as a doctor.' });
     }
 
-    const decoded = jwt.verify(dtoken, process.env.JWT_SECRET);
-    if (!decoded?.id || decoded?.role !== 'doctor') {
-      return res.status(401).json({ success: false, message: 'Invalid doctor token' });
+    const decoded = verifyRoleToken(dtoken, 'doctor');
+    if (!decoded) {
+      return res.status(401).json({ success: false, message: 'Invalid or expired doctor token' });
     }
 
-    req.docId = decoded.id;
+    req.docId = String(decoded.id);
     next();
   } catch (error) {
     res.status(401).json({ success: false, message: 'Invalid or expired doctor token' });

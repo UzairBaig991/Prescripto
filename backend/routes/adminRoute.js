@@ -26,10 +26,13 @@ import {
 } from '../controllers/adminController.js';
 import upload from '../middlewares/multer.js';
 import authAdmin from '../middlewares/authAdmin.js';
+import createRateLimiter from '../middlewares/rateLimit.js';
+
+const loginLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10, message: 'Too many sign-in attempts. Please wait 15 minutes and try again.' });
 
 const adminRouter = express.Router();
 
-adminRouter.post('/login', loginAdmin);
+adminRouter.post('/login', loginLimiter, loginAdmin);
 adminRouter.post('/add-doctor', authAdmin, upload.single('image'), addDoctor);
 adminRouter.get('/doctors', authAdmin, getDoctors);
 adminRouter.get('/dashboard', authAdmin, getDashboardData);

@@ -20,6 +20,9 @@ import {
 } from '../controllers/doctorController.js';
 import authDoctor from '../middlewares/authDoctor.js';
 import authUser from '../middlewares/userAuth.js';
+import createRateLimiter from '../middlewares/rateLimit.js';
+
+const loginLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10, message: 'Too many sign-in attempts. Please wait 15 minutes and try again.' });
 
 const doctorRouter = express.Router();
 
@@ -33,7 +36,7 @@ doctorRouter.post('/:id/release-slot', authUser, releaseDoctorSlot);
 doctorRouter.get('/:id/reviews', getDoctorReviews);
 
 // Doctor portal routes
-doctorRouter.post('/login', loginDoctor);
+doctorRouter.post('/login', loginLimiter, loginDoctor);
 doctorRouter.get('/dashboard', authDoctor, getDoctorDashboard);
 doctorRouter.get('/appointments', authDoctor, getDoctorAppointments);
 doctorRouter.patch('/appointments/:id/complete', authDoctor, completeDoctorAppointment);

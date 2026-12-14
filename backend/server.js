@@ -21,6 +21,10 @@ const validateServerConfig = () => {
     throw new Error(`Missing required environment variables: ${missingEnvironmentVariables.join(', ')}`);
   }
 
+  if (String(process.env.JWT_SECRET).length < 32) {
+    console.warn('Warning: JWT_SECRET is shorter than 32 characters. Use a long random value in production.');
+  }
+
   if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
     console.warn('Warning: EMAIL_USER or EMAIL_PASS not configured. Doctor welcome emails will be skipped.');
   }
@@ -52,13 +56,42 @@ app.use((req, res, next) => {
   };
   next();
 });
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ limit: '10mb', extended: true }));
-app.use(sanitizeRequest);
-app.use(cors());
+// Comma-separated list of allowed browser origins, e.g.
+// CORS_ORIGINS=https://prescripto.example.com,https://admin.prescripto.example.com
+// When unset, every origin is allowed (convenient for local development only).
+const allowedOrigins = String(process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/$/, ''))
+  .filter(Boolean);
 
-// Serve static files from uploads folder
-app.use('/uploads', express.static(uploadsDir));
+app.disable('x-powered-by');
+app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS || 0));
+app.use(
+  cors({
+    origin: allowedOrigins.length === 0 ? true : (origin, callback) => {
+      // Non-browser clients (curl, health checks) send no Origin header.
+      if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+      return callback(null, false);
+    },
+  })
+);
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ limit: '1mb', extended: true }));
+app.use(sanitizeRequest);
+
+// Serve uploaded images. Uploaded content is never allowed to run as a page.
+app.use(
+  '/uploads',
+  express.static(uploadsDir, {
+    dotfiles: 'deny',
+    index: false,
+    maxAge: '7d',
+    setHeaders: (res) => {
+      res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'");
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    },
+  })
+);
 
 // API endpoints
 app.use('/api/admin', adminRouter);
@@ -97,11 +130,25 @@ app.get('/', (req, res) => {
   res.send('API WORKING');
 });
 
+// Unknown API routes return JSON instead of Express's HTML page
+app.use('/api', (req, res) => {
+  res.status(404).json({ success: false, message: 'API route not found' });
+});
+
 // Global error handling middleware
 app.use((err, req, res, next) => {
-  console.error('Global Server Error:', err.message);
-  const statusCode = err.name === 'MulterError' || err.message?.includes('Only images') ? 400 : 500;
-  res.status(statusCode).json({ success: false, message: err.message || 'Internal Server Error' });
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ success: false, message: 'Request body is too large' });
+  }
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ success: false, message: 'Malformed JSON body' });
+  }
+  if (err.name === 'MulterError' || err.message?.includes('Only images')) {
+    const message = err.code === 'LIMIT_FILE_SIZE' ? 'Image must be 5 MB or smaller' : err.message;
+    return res.status(400).json({ success: false, message });
+  }
+  console.error('Global Server Error:', err.stack || err.message);
+  return res.status(500).json({ success: false, message: 'Internal Server Error' });
 });
 
 const startServer = async () => {

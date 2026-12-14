@@ -30,6 +30,10 @@ const reviewSchema = new mongoose.Schema(
       trim: true,
       maxlength: 600,
     },
+    verifiedVisit: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true }
 );

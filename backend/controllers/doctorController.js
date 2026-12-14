@@ -1,5 +1,6 @@
 import bcrypt from 'bcrypt';
-import jwt from 'jsonwebtoken';
+import { signRoleToken } from '../utils/tokens.js';
+import { sendServerError } from '../utils/httpErrors.js';
 import mongoose from 'mongoose';
 import doctorModel from '../models/doctorModel.js';
 import appointmentModel from '../models/appointmentModel.js';
@@ -22,11 +23,12 @@ import {
 // Public API to list all doctors
 const doctorList = async (req, res) => {
   try {
-    const doctors = await doctorModel.find().select('-password');
+    // Public listing: never expose login emails or credentials.
+    const doctors = await doctorModel.find().select('-password -email');
     res.json({ success: true, doctors });
   } catch (error) {
     console.error('Error in doctorList:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -50,7 +52,7 @@ const getDoctorSlots = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in getDoctorSlots:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -68,7 +70,7 @@ const holdDoctorSlot = async (req, res) => {
     }
     res.json({ success: true, expiresAt: result.expiresAt });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -79,7 +81,7 @@ const releaseDoctorSlot = async (req, res) => {
     releaseSlot(id, slotDate, slotTime, req.userId);
     res.json({ success: true });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -90,11 +92,15 @@ const getDoctorReviews = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({ success: false, message: 'Invalid doctor ID' });
     }
-    const reviews = await reviewModel.find({ doctorId: id }).sort({ createdAt: -1 }).limit(50);
+    const reviews = await reviewModel
+      .find({ doctorId: id })
+      .select('userName rating comment verifiedVisit createdAt')
+      .sort({ createdAt: -1 })
+      .limit(50);
     res.json({ success: true, reviews });
   } catch (error) {
     console.error('Error in getDoctorReviews:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -116,16 +122,12 @@ const loginDoctor = async (req, res) => {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
-    const token = jwt.sign(
-      { id: doctor._id, role: 'doctor' },
-      process.env.JWT_SECRET,
-      { expiresIn: '7d' }
-    );
+    const token = signRoleToken({ id: String(doctor._id) }, 'doctor');
 
     res.json({ success: true, token });
   } catch (error) {
     console.error('Error in loginDoctor:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -180,7 +182,7 @@ const getDoctorDashboard = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in getDoctorDashboard:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -191,7 +193,7 @@ const getDoctorAppointments = async (req, res) => {
     res.json({ success: true, appointments });
   } catch (error) {
     console.error('Error in getDoctorAppointments:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -259,7 +261,7 @@ const completeDoctorAppointment = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in completeDoctorAppointment:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -301,7 +303,7 @@ const cancelDoctorAppointment = async (req, res) => {
     res.json({ success: true, message: 'Appointment cancelled' });
   } catch (error) {
     console.error('Error in cancelDoctorAppointment:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -315,7 +317,7 @@ const getDoctorProfile = async (req, res) => {
     res.json({ success: true, profileData });
   } catch (error) {
     console.error('Error in getDoctorProfile:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -351,7 +353,7 @@ const updateDoctorProfile = async (req, res) => {
     res.json({ success: true, message: 'Profile updated', profileData });
   } catch (error) {
     console.error('Error in updateDoctorProfile:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -383,7 +385,7 @@ const changeDoctorPassword = async (req, res) => {
     res.json({ success: true, message: 'Password updated successfully' });
   } catch (error) {
     console.error('Error in changeDoctorPassword:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -423,7 +425,7 @@ const sendDoctorAppointmentReminder = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in sendDoctorAppointmentReminder:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -433,7 +435,7 @@ const getActiveAnnouncements = async (req, res) => {
     const announcements = await announcementModel.find({ active: true }).sort({ createdAt: -1 }).limit(5);
     res.json({ success: true, announcements });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -469,7 +471,7 @@ const addDoctorFollowUpMessage = async (req, res) => {
 
     res.status(201).json({ success: true, message: 'Message sent', followUpMessages: appointment.followUpMessages });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -486,7 +488,7 @@ const getClinicStats = async (req, res) => {
     const rated = doctors.filter((d) => Number(d.rating) > 0);
     const averageRating = rated.length
       ? Number((rated.reduce((sum, d) => sum + Number(d.rating), 0) / rated.length).toFixed(1))
-      : 4.9;
+      : null;
 
     res.json({
       success: true,
@@ -501,7 +503,7 @@ const getClinicStats = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in getClinicStats:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 

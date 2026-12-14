@@ -28,7 +28,7 @@ const LiveStatsStrip = () => {
   const availableDoctors = stats?.availableDoctors ?? doctors.filter((d) => d.available).length;
   const specialityCount =
     stats?.specialityCount ?? new Set(doctors.map((d) => d.speciality).filter(Boolean)).size;
-  const averageRating = stats?.averageRating ?? 4.9;
+  const averageRating = stats?.averageRating ?? null;
 
   if (!totalDoctors) return null;
 
@@ -36,7 +36,7 @@ const LiveStatsStrip = () => {
     { label: 'Verified Specialists', value: `${totalDoctors}+`, accent: 'text-primary' },
     { label: 'Available for Booking', value: `${availableDoctors}`, accent: 'text-emerald-600' },
     { label: 'Medical Specialities', value: `${specialityCount}`, accent: 'text-indigo-600' },
-    { label: 'Patient Satisfaction', value: `${averageRating} / 5 ★`, accent: 'text-amber-500' },
+    { label: 'Patient Satisfaction', value: averageRating ? `${averageRating} / 5 ★` : 'New ★', accent: 'text-amber-500' },
   ];
 
   return (

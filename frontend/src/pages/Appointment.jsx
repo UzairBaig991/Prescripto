@@ -685,6 +685,7 @@ const Appointment = () => {
 
         <form onSubmit={handleReviewSubmit} className="mt-5 rounded-lg bg-gray-50 p-4">
           <p className="text-sm font-medium text-gray-800">Leave a review</p>
+          <p className="mt-0.5 text-xs text-gray-500">Reviews are limited to patients with a completed visit, so every rating here is verified.</p>
           <div className="mt-2 flex items-center gap-1">
             {[1, 2, 3, 4, 5].map((star) => (
               <button
@@ -723,7 +724,14 @@ const Appointment = () => {
             {reviews.map((review) => (
               <article key={review._id} className="py-4">
                 <div className="flex items-center justify-between">
-                  <p className="font-medium text-gray-900 text-sm">{review.userName}</p>
+                  <p className="flex items-center gap-2 font-medium text-gray-900 text-sm">
+                    {review.userName}
+                    {review.verifiedVisit && (
+                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                        ✓ Verified visit
+                      </span>
+                    )}
+                  </p>
                   <span className="text-xs text-amber-500 font-medium">
                     {'★'.repeat(review.rating)}
                     <span className="text-gray-300">{'★'.repeat(5 - review.rating)}</span>

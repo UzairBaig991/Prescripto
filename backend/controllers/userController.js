@@ -1,6 +1,7 @@
 import validator from 'validator';
 import bcrypt from 'bcrypt';
-import jwt from 'jsonwebtoken';
+import { signRoleToken } from '../utils/tokens.js';
+import { sendServerError } from '../utils/httpErrors.js';
 import mongoose from 'mongoose';
 import userModel from '../models/userModel.js';
 import doctorModel from '../models/doctorModel.js';
@@ -33,27 +34,6 @@ const createNotification = async (userId, title, message, type = 'info') => {
   } catch (err) {
     console.error('Notification create failed:', err.message);
   }
-};
-
-const validateSlot = (slotDate, slotTime) => {
-  const hasDateFormat = /^\d{4}-\d{2}-\d{2}$/.test(slotDate || '');
-  const requestedDate = hasDateFormat ? new Date(`${slotDate}T00:00:00.000Z`) : null;
-  const dateIsValid =
-    requestedDate &&
-    !Number.isNaN(requestedDate.getTime()) &&
-    requestedDate.toISOString().slice(0, 10) === slotDate;
-
-  const today = new Date();
-  today.setUTCHours(0, 0, 0, 0);
-  const lastBookableDate = new Date(today);
-  lastBookableDate.setUTCDate(lastBookableDate.getUTCDate() + 6);
-
-  return Boolean(
-    dateIsValid &&
-      requestedDate >= today &&
-      requestedDate <= lastBookableDate &&
-      /^1[0-6]:(00|30)$/.test(slotTime || '')
-  );
 };
 
 // API to register user
@@ -89,7 +69,7 @@ const registerUser = async (req, res) => {
     });
     const user = await newUser.save();
 
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '7d' });
+    const token = signRoleToken({ id: String(user._id) }, 'user');
     sendPatientWelcomeEmail(user.email, user.name).catch(() => {});
     createNotification(
       user._id,
@@ -100,7 +80,7 @@ const registerUser = async (req, res) => {
     res.status(201).json({ success: true, token });
   } catch (error) {
     console.error('Error in registerUser:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -122,11 +102,11 @@ const loginUser = async (req, res) => {
       return res.status(401).json({ success: false, message: 'Invalid email or password' });
     }
 
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '7d' });
+    const token = signRoleToken({ id: String(user._id) }, 'user');
     res.json({ success: true, token });
   } catch (error) {
     console.error('Error in loginUser:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -140,7 +120,7 @@ const getProfile = async (req, res) => {
     res.json({ success: true, userData });
   } catch (error) {
     console.error('Error in getProfile:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -201,7 +181,7 @@ const updateProfile = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in updateProfile:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -384,7 +364,7 @@ const bookAppointment = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in bookAppointment:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -397,7 +377,7 @@ const getUserAppointments = async (req, res) => {
     res.json({ success: true, appointments });
   } catch (error) {
     console.error('Error in getUserAppointments:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -468,7 +448,7 @@ const rescheduleAppointment = async (req, res) => {
     res.json({ success: true, message: 'Appointment rescheduled', appointment });
   } catch (error) {
     console.error('Error in rescheduleAppointment:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -521,7 +501,7 @@ const cancelAppointment = async (req, res) => {
     res.json({ success: true, message: 'Appointment cancelled successfully' });
   } catch (error) {
     console.error('Error in cancelAppointment:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -550,6 +530,20 @@ const submitReview = async (req, res) => {
       return res.status(401).json({ success: false, message: 'User not found' });
     }
 
+    // Only patients who actually completed a visit with this doctor may rate them.
+    const hasCompletedVisit = await appointmentModel.exists({
+      userId: String(req.userId),
+      docId: String(docId),
+      isCompleted: true,
+      cancelled: false,
+    });
+    if (!hasCompletedVisit) {
+      return res.status(403).json({
+        success: false,
+        message: 'You can review this doctor after completing a visit with them.',
+      });
+    }
+
     const review = await reviewModel.findOneAndUpdate(
       { doctorId: docId, userId: req.userId },
       {
@@ -558,6 +552,7 @@ const submitReview = async (req, res) => {
         userName: user.name,
         rating: numericRating,
         comment: String(comment).trim().slice(0, 600),
+        verifiedVisit: true,
       },
       { new: true, upsert: true, setDefaultsOnInsert: true }
     );
@@ -581,7 +576,7 @@ const submitReview = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in submitReview:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -617,7 +612,7 @@ const toggleFavoriteDoctor = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in toggleFavoriteDoctor:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -649,7 +644,7 @@ const changeUserPassword = async (req, res) => {
     res.json({ success: true, message: 'Password updated successfully' });
   } catch (error) {
     console.error('Error in changeUserPassword:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -680,7 +675,7 @@ const submitContactMessage = async (req, res) => {
     res.status(201).json({ success: true, message: 'Your message has been sent. Our team will respond shortly.' });
   } catch (error) {
     console.error('Error in submitContactMessage:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -694,7 +689,7 @@ const getUserNotifications = async (req, res) => {
     res.json({ success: true, notifications });
   } catch (error) {
     console.error('Error in getUserNotifications:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -704,7 +699,7 @@ const markNotificationsRead = async (req, res) => {
     res.json({ success: true, message: 'Notifications marked as read' });
   } catch (error) {
     console.error('Error in markNotificationsRead:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -718,7 +713,7 @@ const getUserVitals = async (req, res) => {
     res.json({ success: true, vitals });
   } catch (error) {
     console.error('Error in getUserVitals:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -749,7 +744,7 @@ const addUserVital = async (req, res) => {
     res.status(201).json({ success: true, message: 'Vitals recorded', vital });
   } catch (error) {
     console.error('Error in addUserVital:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -768,7 +763,7 @@ const deleteUserVital = async (req, res) => {
     res.json({ success: true, message: 'Record deleted' });
   } catch (error) {
     console.error('Error in deleteUserVital:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -782,7 +777,7 @@ const getUserMedications = async (req, res) => {
     res.json({ success: true, medications });
   } catch (error) {
     console.error('Error in getUserMedications:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -802,7 +797,7 @@ const addUserMedication = async (req, res) => {
     res.status(201).json({ success: true, message: 'Medication added to tracker', medication });
   } catch (error) {
     console.error('Error in addUserMedication:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -835,7 +830,7 @@ const toggleMedicationTakenToday = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in toggleMedicationTakenToday:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -854,7 +849,7 @@ const deleteUserMedication = async (req, res) => {
     res.json({ success: true, message: 'Medication removed' });
   } catch (error) {
     console.error('Error in deleteUserMedication:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -891,7 +886,7 @@ const switchAppointmentMode = async (req, res) => {
       appointment,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -920,7 +915,7 @@ const addUserFollowUpMessage = async (req, res) => {
       followUpMessages: appointment.followUpMessages,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -940,7 +935,7 @@ const getAppointmentReceiptByRef = async (req, res) => {
     }
     res.json({ success: true, appointment });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 

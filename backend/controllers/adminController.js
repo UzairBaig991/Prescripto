@@ -1,6 +1,7 @@
 import validator from 'validator';
 import bcrypt from 'bcrypt';
-import jwt from 'jsonwebtoken';
+import { signRoleToken, safeEqual } from '../utils/tokens.js';
+import { sendServerError } from '../utils/httpErrors.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -101,7 +102,7 @@ const addDoctor = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in addDoctor:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -112,19 +113,18 @@ const loginAdmin = async (req, res) => {
     const normalizedInputEmail = String(email || '').trim().toLowerCase();
     const configuredAdminEmail = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
 
-    if (normalizedInputEmail === configuredAdminEmail && password === process.env.ADMIN_PASSWORD) {
-      const token = jwt.sign(
-        { role: 'admin', email: configuredAdminEmail },
-        process.env.JWT_SECRET,
-        { expiresIn: '7d' }
-      );
+    const emailMatches = Boolean(configuredAdminEmail) && safeEqual(normalizedInputEmail, configuredAdminEmail);
+    const passwordMatches = Boolean(process.env.ADMIN_PASSWORD) && safeEqual(password, process.env.ADMIN_PASSWORD);
+
+    if (emailMatches && passwordMatches) {
+      const token = signRoleToken({ email: configuredAdminEmail }, 'admin');
       res.json({ success: true, token });
     } else {
       res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
   } catch (error) {
     console.error('Error in loginAdmin:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -135,7 +135,7 @@ const getDoctors = async (req, res) => {
     res.json({ success: true, doctors });
   } catch (error) {
     console.error('Error in getDoctors:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -157,7 +157,7 @@ const deleteDoctor = async (req, res) => {
     res.json({ success: true, message: 'Doctor deleted successfully' });
   } catch (error) {
     console.error('Error in deleteDoctor:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -212,7 +212,7 @@ const updateDoctor = async (req, res) => {
     res.json({ success: true, message: 'Doctor updated successfully', doctor: updatedDoctor });
   } catch (error) {
     console.error('Error in updateDoctor:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -234,7 +234,7 @@ const toggleAvailability = async (req, res) => {
     res.json({ success: true, message: 'Availability updated successfully', doctor: updatedDoctor });
   } catch (error) {
     console.error('Error in toggleAvailability:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -321,7 +321,7 @@ const getDashboardData = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in getDashboardData:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -331,7 +331,7 @@ const getAppointments = async (req, res) => {
     res.json({ success: true, appointments });
   } catch (error) {
     console.error('Error in getAppointments:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -356,7 +356,7 @@ const markAppointmentCompleted = async (req, res) => {
     res.json({ success: true, message: 'Appointment marked as completed' });
   } catch (error) {
     console.error('Error in markAppointmentCompleted:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -402,7 +402,7 @@ const cancelAppointmentAdmin = async (req, res) => {
     res.json({ success: true, message: 'Appointment cancelled' });
   } catch (error) {
     console.error('Error in cancelAppointmentAdmin:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -424,7 +424,7 @@ const markAppointmentPaid = async (req, res) => {
     res.json({ success: true, message: 'Clinic payment recorded' });
   } catch (error) {
     console.error('Error in markAppointmentPaid:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -451,7 +451,7 @@ const getPatients = async (req, res) => {
     res.json({ success: true, patients: enriched });
   } catch (error) {
     console.error('Error in getPatients:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -462,7 +462,7 @@ const getContactMessages = async (req, res) => {
     res.json({ success: true, messages });
   } catch (error) {
     console.error('Error in getContactMessages:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -480,7 +480,7 @@ const updateMessageStatus = async (req, res) => {
     res.json({ success: true, message: `Inquiry marked as ${status}`, inquiry: message });
   } catch (error) {
     console.error('Error in updateMessageStatus:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -519,7 +519,7 @@ const sendAdminAppointmentReminder = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in sendAdminAppointmentReminder:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -538,7 +538,7 @@ const getCommunicationsStatus = async (req, res) => {
       },
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -563,7 +563,7 @@ const sendTestWhatsApp = async (req, res) => {
         : `Formatted WhatsApp link ready for +${result.phone} (add Meta Cloud API or Twilio keys in backend/.env for automatic background delivery)`,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -594,7 +594,7 @@ const sendTestEmail = async (req, res) => {
 
     res.json({ success: true, message: `Test email sent to ${String(to).trim()}` });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -604,7 +604,7 @@ const getAnnouncementsAdmin = async (req, res) => {
     const announcements = await announcementModel.find({}).sort({ createdAt: -1 }).limit(50);
     res.json({ success: true, announcements });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -622,7 +622,7 @@ const createAnnouncement = async (req, res) => {
     });
     res.status(201).json({ success: true, message: 'Announcement published', announcement });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -643,7 +643,7 @@ const toggleAnnouncement = async (req, res) => {
       announcement: existing,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -655,7 +655,7 @@ const deleteAnnouncement = async (req, res) => {
     await announcementModel.findByIdAndDelete(req.params.id);
     res.json({ success: true, message: 'Announcement deleted' });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 
@@ -761,7 +761,7 @@ const triggerProviderCoverage = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in triggerProviderCoverage:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    sendServerError(res, error);
   }
 };
 

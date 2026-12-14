@@ -1,4 +1,4 @@
-import jwt from 'jsonwebtoken';
+import { verifyRoleToken } from '../utils/tokens.js';
 
 // Admin authentication middleware
 const authAdmin = async (req, res, next) => {
@@ -8,15 +8,11 @@ const authAdmin = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'Not Authorized. Please log in again.' });
     }
 
-    const decoded = jwt.verify(atoken, process.env.JWT_SECRET);
+    const decoded = verifyRoleToken(atoken, 'admin');
     const configuredAdminEmail = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
-    const isValidPayload =
-      (typeof decoded === 'object' &&
-        decoded?.role === 'admin' &&
-        String(decoded?.email || '').trim().toLowerCase() === configuredAdminEmail) ||
-      decoded === process.env.ADMIN_EMAIL + process.env.ADMIN_PASSWORD;
+    const tokenEmail = String(decoded?.email || '').trim().toLowerCase();
 
-    if (!isValidPayload) {
+    if (!decoded || !configuredAdminEmail || tokenEmail !== configuredAdminEmail) {
       return res.status(401).json({ success: false, message: 'Not Authorized. Please log in again.' });
     }
 
