@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { AppContext } from '../Context/AppContext';
 import { buildWhatsAppUrl } from '../utils/whatsapp';
+import CountUp from '../components/CountUp';
+import HeartbeatLine from '../components/HeartbeatLine';
 
 const getTodayKey = () => {
   const now = new Date();
@@ -186,7 +188,8 @@ const PatientDashboard = () => {
   return (
     <section className="py-8 space-y-8">
       {/* Header Banner */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-indigo-100 bg-gradient-to-r from-primary to-indigo-600 p-6 text-white sm:flex-row sm:items-center sm:justify-between">
+      <div className="fx-hero flex flex-col gap-4 overflow-hidden rounded-3xl bg-gradient-to-r from-[#4b5bff] via-primary to-[#7859ff] p-6 sm:p-8 text-white sm:flex-row sm:items-center sm:justify-between">
+        <HeartbeatLine className="bottom-2 -z-10 h-20" />
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-indigo-100">
             Personal Health Hub
@@ -200,7 +203,7 @@ const PatientDashboard = () => {
         </div>
         <div className="rounded-xl bg-white/15 backdrop-blur px-5 py-3 text-center">
           <p className="text-xs text-indigo-100">Health Profile Readiness</p>
-          <p className="text-2xl font-bold">{healthReadiness}%</p>
+          <p className="text-2xl font-bold"><CountUp value={healthReadiness} />%</p>
           {healthReadiness < 100 && (
             <button
               type="button"
@@ -214,7 +217,7 @@ const PatientDashboard = () => {
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="fx-stagger grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[
           { label: 'Upcoming Visits', value: stats.upcoming, onClick: () => navigate('/my-appointment') },
           { label: 'Digital Prescriptions', value: stats.prescriptions, onClick: () => navigate('/my-appointment') },
@@ -225,10 +228,10 @@ const PatientDashboard = () => {
             key={card.label}
             type="button"
             onClick={card.onClick}
-            className="rounded-xl border border-gray-200 bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary"
+            className="fx-card rounded-2xl border border-gray-200 bg-white p-5 text-left shadow-sm"
           >
             <p className="text-xs font-medium uppercase tracking-wide text-gray-500">{card.label}</p>
-            <p className="mt-2 text-3xl font-semibold text-gray-900">{card.value}</p>
+            <p className="mt-2 text-3xl font-semibold text-gray-900"><CountUp value={card.value} /></p>
           </button>
         ))}
       </div>
@@ -258,7 +261,7 @@ const PatientDashboard = () => {
               {medications.length > 0 && (
                 <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-gray-100">
                   <div
-                    className="h-full rounded-full bg-emerald-500 transition-all"
+                    className="h-full rounded-full bg-emerald-500 transition-all duration-700"
                     style={{ width: `${adherencePct}%` }}
                   />
                 </div>
@@ -271,20 +274,20 @@ const PatientDashboard = () => {
                   value={medName}
                   onChange={(e) => setMedName(e.target.value)}
                   placeholder="Medicine name"
-                  className="rounded-lg border px-3 py-2"
+                  className="min-w-0 rounded-lg border px-3 py-2"
                 />
                 <input
                   type="text"
                   value={medDosage}
                   onChange={(e) => setMedDosage(e.target.value)}
                   placeholder="Dosage (e.g. 500mg)"
-                  className="rounded-lg border px-3 py-2"
+                  className="min-w-0 rounded-lg border px-3 py-2"
                 />
                 <div className="flex gap-1.5">
                   <select
                     value={medFrequency}
                     onChange={(e) => setMedFrequency(e.target.value)}
-                    className="flex-1 rounded-lg border px-2 py-2"
+                    className="min-w-0 flex-1 rounded-lg border px-2 py-2"
                   >
                     {['Once daily', 'Twice daily', 'Three times daily', 'Before sleep', 'As needed'].map(
                       (freq) => (
@@ -344,7 +347,7 @@ const PatientDashboard = () => {
           </div>
 
           {/* Emergency Medical ID Card */}
-          <div className="rounded-2xl border-2 border-red-200 bg-white p-6 shadow-sm flex flex-col justify-between">
+          <div className="id-print-area rounded-2xl border-2 border-red-200 bg-white p-6 shadow-sm flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between border-b border-red-100 pb-3">
                 <div>
@@ -384,7 +387,7 @@ const PatientDashboard = () => {
               </dl>
             </div>
 
-            <div className="mt-6 flex flex-wrap gap-2">
+            <div className="no-print mt-6 flex flex-wrap gap-2">
               <a
                 href={emergencyIdWhatsAppUrl}
                 target="_blank"

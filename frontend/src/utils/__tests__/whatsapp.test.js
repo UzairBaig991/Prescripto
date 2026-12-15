@@ -114,5 +114,5 @@ test('buildAppointmentWhatsAppUrl includes 3-section receipt layout, dual-phase 
   assert.ok(decoded.includes('PRS-20261211-991A'));
   assert.ok(decoded.includes('10:00–10:10 Intake'));
   assert.ok(decoded.includes('Priority Triage: Urgent'));
-  assert.ok(decoded.includes('Express Pre-Authorized'));
+  assert.ok(decoded.includes('Express check-in (pay on arrival)'));
 });

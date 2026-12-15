@@ -5,6 +5,9 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 ## Features
 
 ### Patient Web App (`frontend/`)
+- **Aurora glass interface**: slowly drifting gradient backdrop, translucent cards with a light that follows the pointer, frosted navbar and dialogs, an animated heartbeat hero, scroll reveals and count-up statistics. All motion stops for people who prefer reduced motion
+- **Live slot-hold countdown**: a ring timer shows how long your chosen time is reserved; switching time or leaving the page frees it for others immediately
+- **Self-refreshing alerts**: the notification bell checks for news in the background, so a waitlist opening shows up without reloading
 - **Forgot / Reset Password by Email**: secure single-use reset links (30-minute expiry, only a hash stored, token scrubbed from the address bar) that sign you straight back in
 - **Live Password Strength Meter & Shared Rules**: same checks on sign-up, password change and reset (8+ chars, a letter and a number, not your name/email, not a common password)
 - **Session Security**: changing or resetting your password signs out every other device; **Sign out of all other devices** button in My Profile; expired sessions sign out gracefully with a clear message, and sign-in state stays in sync across browser tabs
@@ -13,16 +16,16 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 - **Tamper-Proof Document Verification (`/verify`)**: every receipt, PNG receipt export, and Digital Rx carries an 8-character verification code. Pharmacists, employers, and insurers can confirm a document is genuine without seeing any medical details (patient initials only)
 - **Verified-Visit Reviews**: only patients with a completed visit can rate a doctor, and each review shows a ✓ Verified visit badge
 - **Official White-Paper Appointment Confirmation Receipt & Digital Rx Letterhead**: Crisp printable white stationery receipts (stays crisp white paper even in Dark Mode) with Prescripto Healthcare letterhead crest, tilted green rubber-stamp seal, watermark, verification barcode, **one-click PNG Receipt Image Download**, **Print / Save PDF**, and structured 3-section **WhatsApp Confirmation Letter**
-- **Midnight Indigo Dark Theme**: a calm, high-contrast dark mode across the Patient and Admin/Doctor portals: deep ink-navy surfaces, the brand indigo softened for night viewing, readable jewel-tone status colours on every badge and card, a soft aurora backdrop, and frosted-glass hero buttons. Follows your device's light/dark setting on first visit, applies before the page paints (no white flash), cross-fades when switched (respecting reduced-motion), and keeps receipts and prescriptions as crisp white paper
+- **Midnight Aurora Dark Theme**: deep navy with indigo, violet and teal light, faint stars, glass surfaces and readable status colours across the Patient and Admin/Doctor portals. Follows your device setting on first visit, never flashes white on load, and spreads out from the switch when you change it. Receipts and prescriptions stay crisp white paper
 - **Live Clinic Statistics Strip & Countdown Banner**: Homepage real-time clinic metrics (`GET /api/doctor/clinic-stats`) and live countdown timer in the Next Visit Banner
 - **Karvonen Target Heart Rate Zone Calculator**: Added alongside BMI, Daily Hydration, BP Reference Guide, and persisted MongoDB Vitals Log with SVG Trend Chart
 - **Accessibility & Offline Resilience**: Keyboard-accessible Skip-to-Content link, floating Scroll-to-Top button, Web Share API Doctor Profile sharing, instant Booking Ref search, and automatic Offline Network Status banner
 - **Live Schedule Syncing & Temporary Slot Locks**: Real-time 15-second availability sync + 3-minute soft slot holds during checkout so patients never face double bookings or stale slots
 - **Smart Triage Urgency Scoring & Priority Routing (`/symptom-checker`)**: Calculates a 0–100 urgency score (`routine`, `priority`, `urgent`), highlights earliest priority/same-day slots, and lets clinics sort queues by **Urgent / Priority First**
 - **Dual-Phase Visit Timing**: Splits every appointment into Pre-Visit Intake/Prep time and Doctor Consultation time so clinics stay on schedule
-- **Flexible Provider Coverage**: Admin **Coverage / Call-Out** workflow automatically reassigns affected visits to an available same-speciality colleague or flags them when a doctor covers hospital rounds
+- **Flexible Provider Coverage**: Admin **Coverage / Call-Out** workflow automatically reassigns each upcoming visit to a same-speciality colleague who is working and free at that exact time, or flags it when a doctor covers hospital rounds
 - **Seamless Care Handoffs**: Patients can switch upcoming visits between **Video Call** and **In-Clinic** in 1 click without losing their slot, plus exchange **Follow-Up Chat** messages directly with their doctor
-- **Pre-Visit Intake & Upfront Express Check-In**: Captures current medications, allergies, and payment/insurance preference upfront to eliminate front-desk delays
+- **Pre-Visit Intake & Express Check-In**: Captures current medications, allergies, and payment/insurance preference before the visit. Choosing express is a preference only: a visit shows as paid once the clinic records the payment
 - **Quick Command Palette (`Ctrl + K` / `⌘ + K`)**: Keyboard-first search across all live doctors, specialities, and pages
 - **Visual SVG Vitals Trend Chart** inside **Health Tools (`/health-tools`)**: interactive multi-line Blood Pressure (Systolic/Diastolic) and Heart Rate chart over your logged readings
 - **Personal Health Hub (`/dashboard`)**: Health Profile Readiness score, KPI summary cards, printable & WhatsApp-shareable **Emergency Medical ID Card** (blood group, allergies, chronic conditions, ICE contact), **Daily Medication Adherence Tracker** (with one-click import from prescriptions), and a **Unified Medical Timeline**
@@ -51,7 +54,7 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 - **Email & WhatsApp Communications Panel** (`/communications`) to verify live SMTP status, send a **Test Email**, and test WhatsApp phone normalization & links
 - **Patients Directory** with search, blood group / allergy badges, emergency contacts, and visit counts
 - **Support Inquiries Inbox** to view and resolve messages submitted from the patient Contact Us page
-- **Doctor Management** (add, edit, search, delete, toggle availability)
+- **Doctor Management** (add, edit, search, delete, toggle availability, set a new password for a doctor who forgot theirs)
 - **Doctor Portal**: personal dashboard (earnings, visits, unique patients, average rating), appointment list with **patient blood-group & allergy alerts**, **Join Video** teleconsultation links, **WhatsApp & Email Patient Reminders**, **Complete & Issue Digital Prescription** workflow, **Weekly Schedule & Slot Duration Editor** (working days, start/end hours, 15/20/30/60 min slots), editable doctor profile, and password change
 
 ### Backend API (`backend/`)

@@ -14,7 +14,7 @@ const Sidebar = () => {
   const { dToken } = useContext(DoctorContext);
 
   return (
-    <div className="min-h-screen bg-white border-r shrink-0">
+    <div className="fx-nav sticky top-[61px] min-h-[calc(100vh-61px)] self-stretch border-r shrink-0">
       {aToken && (
         <ul className="text-[#515151] mt-5">
           <NavLink className={linkClass} to="/admin-dashboard">

@@ -1,7 +1,8 @@
-import { lazy, Suspense } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { Routes, Route, useLocation } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import './index.css';
+import './styles/effects.css';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import AnnouncementBar from './components/AnnouncementBar';
@@ -10,6 +11,7 @@ import CommandPalette from './components/CommandPalette';
 import ScrollToTop from './components/ScrollToTop';
 import WhatsAppWidget from './components/WhatsAppWidget';
 import Home from './pages/Home';
+import { startSpotlight } from './utils/spotlight';
 
 // Route-level code splitting: each page loads only when first visited.
 const Login = lazy(() => import('./pages/Login'));
@@ -36,6 +38,13 @@ const PageLoader = () => (
 );
 
 const App = () => {
+  const { pathname } = useLocation();
+  // A new key replays the page animation and gives each doctor a fresh booking
+  // form. /doctors keeps one key so switching speciality preserves filters.
+  const pageKey = pathname.startsWith('/doctors') ? '/doctors' : pathname;
+
+  useEffect(() => startSpotlight(), []);
+
   return (
     <div className="mx-4 sm:mx-[10%]">
       <a
@@ -59,6 +68,7 @@ const App = () => {
       <AnnouncementBar />
       <main id="main-content">
         <Suspense fallback={<PageLoader />}>
+          <div key={pageKey} className="fx-page">
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/dashboard" element={<PatientDashboard />} />
@@ -79,6 +89,7 @@ const App = () => {
             <Route path="/verify/:bookingRef" element={<VerifyDocument />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </div>
         </Suspense>
       </main>
       <Footer />

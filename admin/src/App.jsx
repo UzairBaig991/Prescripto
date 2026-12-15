@@ -1,9 +1,11 @@
-import { useContext } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
-import { ToastContainer } from 'react-toastify';
+import { useContext, useEffect } from 'react';
+import axios from 'axios';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { AdminContext } from './context/AdminContext';
 import { DoctorContext } from './context/DoctorContext';
+import { startSpotlight } from './utils/spotlight';
 import Login from './pages/Login';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
@@ -20,8 +22,34 @@ import DoctorAppointments from './pages/Doctor/DoctorAppointments';
 import DoctorProfile from './pages/Doctor/DoctorProfile';
 
 const App = () => {
-  const { aToken } = useContext(AdminContext);
-  const { dToken } = useContext(DoctorContext);
+  const { aToken, setAToken } = useContext(AdminContext);
+  const { dToken, setDToken } = useContext(DoctorContext);
+  const { pathname } = useLocation();
+
+  useEffect(() => startSpotlight(), []);
+
+  // An expired or revoked session goes back to the sign-in page with a clear
+  // message, instead of every request failing with its own error.
+  useEffect(() => {
+    if (!aToken && !dToken) return undefined;
+    const interceptor = axios.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        const headers = error.config?.headers || {};
+        if (error.response?.status === 401) {
+          const endSession = (key, clear) => {
+            localStorage.removeItem(key);
+            clear('');
+            toast.info('Your session has ended. Please sign in again.', { toastId: 'session-ended' });
+          };
+          if (aToken && headers.atoken === aToken) endSession('aToken', setAToken);
+          if (dToken && headers.dtoken === dToken) endSession('dToken', setDToken);
+        }
+        return Promise.reject(error);
+      }
+    );
+    return () => axios.interceptors.response.eject(interceptor);
+  }, [aToken, dToken, setAToken, setDToken]);
 
   const toastProps = {
     position: 'bottom-right',
@@ -42,11 +70,12 @@ const App = () => {
   }
 
   return (
-    <div className="bg-[#F8F9FD] min-h-screen">
+    <div className="min-h-screen">
       <ToastContainer {...toastProps} />
       <Navbar />
       <div className="flex items-start">
         <Sidebar />
+        <div key={pathname} className="fx-page flex min-w-0 flex-1 items-start [&>*]:min-w-0">
         <Routes>
           {aToken ? (
             <>
@@ -71,6 +100,7 @@ const App = () => {
             </>
           )}
         </Routes>
+        </div>
       </div>
     </div>
   );

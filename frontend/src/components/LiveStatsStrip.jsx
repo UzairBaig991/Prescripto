@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState } from 'react';
 import axios from 'axios';
 import { AppContext } from '../Context/AppContext';
+import CountUp from './CountUp';
 
 const LiveStatsStrip = () => {
   const { backendUrl, doctors } = useContext(AppContext);
@@ -33,21 +34,21 @@ const LiveStatsStrip = () => {
   if (!totalDoctors) return null;
 
   const items = [
-    { label: 'Verified Specialists', value: `${totalDoctors}+`, accent: 'text-primary' },
-    { label: 'Available for Booking', value: `${availableDoctors}`, accent: 'text-emerald-600' },
-    { label: 'Medical Specialities', value: `${specialityCount}`, accent: 'text-indigo-600' },
-    { label: 'Patient Satisfaction', value: averageRating ? `${averageRating} / 5 ★` : 'New ★', accent: 'text-amber-500' },
+    { label: 'Verified Specialists', value: <CountUp value={totalDoctors} />, accent: 'text-primary' },
+    { label: 'Available for Booking', value: <CountUp value={availableDoctors} />, accent: 'text-emerald-600' },
+    { label: 'Medical Specialities', value: <CountUp value={specialityCount} />, accent: 'text-indigo-600' },
+    { label: 'Patient Satisfaction', value: averageRating ? <><CountUp value={averageRating} decimals={1} /> / 5 ★</> : 'No reviews yet', accent: 'text-amber-500' },
   ];
 
   return (
     <section
       aria-label="Live clinic statistics"
-      className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4"
+      className="fx-stagger mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4"
     >
       {items.map((item) => (
         <div
           key={item.label}
-          className="rounded-xl border border-gray-200 bg-white px-4 py-3.5 text-center shadow-sm transition hover:shadow-md"
+          className="fx-card rounded-2xl border border-gray-200 bg-white px-4 py-4 text-center shadow-sm"
         >
           <p className={`text-xl sm:text-2xl font-bold tracking-tight ${item.accent}`}>
             {item.value}

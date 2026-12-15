@@ -60,9 +60,9 @@ const Contact = () => {
   return (
     <section className="py-10">
       <div className="text-center text-2xl text-gray-500">
-        <p>
-          CONTACT <span className="text-gray-800 font-semibold">US</span>
-        </p>
+        <h1 className="text-3xl font-semibold text-gray-900">
+          Contact <span className="fx-text">Us</span>
+        </h1>
         <p className="mt-2 text-sm text-gray-500">
           Have a question about bookings, doctors, or your account? Send us a note.
         </p>

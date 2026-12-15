@@ -1,9 +1,13 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { assets } from '../assets/assets_frontend/assets';
 import { AppContext } from '../Context/AppContext';
 import getAssetUrl from '../utils/imageUrl';
+import { runThemeTransition } from '../utils/theme';
+
+// How often to look for new alerts (e.g. a waitlisted slot opening up).
+const NOTIFICATION_POLL_MS = 45 * 1000;
 
 const Navbar = () => {
   const navigate = useNavigate();
@@ -16,21 +20,17 @@ const Navbar = () => {
   // index.html applies the saved or system theme before React mounts; start from that.
   const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
   const notifRef = useRef(null);
+  const profileRef = useRef(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', darkMode ? '#0a0d18' : '#5f6FFF');
   }, [darkMode]);
 
-  const toggleTheme = () => {
-    const root = document.documentElement;
-    root.classList.add('theme-transition');
-    window.setTimeout(() => root.classList.remove('theme-transition'), 350);
-    setDarkMode((prev) => {
-      const next = !prev;
-      localStorage.setItem('prescripto-theme', next ? 'dark' : 'light');
-      return next;
-    });
+  const toggleTheme = (event) => {
+    const next = !darkMode;
+    localStorage.setItem('prescripto-theme', next ? 'dark' : 'light');
+    runThemeTransition(event.currentTarget, () => setDarkMode(next));
   };
 
   const avatarUrl = getAssetUrl(userProfile?.image, backendUrl) || assets.profile_pic;
@@ -42,16 +42,24 @@ const Navbar = () => {
       return;
     }
     let active = true;
-    axios
-      .get(`${backendUrl}/api/user/notifications`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      .then(({ data }) => {
-        if (active && data.success) setNotifications(data.notifications || []);
-      })
-      .catch(() => {});
+    const loadNotifications = () => {
+      if (document.visibilityState === 'hidden') return;
+      axios
+        .get(`${backendUrl}/api/user/notifications`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        .then(({ data }) => {
+          if (active && data.success) setNotifications(data.notifications || []);
+        })
+        .catch(() => {});
+    };
+    loadNotifications();
+    const timer = setInterval(loadNotifications, NOTIFICATION_POLL_MS);
+    document.addEventListener('visibilitychange', loadNotifications);
     return () => {
       active = false;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', loadNotifications);
     };
   }, [backendUrl, token]);
 
@@ -72,6 +80,37 @@ const Navbar = () => {
       document.removeEventListener('mousedown', onClickOut);
     };
   }, [showNotifications]);
+
+  useEffect(() => {
+    if (!showProfileMenu) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setShowProfileMenu(false);
+    };
+    const onClickOut = (e) => {
+      if (!profileRef.current?.contains(e.target)) setShowProfileMenu(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onClickOut);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onClickOut);
+    };
+  }, [showProfileMenu]);
+
+  // Full-screen menu: no page scroll behind it, and Escape closes it.
+  useEffect(() => {
+    if (!showMenu) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e) => {
+      if (e.key === 'Escape') setShowMenu(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [showMenu]);
 
   const markAllRead = async () => {
     if (!token || unreadCount === 0) return;
@@ -95,7 +134,8 @@ const Navbar = () => {
   };
 
   return (
-    <div className="sticky top-0 z-30 flex items-center justify-between text-sm py-3.5 mb-5 border-b border-b-gray-300 bg-white/95 backdrop-blur-md px-2 -mx-2 rounded-b-xl">
+    <>
+    <div className="sticky top-0 z-30 flex items-center justify-between text-sm py-3.5 mb-5 fx-nav border-b px-3 sm:px-4 -mx-2 sm:-mx-4 rounded-b-2xl">
       <img onClick={() => navigate('/')} className="w-28 sm:w-36 xl:w-44 shrink-0 cursor-pointer" src={assets.logo} alt="Prescripto Logo" />
       <ul className="hidden xl:flex items-start gap-4 xl:gap-6 mx-4 font-medium whitespace-nowrap">
         <NavLink to="/">
@@ -183,7 +223,7 @@ const Navbar = () => {
             </button>
 
             {showNotifications && (
-              <div className="absolute right-0 top-full z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border bg-white shadow-xl">
+              <div className="fx-menu fx-solid absolute right-0 top-full z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border bg-white shadow-xl">
                 <div className="flex items-center justify-between border-b px-4 py-2.5">
                   <p className="text-xs font-semibold uppercase tracking-wide text-gray-700">Notifications</p>
                   {unreadCount > 0 && (
@@ -219,7 +259,7 @@ const Navbar = () => {
           </div>
         )}
         {token ? (
-          <div className="relative hidden items-center gap-2 md:flex">
+          <div ref={profileRef} className="relative hidden items-center gap-2 md:flex">
             <button
               type="button"
               onClick={() => setShowProfileMenu((visible) => !visible)}
@@ -235,7 +275,7 @@ const Navbar = () => {
                 }}
               />
               {userProfile?.name && (
-                <span className="max-w-28 truncate text-xs font-medium text-gray-700">
+                <span className="hidden max-w-28 truncate text-xs min-[1400px]:inline font-medium text-gray-700">
                   {userProfile.name}
                 </span>
               )}
@@ -246,7 +286,7 @@ const Navbar = () => {
                 showProfileMenu ? 'block' : 'hidden'
               }`}
             >
-              <div className="min-w-52 bg-white border shadow-lg rounded-xl flex flex-col gap-3 p-4">
+              <div className="fx-menu fx-solid min-w-52 bg-white border shadow-lg rounded-xl flex flex-col gap-3 p-4">
                 <button
                   type="button"
                   onClick={() => {
@@ -309,60 +349,69 @@ const Navbar = () => {
           </button>
         )}
 
-        <img onClick={() => setShowMenu(true)} className="w-6 shrink-0 xl:hidden cursor-pointer" src={assets.menu_icon} alt="Menu" />
-
-        {/* Mobile Menu */}
-        <div
-          className={`${
-            showMenu ? 'fixed w-full' : 'h-0 w-0'
-          } xl:hidden right-0 top-0 bottom-0 z-20 overflow-hidden bg-white transition-all`}
-        >
-          <div className="flex items-center justify-between px-5 py-6">
-            <img className="w-36" src={assets.logo} alt="Prescripto" />
-            <img className="w-7 cursor-pointer" onClick={() => setShowMenu(false)} src={assets.cross_icon} alt="Close" />
-          </div>
-          <ul className="flex flex-col items-center gap-2 mt-5 px-5 text-lg font-medium">
-            <NavLink onClick={() => setShowMenu(false)} to="/">
-              <p className="px-4 py-2 rounded inline-block">HOME</p>
-            </NavLink>
-            <NavLink onClick={() => setShowMenu(false)} to="/doctors">
-              <p className="px-4 py-2 rounded inline-block">ALL DOCTORS</p>
-            </NavLink>
-            <NavLink onClick={() => setShowMenu(false)} to="/health-tools">
-              <p className="px-4 py-2 rounded inline-block">HEALTH TOOLS</p>
-            </NavLink>
-            <NavLink onClick={() => setShowMenu(false)} to="/symptom-checker">
-              <p className="px-4 py-2 rounded inline-block">SYMPTOM CHECKER</p>
-            </NavLink>
-            <NavLink onClick={() => setShowMenu(false)} to="/about">
-              <p className="px-4 py-2 rounded inline-block">ABOUT</p>
-            </NavLink>
-            <NavLink onClick={() => setShowMenu(false)} to="/contact">
-              <p className="px-4 py-2 rounded inline-block">CONTACT</p>
-            </NavLink>
-            {token && (
-              <>
-                <NavLink onClick={() => setShowMenu(false)} to="/dashboard">
-                  <p className="px-4 py-2 rounded inline-block">MY HEALTH HUB</p>
-                </NavLink>
-                <NavLink onClick={() => setShowMenu(false)} to="/my-profile">
-                  <p className="px-4 py-2 rounded inline-block">MY PROFILE</p>
-                </NavLink>
-                <NavLink onClick={() => setShowMenu(false)} to="/my-appointment">
-                  <p className="px-4 py-2 rounded inline-block">MY APPOINTMENTS</p>
-                </NavLink>
-                <NavLink onClick={() => setShowMenu(false)} to="/saved-doctors">
-                  <p className="px-4 py-2 rounded inline-block">SAVED DOCTORS</p>
-                </NavLink>
-                <button type="button" onClick={logout} className="px-4 py-2 text-red-600">
-                  LOG OUT
-                </button>
-              </>
-            )}
-          </ul>
-        </div>
+        <button type="button" onClick={() => setShowMenu(true)} aria-label="Open menu" className="shrink-0 p-1.5 xl:hidden">
+          <img className="w-6" src={assets.menu_icon} alt="Menu" />
+        </button>
       </div>
     </div>
+
+    {/* Outside the bar on purpose: the bar's backdrop blur would trap a fixed
+        element inside it and squash this full-screen menu to the bar's height. */}
+    {showMenu && (
+      <div
+        className="fx-menu fixed inset-0 z-50 overflow-y-auto bg-white pb-10 xl:hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Menu"
+      >
+        <div className="flex items-center justify-between px-5 py-6">
+          <img className="w-36" src={assets.logo} alt="Prescripto" />
+          <button type="button" onClick={() => setShowMenu(false)} aria-label="Close menu" className="p-2">
+            <img className="w-6" src={assets.cross_icon} alt="Close" />
+          </button>
+        </div>
+        <ul className="fx-stagger flex flex-col items-center gap-2 mt-5 px-5 text-lg font-medium">
+          <NavLink onClick={() => setShowMenu(false)} to="/">
+            <p className="px-4 py-2 rounded inline-block">HOME</p>
+          </NavLink>
+          <NavLink onClick={() => setShowMenu(false)} to="/doctors">
+            <p className="px-4 py-2 rounded inline-block">ALL DOCTORS</p>
+          </NavLink>
+          <NavLink onClick={() => setShowMenu(false)} to="/health-tools">
+            <p className="px-4 py-2 rounded inline-block">HEALTH TOOLS</p>
+          </NavLink>
+          <NavLink onClick={() => setShowMenu(false)} to="/symptom-checker">
+            <p className="px-4 py-2 rounded inline-block">SYMPTOM CHECKER</p>
+          </NavLink>
+          <NavLink onClick={() => setShowMenu(false)} to="/about">
+            <p className="px-4 py-2 rounded inline-block">ABOUT</p>
+          </NavLink>
+          <NavLink onClick={() => setShowMenu(false)} to="/contact">
+            <p className="px-4 py-2 rounded inline-block">CONTACT</p>
+          </NavLink>
+          {token && (
+            <>
+              <NavLink onClick={() => setShowMenu(false)} to="/dashboard">
+                <p className="px-4 py-2 rounded inline-block">MY HEALTH HUB</p>
+              </NavLink>
+              <NavLink onClick={() => setShowMenu(false)} to="/my-profile">
+                <p className="px-4 py-2 rounded inline-block">MY PROFILE</p>
+              </NavLink>
+              <NavLink onClick={() => setShowMenu(false)} to="/my-appointment">
+                <p className="px-4 py-2 rounded inline-block">MY APPOINTMENTS</p>
+              </NavLink>
+              <NavLink onClick={() => setShowMenu(false)} to="/saved-doctors">
+                <p className="px-4 py-2 rounded inline-block">SAVED DOCTORS</p>
+              </NavLink>
+              <button type="button" onClick={logout} className="px-4 py-2 text-red-600">
+                LOG OUT
+              </button>
+            </>
+          )}
+        </ul>
+      </div>
+    )}
+    </>
   );
 };
 

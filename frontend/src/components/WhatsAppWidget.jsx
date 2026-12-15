@@ -18,16 +18,9 @@ const WhatsAppWidget = () => {
   const [open, setOpen] = useState(false);
   const [recipientPhone, setRecipientPhone] = useState(clinicNumber ? formatDisplayPhone(clinicNumber) : '');
   const [customMessage, setCustomMessage] = useState('');
-  const [showScrollTop, setShowScrollTop] = useState(false);
   const containerRef = useRef(null);
 
   const normalizedRecipient = normalizeWhatsAppPhone(recipientPhone);
-
-  useEffect(() => {
-    const onScroll = () => setShowScrollTop(window.scrollY > 420);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
 
   // Close calmly on Escape or clicking outside
   useEffect(() => {
@@ -65,7 +58,7 @@ const WhatsAppWidget = () => {
         <div
           role="dialog"
           aria-label="WhatsApp Messaging"
-          className="w-80 max-w-[calc(100vw-2.5rem)] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl"
+          className="fx-menu origin-bottom-right w-80 max-w-[calc(100vw-2.5rem)] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl"
         >
           <div className="flex items-center justify-between bg-[#075E54] px-4 py-3 text-white">
             <div>
@@ -138,17 +131,6 @@ const WhatsAppWidget = () => {
             </form>
           </div>
         </div>
-      )}
-
-      {showScrollTop && (
-        <button
-          type="button"
-          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          aria-label="Scroll to top"
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-md transition hover:border-primary hover:text-primary"
-        >
-          ↑
-        </button>
       )}
 
       <button

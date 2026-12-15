@@ -11,7 +11,7 @@ import { buildVerificationUrl, formatVerificationCode } from '../utils/verificat
 const formatPaymentLabel = (appointment) => {
   if (appointment?.payment) return 'PAID';
   const method = appointment?.preVisitIntake?.preferredPaymentMethod;
-  if (method === 'upfront_express') return 'Express Pre-Authorized';
+  if (method === 'upfront_express') return 'Express check-in (pay on arrival)';
   if (method === 'insurance') {
     const provider = appointment?.preVisitIntake?.insuranceProvider;
     return provider ? `Insurance (${provider})` : 'Health Insurance';

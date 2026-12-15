@@ -46,6 +46,7 @@ const DoctorsList = () => {
     about: '',
     address1: '',
     address2: '',
+    newPassword: '',
   });
 
   useEffect(() => {
@@ -100,6 +101,7 @@ const DoctorsList = () => {
       about: doctor.about,
       address1: doctor.address?.line1 || '',
       address2: doctor.address?.line2 || '',
+      newPassword: '',
     });
     setSelectedDoctorId(doctor._id);
     setShowEditModal(true);
@@ -125,6 +127,7 @@ const DoctorsList = () => {
       formData.append('speciality', editForm.speciality);
       formData.append('degree', editForm.degree);
       formData.append('about', editForm.about);
+      if (editForm.newPassword) formData.append('newPassword', editForm.newPassword);
       formData.append('address', JSON.stringify({ line1: editForm.address1, line2: editForm.address2 }));
 
       const { data } = await axios.patch(
@@ -233,14 +236,14 @@ const DoctorsList = () => {
           {filteredDoctors.map((doctor) => (
             <div
               key={doctor._id}
-              className="border border-indigo-100 rounded-xl bg-white overflow-hidden shadow-sm group"
+              className="fx-card border border-indigo-100 rounded-2xl bg-white overflow-hidden shadow-sm group"
             >
-              <div className="relative w-full h-48">
+              <div className="relative w-full h-48 overflow-hidden">
                 <div className="absolute inset-0 bg-indigo-50 group-hover:bg-primary transition-all duration-500" />
                 <img
                   src={getAssetUrl(doctor.image, backendUrl)}
                   alt={doctor.name}
-                  className="relative w-full h-48 object-cover"
+                  className="fx-zoom relative w-full h-48 object-cover"
                 />
               </div>
               <div className="p-4 text-center">
@@ -502,6 +505,24 @@ const DoctorsList = () => {
                   className="border rounded px-3 py-2 mt-1"
                   type="text"
                 />
+              </div>
+              <div className="flex flex-col">
+                <label className="text-gray-600" htmlFor="edit-new-password">
+                  Set a new password (only if the doctor forgot theirs)
+                </label>
+                <input
+                  id="edit-new-password"
+                  name="newPassword"
+                  value={editForm.newPassword}
+                  onChange={handleEditChange}
+                  className="border rounded px-3 py-2 mt-1"
+                  type="text"
+                  autoComplete="off"
+                  placeholder="Leave blank to keep the current password"
+                />
+                <p className="mt-1 text-xs text-gray-500">
+                  At least 8 characters with a letter and a number. The doctor is signed out everywhere.
+                </p>
               </div>
               <div className="flex flex-col">
                 <label className="text-gray-600">About Doctor</label>

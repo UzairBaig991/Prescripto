@@ -1,0 +1,457 @@
+/* =========================================================
+   EFFECTS LAYER: aurora background, glass surfaces, gradients, motion
+   Loaded after index.css. The patient app and the admin/doctor portal
+   each keep an identical copy of this file.
+
+   Rules of thumb
+   - Real backdrop blur is reserved for things that float over content
+     (navbar, modals, hero chips). Ordinary cards are translucent only,
+     which looks the same over a smooth background and scrolls smoothly.
+   - Never put transform/backdrop-filter on an ancestor of a
+     position: fixed element: it would trap the fixed element inside it.
+   - White-paper receipts (.paper-receipt-sheet) are never touched.
+   - Everything stands still under prefers-reduced-motion.
+   ========================================================= */
+:root {
+  --fx-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --fx-grad: linear-gradient(115deg, #5f6fff 0%, #7a5cff 45%, #4f8dff 100%);
+  --fx-card: linear-gradient(170deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.68));
+  --fx-card-shadow: 0 1px 2px rgba(49, 56, 130, 0.05), 0 14px 34px -22px rgba(70, 80, 190, 0.4);
+  --fx-card-shadow-hover: 0 24px 48px -24px rgba(80, 90, 220, 0.5);
+  --fx-edge: rgba(95, 111, 255, 0.14);
+  --fx-glass: rgba(255, 255, 255, 0.72);
+  --fx-spot: rgba(95, 111, 255, 0.14);
+}
+
+html.dark {
+  --fx-grad: linear-gradient(115deg, #6573ff 0%, #8f6bff 48%, #4f9dff 100%);
+  --fx-card: linear-gradient(165deg, rgba(148, 160, 255, 0.13) 0%, rgba(122, 134, 220, 0.05) 42%, rgba(120, 200, 255, 0.04) 100%);
+  --fx-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 22px 44px -28px rgba(0, 0, 0, 0.9);
+  --fx-card-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 26px 54px -26px rgba(101, 115, 255, 0.55);
+  --fx-edge: rgba(165, 180, 252, 0.16);
+  --fx-glass: rgba(14, 18, 34, 0.72);
+  --fx-spot: rgba(150, 162, 255, 0.2);
+}
+
+/* ---------- Aurora background ---------- */
+html {
+  background-color: #f7f8ff;
+}
+
+html.dark {
+  background-color: var(--pd-bg);
+}
+
+body,
+html.dark body {
+  background-color: transparent;
+}
+
+body::before,
+html.dark body::before {
+  content: '';
+  position: fixed;
+  inset: -18vmax;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(38vmax 30vmax at 22% 18%, rgba(95, 111, 255, 0.2), transparent 70%),
+    radial-gradient(34vmax 28vmax at 82% 24%, rgba(167, 122, 255, 0.17), transparent 70%),
+    radial-gradient(40vmax 30vmax at 62% 92%, rgba(56, 189, 248, 0.16), transparent 70%);
+  animation: fxAurora 32s ease-in-out infinite alternate;
+}
+
+html.dark body::before {
+  background:
+    radial-gradient(40vmax 32vmax at 20% 16%, rgba(92, 106, 255, 0.34), transparent 70%),
+    radial-gradient(36vmax 30vmax at 84% 22%, rgba(150, 92, 255, 0.26), transparent 70%),
+    radial-gradient(50vmax 34vmax at 50% 55%, rgba(70, 72, 190, 0.17), transparent 72%),
+    radial-gradient(44vmax 32vmax at 64% 94%, rgba(20, 168, 190, 0.2), transparent 70%);
+}
+
+/* Faint stars over the midnight sky */
+html.dark body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.55;
+  background-image:
+    radial-gradient(1px 1px at 40px 60px, rgba(255, 255, 255, 0.75), transparent),
+    radial-gradient(1px 1px at 180px 150px, rgba(190, 200, 255, 0.7), transparent),
+    radial-gradient(1.4px 1.4px at 290px 40px, rgba(255, 255, 255, 0.6), transparent),
+    radial-gradient(1px 1px at 340px 260px, rgba(160, 220, 255, 0.65), transparent),
+    radial-gradient(1px 1px at 110px 300px, rgba(255, 255, 255, 0.5), transparent);
+  background-size: 380px 340px;
+}
+
+@keyframes fxAurora {
+  from {
+    transform: translate3d(-3%, -2%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(4%, 3%, 0) scale(1.08);
+  }
+}
+
+/* ---------- Cards ---------- */
+:is(.rounded-xl, .rounded-2xl):is(.border, .border-2).bg-white:not(.fixed *, .paper-receipt-sheet, .paper-receipt-sheet *, .fx-solid) {
+  background-image: var(--fx-card);
+  background-color: transparent;
+  box-shadow: var(--fx-card-shadow);
+}
+
+:is(.rounded-xl, .rounded-2xl).border.bg-white:not([class*='border-red'], [class*='border-amber'], .fixed *, .paper-receipt-sheet, .paper-receipt-sheet *, .fx-solid) {
+  border-color: var(--fx-edge);
+}
+
+html.dark body :is(.rounded-xl, .rounded-2xl):is(.border, .border-2).bg-white:not(.fixed *, .paper-receipt-sheet, .paper-receipt-sheet *, .fx-solid) {
+  background-color: rgba(15, 19, 36, 0.66) !important;
+  box-shadow: var(--fx-card-shadow);
+}
+
+/* Interactive cards: lift, soft glow and a light that follows the pointer.
+   Pointer position arrives as --mx / --my (see utils/spotlight.js). */
+.fx-card {
+  position: relative;
+  isolation: isolate;
+  transition: transform 0.45s var(--fx-ease), box-shadow 0.45s var(--fx-ease), border-color 0.3s ease;
+}
+
+.fx-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 0%), var(--fx-spot), transparent 70%);
+  transition: opacity 0.35s ease;
+}
+
+@media (hover: hover) {
+  .fx-card:hover,
+  html.dark body .fx-card.bg-white:hover:not(.fixed *, .paper-receipt-sheet, .paper-receipt-sheet *, .fx-solid) {
+    transform: translateY(-5px);
+    border-color: rgba(122, 134, 255, 0.5) !important;
+    box-shadow: var(--fx-card-shadow-hover) !important;
+  }
+
+  .fx-card:hover::after {
+    opacity: 1;
+  }
+
+  .fx-card:hover .fx-zoom {
+    transform: scale(1.045);
+  }
+}
+
+.fx-zoom {
+  object-position: top;
+  transition: transform 0.7s var(--fx-ease);
+}
+
+/* ---------- Floating glass: navbar, modals, menus ---------- */
+html body .fx-nav {
+  background-color: var(--fx-glass) !important;
+  backdrop-filter: blur(18px) saturate(170%);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  border-color: var(--fx-edge) !important;
+  box-shadow: 0 12px 32px -24px rgba(60, 70, 180, 0.55);
+}
+
+.fixed.inset-0[class*='bg-black/'],
+.fixed.inset-0[class*='bg-slate-950/'] {
+  background-color: rgba(18, 20, 48, 0.5);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  animation: fxFade 0.22s ease-out;
+}
+
+html.dark .fixed.inset-0[class*='bg-black/'],
+html.dark .fixed.inset-0[class*='bg-slate-950/'] {
+  background-color: rgba(4, 6, 16, 0.68);
+}
+
+.fixed.inset-0[class*='bg-black/'] > *,
+.fixed.inset-0[class*='bg-slate-950/'] > * {
+  animation: fxPop 0.36s var(--fx-ease);
+}
+
+html.dark body .fixed.inset-0 > .bg-white:not(.paper-receipt-sheet) {
+  background-color: #12172b !important;
+  background-image: linear-gradient(165deg, rgba(148, 160, 255, 0.12), transparent 45%);
+  border: 1px solid rgba(165, 180, 252, 0.2);
+  box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.95), 0 0 70px -30px rgba(101, 115, 255, 0.6);
+}
+
+.fx-menu {
+  transform-origin: top right;
+  animation: fxPop 0.24s var(--fx-ease);
+}
+
+/* ---------- Buttons ---------- */
+:is(button, a).bg-primary {
+  background-image: var(--fx-grad);
+  background-size: 200% 100%;
+  background-position: 0% 50%;
+  box-shadow: 0 10px 22px -12px rgba(95, 111, 255, 0.85);
+  transition: background-position 0.5s var(--fx-ease), transform 0.25s var(--fx-ease), box-shadow 0.25s ease, opacity 0.2s ease;
+}
+
+html.dark body :is(button, a).bg-primary:not(.paper-receipt-sheet *) {
+  background: var(--fx-grad) 0% 50% / 200% 100% !important;
+  box-shadow: 0 10px 26px -10px rgba(112, 120, 255, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+@media (hover: hover) {
+  :is(button, a).bg-primary:hover:not(:disabled),
+  html.dark body :is(button, a).bg-primary:hover:not(:disabled, .paper-receipt-sheet *) {
+    background-position: 100% 50% !important;
+    transform: translateY(-1px);
+    box-shadow: 0 16px 30px -12px rgba(95, 111, 255, 0.9);
+  }
+}
+
+:is(button, a):is(.bg-primary, .rounded-full):active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+:is(button, a).bg-primary:disabled,
+html.dark body :is(button, a).bg-primary:disabled:not(.paper-receipt-sheet *) {
+  background-image: none !important;
+  box-shadow: none;
+}
+
+html.dark body :is(button, a).bg-primary:disabled:not(.paper-receipt-sheet *) {
+  background-color: #2a3352 !important;
+  color: #97a1bd !important;
+}
+
+/* ---------- Gradient text ---------- */
+.fx-text {
+  background: linear-gradient(100deg, #4b5bff 0%, #8a4dff 50%, #1f8fe0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+}
+
+html.dark .fx-text {
+  background-image: linear-gradient(100deg, #b4bcff 0%, #d2b4ff 48%, #8fdcff 100%);
+}
+
+/* ---------- Hero & banners ---------- */
+.fx-hero {
+  position: relative;
+  isolation: isolate;
+  background-image:
+    radial-gradient(60% 90% at 100% 0%, rgba(190, 120, 255, 0.75), transparent 70%),
+    radial-gradient(55% 80% at 0% 100%, rgba(56, 170, 255, 0.55), transparent 70%),
+    linear-gradient(120deg, #4b5bff 0%, #5f6fff 40%, #7a50f5 100%);
+  background-size: 140% 140%;
+  animation: fxPan 18s ease-in-out infinite alternate;
+  box-shadow: 0 40px 80px -44px rgba(75, 91, 255, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+html.dark body .fx-hero {
+  background-image:
+    radial-gradient(60% 90% at 100% 0%, rgba(168, 100, 255, 0.6), transparent 70%),
+    radial-gradient(55% 80% at 0% 100%, rgba(30, 140, 220, 0.42), transparent 70%),
+    linear-gradient(120deg, #2a2f8f 0%, #3a3db4 45%, #5a37b8 100%) !important;
+}
+
+html.dark .fx-hero-search::placeholder {
+  color: rgba(255, 255, 255, 0.78) !important;
+}
+
+html.dark .fx-hero .bg-white img {
+  filter: brightness(0) invert(1);
+}
+
+.fx-blob {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  filter: blur(48px);
+  animation: fxDrift 16s ease-in-out infinite alternate;
+}
+
+.fx-chip {
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  /* Indigo-tinted so white text stays readable even over a white coat */
+  background: linear-gradient(150deg, rgba(72, 70, 190, 0.62), rgba(46, 40, 140, 0.72));
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  box-shadow: 0 18px 36px -18px rgba(18, 20, 80, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  color: #ffffff;
+  animation: fxFloat 6s ease-in-out infinite;
+}
+
+.fx-chip--late {
+  animation-delay: -3s;
+}
+
+/* Heartbeat line: one pulse travels along the trace. It fades out on the left,
+   where headings and buttons sit. */
+.fx-ecg {
+  -webkit-mask-image: linear-gradient(90deg, transparent 30%, #000 62%);
+  mask-image: linear-gradient(90deg, transparent 30%, #000 62%);
+}
+
+.fx-ecg path {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.16);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.fx-ecg path + path {
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-linecap: round;
+  stroke-dasharray: 14 86;
+  stroke-dashoffset: 100;
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.8));
+  animation: fxEcg 4.6s linear infinite;
+}
+
+/* ---------- Icon tiles ---------- */
+.fx-tile {
+  border: 1px solid var(--fx-edge);
+  background: var(--fx-card);
+  box-shadow: var(--fx-card-shadow);
+  transition: transform 0.45s var(--fx-ease), box-shadow 0.45s var(--fx-ease), border-color 0.3s ease;
+}
+
+@media (hover: hover) {
+  .group:hover .fx-tile {
+    transform: translateY(-6px);
+    border-color: rgba(122, 134, 255, 0.5);
+    box-shadow: var(--fx-card-shadow-hover);
+  }
+}
+
+.fx-badge {
+  background: var(--fx-grad);
+  color: #ffffff !important;
+  box-shadow: 0 10px 20px -10px rgba(95, 111, 255, 0.9);
+}
+
+/* ---------- Bars, chips, skeletons ---------- */
+.fx-bar {
+  background-image: var(--fx-grad) !important;
+  transform-origin: left;
+  animation: fxGrow 0.9s var(--fx-ease) backwards;
+}
+
+.fx-stagger > * {
+  animation: fxRise 0.42s var(--fx-ease) backwards;
+}
+
+.animate-pulse:is(.bg-gray-100, .bg-gray-200, .rounded-xl) {
+  position: relative;
+  overflow: hidden;
+}
+
+.animate-pulse:is(.bg-gray-100, .bg-gray-200, .rounded-xl)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 25%, rgba(255, 255, 255, 0.65) 50%, transparent 75%);
+  transform: translateX(-100%);
+  animation: fxSheen 1.6s ease-in-out infinite;
+}
+
+html.dark .animate-pulse:is(.bg-gray-100, .bg-gray-200, .rounded-xl)::after {
+  background: linear-gradient(100deg, transparent 25%, rgba(165, 180, 252, 0.14) 50%, transparent 75%);
+}
+
+html.dark .divide-y:not(.paper-receipt-sheet, .paper-receipt-sheet *) > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--pd-border);
+}
+
+/* ---------- Page and scroll reveals ---------- */
+.fx-page {
+  animation: fxRise 0.5s var(--fx-ease) backwards;
+}
+
+.fx-reveal:not(.is-visible) {
+  opacity: 0;
+}
+
+.fx-reveal.is-visible {
+  animation: fxRise 0.75s var(--fx-ease) backwards;
+}
+
+/* `backwards` (not `both`) so hover transforms still work once it has played */
+.fx-reveal.is-visible .fx-stagger > * {
+  animation: fxRise 0.6s var(--fx-ease) backwards;
+}
+
+.fx-stagger > :nth-child(2) { animation-delay: 45ms !important; }
+.fx-stagger > :nth-child(3) { animation-delay: 90ms !important; }
+.fx-stagger > :nth-child(4) { animation-delay: 135ms !important; }
+.fx-stagger > :nth-child(5) { animation-delay: 180ms !important; }
+.fx-stagger > :nth-child(6) { animation-delay: 225ms !important; }
+.fx-stagger > :nth-child(7) { animation-delay: 270ms !important; }
+.fx-stagger > :nth-child(n + 8) { animation-delay: 315ms !important; }
+
+/* ---------- Theme switch: the new theme spreads out from the button ---------- */
+html.theme-wipe::view-transition-old(root),
+html.theme-wipe::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.theme-wipe::view-transition-new(root) {
+  animation: fxWipe 0.6s cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+@keyframes fxWipe {
+  from { clip-path: circle(0 at var(--tx, 90%) var(--ty, 0%)); }
+  to { clip-path: circle(150vmax at var(--tx, 90%) var(--ty, 0%)); }
+}
+
+@keyframes fxFade { from { opacity: 0; } }
+@keyframes fxPop { from { opacity: 0; transform: translateY(10px) scale(0.97); } }
+@keyframes fxRise { from { opacity: 0; transform: translateY(18px); } }
+@keyframes fxGrow { from { transform: scaleX(0); } }
+@keyframes fxSheen { to { transform: translateX(100%); } }
+@keyframes fxFloat { 50% { transform: translateY(-10px); } }
+@keyframes fxPan { from { background-position: 0% 30%; } to { background-position: 100% 70%; } }
+@keyframes fxDrift { from { transform: translate(-8%, -6%); } to { transform: translate(14%, 10%) scale(1.15); } }
+@keyframes fxEcg { to { stroke-dashoffset: 0; } }
+
+/* ---------- Accessibility & print ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .fx-reveal:not(.is-visible) {
+    opacity: 1;
+  }
+}
+
+/* Without backdrop blur, translucent panels would be hard to read */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --fx-glass: rgba(255, 255, 255, 0.96); }
+  html.dark { --fx-glass: rgba(14, 18, 34, 0.97); }
+}
+
+@media print {
+  body::before,
+  html.dark body::before,
+  html.dark body::after {
+    display: none;
+  }
+
+  .fx-reveal:not(.is-visible) {
+    opacity: 1;
+  }
+}

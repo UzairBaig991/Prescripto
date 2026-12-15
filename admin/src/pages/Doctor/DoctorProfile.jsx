@@ -15,7 +15,7 @@ const dayLabels = [
 ];
 
 const DoctorProfile = () => {
-  const { backendUrl, dToken } = useContext(DoctorContext);
+  const { backendUrl, dToken, setDToken } = useContext(DoctorContext);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -135,7 +135,12 @@ const DoctorProfile = () => {
         { headers: { dtoken: dToken } }
       );
       if (data.success) {
-        toast.success('Password updated successfully.');
+        // Older sessions were just signed out; keep this one going.
+        if (data.token) {
+          localStorage.setItem('dToken', data.token);
+          setDToken(data.token);
+        }
+        toast.success(data.message || 'Password updated successfully.');
         setCurrentPassword('');
         setNewPassword('');
       } else {

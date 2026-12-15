@@ -6,6 +6,7 @@ import SymptomHelper from '../components/SymptomHelper';
 import TopDoctors from '../components/TopDoctors';
 import HowItWorks from '../components/HowItWorks';
 import Banner from '../components/Banner';
+import Reveal from '../components/Reveal';
 
 const Home = () => {
   return (
@@ -13,11 +14,11 @@ const Home = () => {
       <Header />
       <LiveStatsStrip />
       <NextVisitBanner />
-      <SpecialityMenu />
-      <SymptomHelper />
-      <TopDoctors />
-      <HowItWorks />
-      <Banner />
+      <Reveal><SpecialityMenu /></Reveal>
+      <Reveal><SymptomHelper /></Reveal>
+      <Reveal><TopDoctors /></Reveal>
+      <Reveal><HowItWorks /></Reveal>
+      <Reveal><Banner /></Reveal>
     </div>
   );
 };

@@ -10,7 +10,7 @@ const getCountdownLabel = (slotDate, slotTime) => {
   const target = new Date(`${slotDate}T${slotTime}:00`);
   if (Number.isNaN(target.getTime())) return '';
   const diffMs = target.getTime() - Date.now();
-  if (diffMs <= 0) return 'Starting soon';
+  if (diffMs <= 0) return 'Happening now';
   const totalMinutes = Math.floor(diffMs / 60000);
   const days = Math.floor(totalMinutes / (60 * 24));
   const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
@@ -18,6 +18,13 @@ const getCountdownLabel = (slotDate, slotTime) => {
   if (days > 0) return `In ${days}d ${hours}h`;
   if (hours > 0) return `In ${hours}h ${mins}m`;
   return `In ${Math.max(1, mins)}m`;
+};
+
+// Keep showing a visit for an hour after it starts (patients run late), then move on
+// even if the clinic hasn't marked it completed yet.
+const isStillRelevant = (visit) => {
+  const start = new Date(`${visit.slotDate}T${visit.slotTime}:00`).getTime();
+  return !Number.isNaN(start) && start > Date.now() - 60 * 60 * 1000;
 };
 
 const NextVisitBanner = () => {
@@ -45,7 +52,7 @@ const NextVisitBanner = () => {
       .then(({ data }) => {
         if (!active || !data.success) return;
         const upcoming = (data.appointments || [])
-          .filter((a) => !a.cancelled && !a.isCompleted)
+          .filter((a) => !a.cancelled && !a.isCompleted && isStillRelevant(a))
           .sort((a, b) => `${a.slotDate} ${a.slotTime}`.localeCompare(`${b.slotDate} ${b.slotTime}`));
         setNextVisit(upcoming[0] || null);
       })

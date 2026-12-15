@@ -214,7 +214,7 @@ const Doctors = () => {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div key={speciality || 'all'} className="fx-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {filteredDoctors.map((doctor) => {
                 const isSaved = favorites.includes(String(doctor._id));
                 return (
@@ -229,7 +229,7 @@ const Doctors = () => {
                         openDoctor(doctor._id);
                       }
                     }}
-                    className="relative overflow-hidden rounded-xl border border-indigo-100 bg-white text-left transition hover:-translate-y-1 hover:shadow-md cursor-pointer"
+                    className="fx-card relative overflow-hidden rounded-2xl border border-indigo-100 bg-white text-left cursor-pointer"
                   >
                     <button
                       type="button"
@@ -245,7 +245,7 @@ const Doctors = () => {
                       {isSaved ? '♥' : '♡'}
                     </button>
                     <img
-                      className="h-52 w-full bg-indigo-50 object-cover"
+                      className="fx-zoom h-52 w-full bg-indigo-50 object-cover"
                       src={getAssetUrl(doctor.image, backendUrl) || assets.profile_pic}
                       alt={doctor.name}
                       onError={(event) => {
@@ -347,7 +347,7 @@ const Doctors = () => {
                       <img
                         src={getAssetUrl(doc.image, backendUrl) || assets.profile_pic}
                         alt={doc.name}
-                        className="h-36 w-full rounded-lg bg-indigo-50 object-cover"
+                        className="h-36 w-full rounded-lg bg-indigo-50 object-cover object-top"
                         onError={(e) => {
                           e.currentTarget.src = assets.profile_pic;
                         }}
@@ -401,7 +401,7 @@ const Doctors = () => {
                       }}
                       className="mt-4 w-full rounded-full bg-primary py-2 text-xs font-medium text-white hover:bg-blue-700"
                     >
-                      Book {doc.name.split(' ')[0]}
+                      Book {doc.name}
                     </button>
                   </div>
                 );

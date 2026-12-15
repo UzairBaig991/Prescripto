@@ -17,11 +17,13 @@ const RelatedDoctor = ({ speciality, docId }) => {
     }
   }, [doctors, speciality, docId])
 
+  if (relDoc.length === 0) return null
+
   return (
     <div className='flex flex-col items-center gap-4 my-16 text-gray-900 md:mx-10'>
-      <h1 className='text-3xl font-medium'>Related specialists</h1>
+      <h2 className='text-3xl font-semibold'>Related <span className='fx-text'>specialists</span></h2>
       <p className='sm:w-1/3 text-center text-sm'>
-        Simply browse through our extensive list of trusted doctors.
+        Other {speciality} doctors you can book.
       </p>
 
       <div className='w-full grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 pt-5 gap-y-6 px-3 sm:px-0'>
@@ -31,11 +33,11 @@ const RelatedDoctor = ({ speciality, docId }) => {
               navigate(`/appointment/${item._id}`)
               window.scrollTo(0, 0)
             }}
-            className='border border-blue-200 rounded-xl overflow-hidden cursor-pointer hover:-translate-y-2 transition-all duration-500'
+            className='fx-card border border-indigo-200 rounded-2xl overflow-hidden cursor-pointer bg-white'
             key={item._id}
           >
             <img
-              className='bg-blue-50 w-full h-48 object-cover'
+              className='fx-zoom bg-blue-50 w-full h-48 object-cover'
               src={getAssetUrl(item.image, backendUrl) || assets.profile_pic}
               alt={item.name}
               onError={(event) => { event.currentTarget.src = assets.profile_pic; }}
@@ -57,9 +59,9 @@ const RelatedDoctor = ({ speciality, docId }) => {
           navigate('/doctors')
           window.scrollTo(0, 0)
         }}
-        className='bg-blue-50 text-gray-600 px-12 py-3 rounded-full mt-10'
+        className='bg-primary text-white px-10 py-3 rounded-full mt-10 font-medium'
       >
-        more
+        View all doctors
       </button>
     </div>
   )

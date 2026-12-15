@@ -16,22 +16,6 @@ body {
   color: #1f2937;
 }
 
-@keyframes fadeInSoft {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-section,
-main {
-  animation: fadeInSoft 0.25s ease-out;
-}
-
 /* =========================================================
    DARK MODE: "Midnight Indigo"
    Deep ink-navy surfaces, the brand indigo softened for night use,
@@ -1080,6 +1064,8 @@ html.dark .theme-switch__thumb {
 
 .active hr {
   @apply block;
+  transform-origin: center;
+  animation: fxGrow 0.35s ease-out;
 }
 
 ::-webkit-scrollbar {
@@ -1187,6 +1173,7 @@ html.dark .paper-receipt-sheet .paper-border-soft {
 @media print {
   body * {
     visibility: hidden;
+    transition: none !important;
   }
   .paper-receipt-print-area,
   .paper-receipt-print-area * {
@@ -1201,6 +1188,20 @@ html.dark .paper-receipt-sheet .paper-border-soft {
     box-shadow: none !important;
     border: 1px solid #cbd5e1 !important;
     background: #ffffff !important;
+  }
+  /* Emergency Medical ID card */
+  html body .id-print-area,
+  html body .id-print-area * {
+    visibility: visible;
+    color: #0f172a !important;
+    background: #ffffff !important;
+  }
+  html body .id-print-area {
+    position: fixed !important;
+    inset: 0 auto auto 0 !important;
+    width: 100% !important;
+    max-width: 520px !important;
+    box-shadow: none !important;
   }
   .no-print {
     display: none !important;

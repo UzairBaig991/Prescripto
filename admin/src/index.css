@@ -220,7 +220,7 @@ html.dark ul img:not([data-color-icon]) {
   filter: brightness(0) invert(0.85);
 }
 
-html.dark ul .bg-\[\#F2F3FF\] img {
+html.dark ul .bg-\[\#F2F3FF\] img:not([data-color-icon]) {
   filter: brightness(0) invert(1);
 }
 

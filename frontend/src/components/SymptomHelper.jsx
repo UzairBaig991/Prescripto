@@ -56,20 +56,20 @@ const SymptomHelper = () => {
       <div className="max-w-2xl">
         <p className="text-xs font-semibold uppercase tracking-wider text-primary">Not sure who to see?</p>
         <h2 className="mt-1 text-2xl sm:text-3xl font-semibold text-gray-900">
-          Match your symptoms to the right specialist
+          Match your symptoms to <span className="fx-text">the right specialist</span>
         </h2>
         <p className="mt-2 text-sm text-gray-600">
           Select what you are experiencing to browse verified specialists ready to help.
         </p>
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="fx-stagger mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {symptomGuides.map((item) => (
           <button
             key={item.symptom}
             type="button"
             onClick={() => handleSelect(item.speciality)}
-            className="group rounded-xl border border-gray-200 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-primary hover:shadow-md"
+            className="fx-card group rounded-xl border border-gray-200 bg-white p-4 text-left"
           >
             <p className="font-medium text-gray-900 group-hover:text-primary transition">
               {item.symptom}

@@ -1,7 +1,8 @@
-import { useContext, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import WaitlistCard from '../components/WaitlistCard';
+import SlotHoldTimer from '../components/SlotHoldTimer';
 import { toast } from 'react-toastify';
 import { AppContext } from '../Context/AppContext';
 import getAssetUrl from '../utils/imageUrl';
@@ -57,6 +58,9 @@ const Appointment = () => {
   const [submittingReview, setSubmittingReview] = useState(false);
 
   const docInfo = doctors.find((doctor) => doctor._id === docId);
+  // The doctors list refreshes on window focus; depend on this instead of docInfo so
+  // that refresh doesn't reload the slots and interrupt someone mid-booking.
+  const hasDoctor = Boolean(docInfo);
 
   useEffect(() => {
     if (userProfile?.name && !patientName) setPatientName(userProfile.name);
@@ -85,7 +89,7 @@ const Appointment = () => {
   );
 
   useEffect(() => {
-    if (!docInfo) return;
+    if (!hasDoctor) return;
 
     let active = true;
     setSlotsLoading(true);
@@ -120,11 +124,11 @@ const Appointment = () => {
     return () => {
       active = false;
     };
-  }, [backendUrl, docId, docInfo, slotRequestConfig]);
+  }, [backendUrl, docId, hasDoctor, slotRequestConfig]);
 
   // Live schedule sync polling every 15s to prevent stale availability
   useEffect(() => {
-    if (!docInfo) return;
+    if (!hasDoctor) return;
     const syncSlots = () => {
       axios
         .get(`${backendUrl}/api/doctor/get-slots/${docId}`, slotRequestConfig)
@@ -142,9 +146,10 @@ const Appointment = () => {
       clearInterval(interval);
       window.removeEventListener('focus', syncSlots);
     };
-  }, [backendUrl, docId, docInfo, slotRequestConfig]);
+  }, [backendUrl, docId, hasDoctor, slotRequestConfig]);
 
   const handleSelectTime = async (time) => {
+    if (time === selectedTime && slotHoldUntil) return;
     setSelectedTime(time);
     setSlotHoldUntil(null);
     if (!token || !selectedDateKey) return;
@@ -164,6 +169,24 @@ const Appointment = () => {
       }
     }
   };
+
+  // Give the slot back straight away when leaving the page or changing day, rather
+  // than blocking it for other patients until the hold runs out.
+  useEffect(() => {
+    if (!slotHoldUntil || !selectedTime || !token) return undefined;
+    const held = { slotDate: selectedDateKey, slotTime: selectedTime };
+    return () => {
+      axios
+        .post(`${backendUrl}/api/doctor/${docId}/release-slot`, held, { headers: { Authorization: `Bearer ${token}` } })
+        .catch(() => {});
+    };
+  }, [backendUrl, docId, selectedDateKey, selectedTime, slotHoldUntil, token]);
+
+  const handleHoldExpired = useCallback(() => {
+    setSlotHoldUntil(null);
+    setSelectedTime('');
+    toast.info('Your 3-minute hold ended. Pick a time again to continue.');
+  }, []);
 
   const selectedDayIsWorking = useMemo(() => {
     const dayObj = days[selectedDay];
@@ -273,6 +296,7 @@ const Appointment = () => {
       }
 
       setSelectedTime('');
+      setSlotHoldUntil(null);
       setReason('');
     } catch (error) {
       toast.error(error.response?.data?.message || 'Unable to book this appointment.');
@@ -448,6 +472,7 @@ const Appointment = () => {
                 onClick={() => {
                   setSelectedDay(index);
                   setSelectedTime('');
+                  setSlotHoldUntil(null);
                 }}
                 aria-pressed={selectedDay === index}
                 className={`flex h-20 min-w-16 flex-col items-center justify-center rounded-full text-sm transition ${
@@ -471,7 +496,7 @@ const Appointment = () => {
         ) : !docInfo.available ? (
           <p className="py-6 text-sm text-amber-700">This doctor is not currently accepting appointments.</p>
         ) : availableTimes.length ? (
-          <div className="mt-4 flex flex-wrap gap-3">
+          <div key={selectedDateKey} className="fx-stagger mt-4 flex flex-wrap gap-3">
             {availableTimes.map((time, idx) => {
               const isPrioritySlot = idx === 0 && (priorityLevel === 'urgent' || priorityLevel === 'priority');
               return (
@@ -608,7 +633,7 @@ const Appointment = () => {
                   className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs"
                 >
                   <option value="clinic_pay">Pay at Clinic Reception</option>
-                  <option value="upfront_express">Pre-Authorize Upfront (Express Check-In)</option>
+                  <option value="upfront_express">Express Check-In (details ready, pay on arrival)</option>
                   <option value="insurance">Health Insurance Coverage</option>
                 </select>
               </div>
@@ -637,17 +662,13 @@ const Appointment = () => {
               <p className="text-xs font-semibold uppercase tracking-wide text-primary">
                 Booking Summary &amp; Dual-Phase Timing
               </p>
-              {slotHoldUntil && (
-                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800">
-                  🔒 Slot locked for you (3 min hold)
-                </span>
-              )}
+              {slotHoldUntil && <SlotHoldTimer expiresAt={slotHoldUntil} onExpire={handleHoldExpired} />}
             </div>
             <div className="mt-2 grid grid-cols-2 gap-2 text-gray-700">
               <span>Doctor: <strong className="text-gray-900">{docInfo.name}</strong></span>
               <span>
                 Fee: <strong className="text-gray-900">{currencySymbol} {docInfo.fees}</strong>{' '}
-                ({preferredPaymentMethod === 'upfront_express' ? 'Express Pre-Auth' : preferredPaymentMethod === 'insurance' ? 'Insurance' : 'At clinic'})
+                ({preferredPaymentMethod === 'upfront_express' ? 'Express, on arrival' : preferredPaymentMethod === 'insurance' ? 'Insurance' : 'At clinic'})
               </span>
               <span>
                 Date:{' '}

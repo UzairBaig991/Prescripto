@@ -1,8 +1,9 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useLayoutEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { assets } from '../assets/assets';
 import { AdminContext } from '../context/AdminContext';
 import { DoctorContext } from '../context/DoctorContext';
+import { runThemeTransition } from '../utils/theme';
 
 const Navbar = () => {
   const { aToken, setAToken } = useContext(AdminContext);
@@ -11,20 +12,15 @@ const Navbar = () => {
   // index.html applies the saved or system theme before React mounts; start from that.
   const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', darkMode ? '#0a0d18' : '#5f6FFF');
   }, [darkMode]);
 
-  const toggleTheme = () => {
-    const root = document.documentElement;
-    root.classList.add('theme-transition');
-    window.setTimeout(() => root.classList.remove('theme-transition'), 350);
-    setDarkMode((prev) => {
-      const next = !prev;
-      localStorage.setItem('prescripto-admin-theme', next ? 'dark' : 'light');
-      return next;
-    });
+  const toggleTheme = (event) => {
+    const next = !darkMode;
+    localStorage.setItem('prescripto-admin-theme', next ? 'dark' : 'light');
+    runThemeTransition(event.currentTarget, () => setDarkMode(next));
   };
 
   const logout = () => {
@@ -40,7 +36,7 @@ const Navbar = () => {
   };
 
   return (
-    <div className="sticky top-0 z-30 flex justify-between items-center px-4 sm:px-10 py-3 border-b bg-white/95 backdrop-blur-md">
+    <div className="sticky top-0 z-30 flex justify-between items-center px-4 sm:px-10 py-3 border-b fx-nav">
       <div className="flex items-center gap-2 text-xs">
         <img
           onClick={() => navigate(aToken ? '/admin-dashboard' : '/doctor-dashboard')}
@@ -48,7 +44,7 @@ const Navbar = () => {
           src={assets.admin_logo}
           alt="Prescripto"
         />
-        <p className="border px-2.5 py-0.5 rounded-full border-gray-500 text-gray-600 font-medium">
+        <p className="hidden sm:block border px-2.5 py-0.5 rounded-full border-gray-500 text-gray-600 font-medium">
           {aToken ? 'Admin' : 'Doctor'}
         </p>
       </div>
@@ -78,7 +74,7 @@ const Navbar = () => {
         <button
           type="button"
           onClick={logout}
-          className="bg-primary text-white text-sm px-8 py-2 rounded-full hover:opacity-95"
+          className="bg-primary text-white text-sm px-5 sm:px-8 py-2 rounded-full"
         >
           Logout
         </button>

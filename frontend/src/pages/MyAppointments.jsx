@@ -7,9 +7,7 @@ import { AppContext } from '../Context/AppContext';
 import getAssetUrl from '../utils/imageUrl';
 import {
   buildAppointmentWhatsAppUrl,
-  buildPrescriptionWhatsAppUrl,
   formatAppointmentSummaryText,
-  formatPrescriptionSummaryText,
 } from '../utils/whatsapp';
 import { buildGoogleCalendarUrl, downloadAppointmentIcs } from '../utils/calendar';
 import WhatsAppConfirmationReceipt from '../components/WhatsAppConfirmationReceipt';
@@ -420,32 +418,6 @@ const MyAppointments = () => {
                 appointment.prescription?.medicines?.length ||
                 appointment.prescription?.notes
             );
-
-            const copyToClipboard = async (text, label) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success(`${label} copied to clipboard.`);
-    } catch {
-      toast.error('Unable to copy to clipboard.');
-    }
-  };
-
-  const addMedicineToTracker = async (medicineLine) => {
-    try {
-      const { data } = await axios.post(
-        `${backendUrl}/api/user/medications`,
-        { name: medicineLine, frequency: 'Once daily' },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      if (data.success) {
-        toast.success('Added to your Daily Medication Tracker!');
-      } else {
-        toast.error(data.message || 'Unable to add medication.');
-      }
-    } catch {
-      toast.error('Unable to add medication.');
-    }
-  };
 
   return (
               <article key={appointment._id} className="flex flex-col gap-5 py-6 sm:flex-row sm:items-center">

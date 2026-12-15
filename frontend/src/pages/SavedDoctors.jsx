@@ -51,11 +51,11 @@ const SavedDoctors = () => {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="fx-stagger grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {savedList.map((doctor) => (
             <div
               key={doctor._id}
-              className="overflow-hidden rounded-xl border border-indigo-100 bg-white shadow-sm flex flex-col"
+              className="fx-card overflow-hidden rounded-2xl border border-indigo-100 bg-white shadow-sm flex flex-col"
             >
               <div className="relative">
                 <img

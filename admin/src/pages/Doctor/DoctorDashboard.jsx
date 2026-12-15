@@ -1,5 +1,6 @@
 import { useContext, useEffect, useState } from 'react';
 import axios from 'axios';
+import CountUp from '../../components/CountUp';
 import { toast } from 'react-toastify';
 import { DoctorContext } from '../../context/DoctorContext';
 
@@ -43,10 +44,10 @@ const DoctorDashboard = () => {
 
   const cards = dashboardData
     ? [
-        { label: 'Earnings', value: `Rs. ${dashboardData.earnings.toLocaleString()}` },
-        { label: 'Upcoming Visits', value: dashboardData.upcoming },
-        { label: 'Completed Visits', value: dashboardData.completed },
-        { label: 'Total Patients', value: dashboardData.patients },
+        { label: 'Earnings', value: <>Rs. <CountUp value={dashboardData.earnings} /></> },
+        { label: 'Upcoming Visits', value: <CountUp value={dashboardData.upcoming} /> },
+        { label: 'Completed Visits', value: <CountUp value={dashboardData.completed} /> },
+        { label: 'Total Patients', value: <CountUp value={dashboardData.patients} /> },
         {
           label: 'Patient Rating',
           value: dashboardData.reviewCount
@@ -84,9 +85,9 @@ const DoctorDashboard = () => {
         <p className="py-12 text-center text-gray-500">Loading dashboard…</p>
       ) : dashboardData ? (
         <>
-          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <section className="fx-stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             {cards.map((card) => (
-              <article key={card.label} className="rounded-xl border bg-white p-5 shadow-sm">
+              <article key={card.label} className="fx-card rounded-2xl border bg-white p-5 shadow-sm">
                 <p className="text-xs font-medium uppercase tracking-wide text-gray-500">{card.label}</p>
                 <p className="mt-2 text-2xl font-semibold text-gray-900">{card.value}</p>
               </article>

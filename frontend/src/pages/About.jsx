@@ -33,9 +33,9 @@ const About = () => {
 
   return (
     <section className="py-10">
-      <div className="text-center text-2xl text-gray-500">
-        ABOUT <span className="text-gray-800 font-semibold">PRESCRIPTO</span>
-      </div>
+      <h1 className="text-center text-3xl font-semibold text-gray-900">
+        About <span className="fx-text">Prescripto</span>
+      </h1>
 
       <div className="my-10 flex flex-col md:flex-row gap-12 items-center">
         <img
@@ -89,11 +89,11 @@ const About = () => {
         <p className="text-xs font-semibold uppercase tracking-wider text-primary">Built Like a Modern Clinic OS</p>
         <h2 className="mt-1 text-2xl font-semibold text-gray-900">Why Patients &amp; Clinics Choose Prescripto</h2>
 
-        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="fx-stagger mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {capabilities.map((item) => (
             <article
               key={item.title}
-              className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-primary hover:shadow-md"
+              className="fx-card rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"
             >
               <h3 className="font-semibold text-gray-900">{item.title}</h3>
               <p className="mt-2 text-sm leading-6 text-gray-600">{item.desc}</p>

@@ -1,5 +1,6 @@
 import { useContext, useEffect, useState } from 'react';
 import axios from 'axios';
+import CountUp from '../../components/CountUp';
 import { toast } from 'react-toastify';
 import { AdminContext } from '../../context/AdminContext';
 
@@ -59,22 +60,22 @@ const Dashboard = () => {
     ? [
         {
           label: 'Total Revenue',
-          value: `Rs. ${(dashboardData.revenue || 0).toLocaleString()}`,
+          value: <>Rs. <CountUp value={dashboardData.revenue || 0} /></>,
           sub: 'Completed & paid visits',
         },
         {
           label: 'Doctors',
-          value: dashboardData.doctors,
+          value: <CountUp value={dashboardData.doctors} />,
           sub: `${dashboardData.availableDoctors ?? dashboardData.doctors} available`,
         },
         {
           label: 'Patients',
-          value: dashboardData.patients,
+          value: <CountUp value={dashboardData.patients} />,
           sub: 'Registered accounts',
         },
         {
           label: 'Appointments',
-          value: dashboardData.appointments,
+          value: <CountUp value={dashboardData.appointments} />,
           sub: `${dashboardData.upcomingAppointments || 0} upcoming · ${dashboardData.completedAppointments || 0} done`,
         },
       ]
@@ -89,7 +90,7 @@ const Dashboard = () => {
     <main className="m-5 w-full max-w-6xl">
       <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-800">Clinic Analytics Dashboard</h1>
+          <h1 className="text-2xl font-semibold text-gray-800">Clinic <span className="fx-text">Analytics</span> Dashboard</h1>
           <p className="mt-1 text-sm text-gray-500">Live overview of bookings, doctors, revenue, and specialities.</p>
         </div>
         {dashboardData?.averageRating > 0 && (
@@ -103,9 +104,9 @@ const Dashboard = () => {
         <p className="py-12 text-center text-gray-500">Loading dashboard…</p>
       ) : dashboardData ? (
         <>
-          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <section className="fx-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {cards.map((card) => (
-              <article key={card.label} className="rounded-xl border bg-white p-5 shadow-sm">
+              <article key={card.label} className="fx-card rounded-2xl border bg-white p-5 shadow-sm">
                 <p className="text-xs font-medium uppercase tracking-wide text-gray-500">{card.label}</p>
                 <p className="mt-2 text-3xl font-semibold text-gray-900">{card.value}</p>
                 <p className="mt-1 text-xs text-gray-500">{card.sub}</p>
@@ -123,7 +124,11 @@ const Dashboard = () => {
                 <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-gray-600">
                   DB: {health.database}
                 </span>
-                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-emerald-700 font-medium">
+                <span
+                  className={`rounded-full px-2.5 py-0.5 font-medium ${
+                    health.channels?.emailConfigured ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+                  }`}
+                >
                   Email SMTP: {health.channels?.emailConfigured ? 'Active' : 'Not Configured'}
                 </span>
                 <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-indigo-700 font-medium">
@@ -151,7 +156,7 @@ const Dashboard = () => {
                       </div>
                       <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-gray-100">
                         <div
-                          className="h-full rounded-full bg-primary transition-all"
+                          className="fx-bar h-full rounded-full bg-primary"
                           style={{ width: `${Math.round((item.count / maxSpecCount) * 100)}%` }}
                         />
                       </div>
