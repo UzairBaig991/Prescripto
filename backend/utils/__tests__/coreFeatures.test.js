@@ -48,3 +48,12 @@ test('computeDualPhaseTiming splits visit into intake phase and doctor consultat
     doctorMinutes: 20,
   });
 });
+
+test('choosing another time releases the slot a patient was holding', () => {
+  const docId = 'doc_single_hold';
+  holdSlot(docId, '2026-12-15', '10:00', 'user_A', 60_000);
+  holdSlot(docId, '2026-12-15', '10:30', 'user_A', 60_000);
+  assert.equal(isSlotLockedByOther(docId, '2026-12-15', '10:00', 'user_B'), false);
+  assert.equal(isSlotLockedByOther(docId, '2026-12-15', '10:30', 'user_B'), true);
+  releaseSlot(docId, '2026-12-15', '10:30', 'user_A');
+});

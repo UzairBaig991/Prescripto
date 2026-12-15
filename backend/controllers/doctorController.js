@@ -9,7 +9,8 @@ import appointmentModel from '../models/appointmentModel.js';
 import reviewModel from '../models/reviewModel.js';
 import notificationModel from '../models/notificationModel.js';
 import announcementModel from '../models/announcementModel.js';
-import { normalizeSchedule } from '../utils/scheduleHelper.js';
+import { validateNewPassword } from '../utils/passwordReset.js';
+import { normalizeSchedule, isSlotValidForSchedule } from '../utils/scheduleHelper.js';
 import { holdSlot, releaseSlot, getActiveLocksForDoctor } from '../utils/slotLockManager.js';
 import {
   sendPrescriptionEmail,
@@ -26,7 +27,7 @@ import {
 const doctorList = async (req, res) => {
   try {
     // Public listing: never expose login emails or credentials.
-    const doctors = await doctorModel.find().select('-password -email');
+    const doctors = await doctorModel.find().select('-password -email -tokenVersion');
     res.json({ success: true, doctors });
   } catch (error) {
     console.error('Error in doctorList:', error.message);
@@ -73,6 +74,13 @@ const holdDoctorSlot = async (req, res) => {
     const { slotDate, slotTime } = req.body;
     if (!mongoose.Types.ObjectId.isValid(id) || !slotDate || !slotTime) {
       return res.status(400).json({ success: false, message: 'Invalid slot request' });
+    }
+    const doctor = await doctorModel.findById(id).select('available schedule slots_booked');
+    if (!doctor || !doctor.available || !isSlotValidForSchedule(slotDate, slotTime, doctor.schedule)) {
+      return res.status(400).json({ success: false, message: 'This time is not available to book' });
+    }
+    if ((doctor.slots_booked?.[slotDate] || []).includes(slotTime)) {
+      return res.status(409).json({ success: false, message: 'This appointment slot is no longer available' });
     }
     const result = holdSlot(id, slotDate, slotTime, req.userId);
     if (!result.acquired) {
@@ -132,7 +140,7 @@ const loginDoctor = async (req, res) => {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
-    const token = signRoleToken({ id: String(doctor._id) }, 'doctor');
+    const token = signRoleToken({ id: String(doctor._id), tv: doctor.tokenVersion || 0 }, 'doctor');
 
     res.json({ success: true, token });
   } catch (error) {
@@ -223,7 +231,13 @@ const completeDoctorAppointment = async (req, res) => {
       return res.status(409).json({ success: false, message: 'Cancelled appointments cannot be completed' });
     }
 
-    const { diagnosis = '', medicines = [], notes = '', followUpDate = '' } = req.body || {};
+    const { medicines = [] } = req.body || {};
+    const [diagnosis, notes, followUpDate] = ['diagnosis', 'notes', 'followUpDate'].map((field) =>
+      String(req.body?.[field] ?? '').slice(0, 2000)
+    );
+    if (followUpDate.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(followUpDate.trim())) {
+      return res.status(400).json({ success: false, message: 'Follow-up date must be a valid date' });
+    }
     const cleanedMedicines = Array.isArray(medicines)
       ? medicines.map((m) => String(m).trim()).filter(Boolean)
       : String(medicines)
@@ -247,7 +261,8 @@ const completeDoctorAppointment = async (req, res) => {
     const hasPrescription = Boolean(
       appointment.prescription?.diagnosis ||
         appointment.prescription?.medicines?.length ||
-        appointment.prescription?.notes
+        appointment.prescription?.notes ||
+        appointment.prescription?.followUpDate
     );
     if (hasPrescription) {
       sendPrescriptionEmail(appointment).catch(() => {});
@@ -381,25 +396,32 @@ const changeDoctorPassword = async (req, res) => {
     if (!currentPassword || !newPassword) {
       return res.status(400).json({ success: false, message: 'Current and new password are required' });
     }
-    if (newPassword.length < 8) {
-      return res.status(400).json({ success: false, message: 'New password must be at least 8 characters' });
-    }
-
     const doctor = await doctorModel.findById(req.docId);
     if (!doctor) {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
 
-    const isMatch = await bcrypt.compare(currentPassword, doctor.password);
+    const passwordProblem = validateNewPassword(newPassword, { email: doctor.email, name: doctor.name });
+    if (passwordProblem) {
+      return res.status(400).json({ success: false, message: passwordProblem });
+    }
+
+    const isMatch = await bcrypt.compare(String(currentPassword), doctor.password);
     if (!isMatch) {
-      return res.status(401).json({ success: false, message: 'Current password is incorrect' });
+      return res.status(400).json({ success: false, message: 'Current password is incorrect' });
     }
 
     const salt = await bcrypt.genSalt(10);
-    doctor.password = await bcrypt.hash(newPassword, salt);
+    doctor.password = await bcrypt.hash(String(newPassword), salt);
+    // Sign out every other session; this device gets a fresh token below.
+    doctor.tokenVersion = (doctor.tokenVersion || 0) + 1;
     await doctor.save();
 
-    res.json({ success: true, message: 'Password updated successfully' });
+    res.json({
+      success: true,
+      message: 'Password updated. Other devices have been signed out.',
+      token: signRoleToken({ id: String(doctor._id), tv: doctor.tokenVersion }, 'doctor'),
+    });
   } catch (error) {
     console.error('Error in changeDoctorPassword:', error.message);
     sendServerError(res, error);

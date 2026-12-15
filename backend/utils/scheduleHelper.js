@@ -58,7 +58,23 @@ export const computeDualPhaseTiming = (slotTime, intakeMinutes = 10, doctorMinut
   };
 };
 
-export const isSlotValidForSchedule = (slotDate, slotTime, scheduleInput) => {
+/** Local (clinic) start of a slot; null when the date or time is malformed. */
+const localSlotStart = (slotDate, slotTime) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(slotDate || '') || !/^\d{2}:\d{2}$/.test(slotTime || '')) return null;
+  const [y, mo, d] = slotDate.split('-').map(Number);
+  const [h, mi] = slotTime.split(':').map(Number);
+  return new Date(y, mo - 1, d, h, mi, 0, 0);
+};
+
+/** Is a doctor's weekly schedule open at this date and time (ignores the booking window)? */
+export const isWithinWorkingHours = (slotDate, slotTime, scheduleInput) => {
+  const start = localSlotStart(slotDate, slotTime);
+  if (!start) return false;
+  const schedule = normalizeSchedule(scheduleInput);
+  return schedule.workingDays.includes(start.getDay()) && generateDaySlots(schedule).includes(slotTime);
+};
+
+export const isSlotValidForSchedule = (slotDate, slotTime, scheduleInput, now = new Date()) => {
   const hasDateFormat = /^\d{4}-\d{2}-\d{2}$/.test(slotDate || '');
   const requestedDate = hasDateFormat ? new Date(`${slotDate}T00:00:00.000Z`) : null;
   const dateIsValid =
@@ -68,17 +84,16 @@ export const isSlotValidForSchedule = (slotDate, slotTime, scheduleInput) => {
 
   if (!dateIsValid) return false;
 
-  const today = new Date();
-  today.setUTCHours(0, 0, 0, 0);
-  const lastBookableDate = new Date(today);
-  lastBookableDate.setUTCDate(lastBookableDate.getUTCDate() + 6);
+  // A slot that has already started can't be booked. Slot times are the clinic's
+  // wall-clock time, read in the server's timezone (see TZ in .env.example).
+  const start = localSlotStart(slotDate, slotTime);
+  if (!start || start <= now) return false;
 
-  if (requestedDate < today || requestedDate > lastBookableDate) return false;
+  // Today plus the next 6 days.
+  const windowEnd = new Date(now);
+  windowEnd.setHours(0, 0, 0, 0);
+  windowEnd.setDate(windowEnd.getDate() + 7);
+  if (start >= windowEnd) return false;
 
-  const schedule = normalizeSchedule(scheduleInput);
-  const dayOfWeek = requestedDate.getUTCDay();
-  if (!schedule.workingDays.includes(dayOfWeek)) return false;
-
-  const allowedSlots = generateDaySlots(schedule);
-  return allowedSlots.includes(slotTime);
+  return isWithinWorkingHours(slotDate, slotTime, scheduleInput);
 };

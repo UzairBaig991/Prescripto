@@ -17,6 +17,11 @@ const doctorSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
+  // Bumped whenever the password changes, which signs out every older session.
+  tokenVersion: {
+    type: Number,
+    default: 0,
+  },
   image: {
     type: String,
     required: true,

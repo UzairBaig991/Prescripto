@@ -11,7 +11,8 @@ const { createAuthUser } = await import('../../middlewares/userAuth.js');
 // Stub the DB lookup: the account currently has tokenVersion 0 unless overridden.
 let storedVersions = {};
 const authUser = createAuthUser({ getTokenVersion: async (id) => (id in storedVersions ? storedVersions[id] : 0) });
-const { default: authDoctor } = await import('../../middlewares/authDoctor.js');
+const { createAuthDoctor } = await import('../../middlewares/authDoctor.js');
+const authDoctor = createAuthDoctor({ getTokenVersion: async () => 0 });
 const { default: authAdmin } = await import('../../middlewares/authAdmin.js');
 const { default: createRateLimiter } = await import('../../middlewares/rateLimit.js');
 
@@ -140,4 +141,14 @@ test('tokens for deleted accounts are rejected', async () => {
   const noAccount = createAuthUser({ getTokenVersion: async () => null });
   const token = signRoleToken({ id: OBJECT_ID, tv: 0 }, 'user');
   assert.equal((await runMiddleware(noAccount, { authorization: `Bearer ${token}` })).passed, false);
+});
+
+test('doctor sessions end when the password version changes or the doctor is removed', async () => {
+  const oldToken = signRoleToken({ id: OBJECT_ID, tv: 0 }, 'doctor');
+  const newToken = signRoleToken({ id: OBJECT_ID, tv: 1 }, 'doctor');
+  const changed = createAuthDoctor({ getTokenVersion: async () => 1 });
+  const removed = createAuthDoctor({ getTokenVersion: async () => null });
+  assert.equal((await runMiddleware(changed, { dtoken: oldToken })).passed, false);
+  assert.equal((await runMiddleware(changed, { dtoken: newToken })).passed, true);
+  assert.equal((await runMiddleware(removed, { dtoken: newToken })).passed, false);
 });

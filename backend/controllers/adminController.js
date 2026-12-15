@@ -3,6 +3,9 @@ import bcrypt from 'bcrypt';
 import { signRoleToken, safeEqual } from '../utils/tokens.js';
 import { sendServerError } from '../utils/httpErrors.js';
 import { notifyWaitlistForFreedSlot } from '../utils/waitlist.js';
+import { validateNewPassword } from '../utils/passwordReset.js';
+import { localDateKey } from '../utils/reminderScheduler.js';
+import { isWithinWorkingHours } from '../utils/scheduleHelper.js';
 import waitlistModel from '../models/waitlistModel.js';
 import fs from 'fs';
 import path from 'path';
@@ -29,6 +32,18 @@ import {
   sendAppointmentCancelledWhatsApp,
   sendAppointmentReminderWhatsApp,
 } from '../utils/whatsappConfig.js';
+
+/** Parse an address sent as JSON text or an object; null when it isn't valid. */
+const parseAddress = (address) => {
+  try {
+    const value = typeof address === 'string' ? JSON.parse(address) : address;
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  }
+};
+
+const isValidFee = (fees) => Number.isFinite(Number(fees)) && Number(fees) > 0;
 
 const validDegrees = ['MBBS', 'MD', 'DO', 'BDS', 'MS', 'DNB', 'FCPS', 'PhD', 'DM'];
 const uploadsDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../uploads');
@@ -65,6 +80,14 @@ const addDoctor = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid degree selected' });
     }
 
+    const parsedAddress = parseAddress(address);
+    if (!parsedAddress) {
+      return res.status(400).json({ success: false, message: 'Invalid address format' });
+    }
+    if (!isValidFee(fees)) {
+      return res.status(400).json({ success: false, message: 'Consultation fee must be a positive number' });
+    }
+
     const existingDoctor = await doctorModel.findOne({ email: normalizedEmail });
     if (existingDoctor) {
       return res.status(409).json({ success: false, message: 'Email already registered' });
@@ -73,8 +96,6 @@ const addDoctor = async (req, res) => {
     const imagePath = `/uploads/${path.basename(req.file.path)}`;
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
-
-    const parsedAddress = typeof address === 'string' ? JSON.parse(address) : address;
 
     const newDoctor = new doctorModel({
       name: name.trim(),
@@ -133,7 +154,7 @@ const loginAdmin = async (req, res) => {
 // API to fetch all doctors
 const getDoctors = async (req, res) => {
   try {
-    const doctors = await doctorModel.find({}).select('-password').sort({ date: -1 });
+    const doctors = await doctorModel.find({}).select('-password -tokenVersion').sort({ date: -1 });
     res.json({ success: true, doctors });
   } catch (error) {
     console.error('Error in getDoctors:', error.message);
@@ -198,7 +219,7 @@ const deleteDoctor = async (req, res) => {
 const updateDoctor = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, email, speciality, degree, experience, about, fees, address } = req.body;
+    const { name, email, speciality, degree, experience, about, fees, address, newPassword } = req.body;
     const imageFile = req.file;
 
     const doctor = await doctorModel.findById(id);
@@ -219,6 +240,20 @@ const updateDoctor = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid degree selected' });
     }
 
+    const parsedAddress = parseAddress(address);
+    if (!parsedAddress) {
+      return res.status(400).json({ success: false, message: 'Invalid address format' });
+    }
+    if (!isValidFee(fees)) {
+      return res.status(400).json({ success: false, message: 'Consultation fee must be a positive number' });
+    }
+    if (newPassword) {
+      const passwordProblem = validateNewPassword(newPassword, { email: normalizedEmail, name });
+      if (passwordProblem) {
+        return res.status(400).json({ success: false, message: passwordProblem });
+      }
+    }
+
     const existingDoctor = await doctorModel.findOne({ email: normalizedEmail, _id: { $ne: id } });
     if (existingDoctor) {
       return res.status(409).json({ success: false, message: 'Email already registered' });
@@ -231,7 +266,12 @@ const updateDoctor = async (req, res) => {
     doctor.experience = experience;
     doctor.about = about.trim();
     doctor.fees = Number(fees);
-    doctor.address = typeof address === 'string' ? JSON.parse(address) : address;
+    doctor.address = parsedAddress;
+    if (newPassword) {
+      // Lets the clinic help a doctor who forgot their password; older sessions end.
+      doctor.password = await bcrypt.hash(String(newPassword), await bcrypt.genSalt(10));
+      doctor.tokenVersion = (doctor.tokenVersion || 0) + 1;
+    }
 
     const oldImagePath = getUploadedImagePath(doctor.image);
     if (imageFile) doctor.image = `/uploads/${path.basename(imageFile.path)}`;
@@ -241,7 +281,7 @@ const updateDoctor = async (req, res) => {
       fs.unlinkSync(oldImagePath);
     }
 
-    const updatedDoctor = await doctorModel.findById(id).select('-password');
+    const updatedDoctor = await doctorModel.findById(id).select('-password -tokenVersion');
     res.json({ success: true, message: 'Doctor updated successfully', doctor: updatedDoctor });
   } catch (error) {
     console.error('Error in updateDoctor:', error.message);
@@ -263,7 +303,7 @@ const toggleAvailability = async (req, res) => {
     doctor.available = Boolean(available);
     await doctor.save();
 
-    const updatedDoctor = await doctorModel.findById(id).select('-password');
+    const updatedDoctor = await doctorModel.findById(id).select('-password -tokenVersion');
     res.json({ success: true, message: 'Availability updated successfully', doctor: updatedDoctor });
   } catch (error) {
     console.error('Error in toggleAvailability:', error.message);
@@ -386,6 +426,14 @@ const markAppointmentCompleted = async (req, res) => {
 
     appointment.isCompleted = true;
     await appointment.save();
+    notificationModel
+      .create({
+        userId: String(appointment.userId),
+        title: 'Visit Completed',
+        message: `Your appointment with ${appointment.docData?.name || 'your doctor'} on ${appointment.slotDate} is marked completed. You can now leave a review.`,
+        type: 'info',
+      })
+      .catch(() => {});
     res.json({ success: true, message: 'Appointment marked as completed' });
   } catch (error) {
     console.error('Error in markAppointmentCompleted:', error.message);
@@ -472,7 +520,7 @@ const markAppointmentPaid = async (req, res) => {
 const getPatients = async (req, res) => {
   try {
     const [patients, counts] = await Promise.all([
-      userModel.find({}).select('-password').sort({ createdAt: -1 }).limit(200),
+      userModel.find({}).select('-password -tokenVersion').sort({ createdAt: -1 }).limit(200),
       appointmentModel.aggregate([
         { $group: { _id: '$userId', total: { $sum: 1 }, completed: { $sum: { $cond: ['$isCompleted', 1, 0] } } } },
       ]),
@@ -708,7 +756,7 @@ const triggerProviderCoverage = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid doctor ID' });
     }
 
-    const originalDoc = await doctorModel.findById(id).select('-password');
+    const originalDoc = await doctorModel.findById(id).select('-password -tokenVersion');
     if (!originalDoc) {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
@@ -718,35 +766,45 @@ const triggerProviderCoverage = async (req, res) => {
       await originalDoc.save();
     }
 
-    const upcoming = await appointmentModel.find({
-      docId: String(id),
-      cancelled: false,
-      isCompleted: false,
-    });
+    // Past visits that were never closed out don't need a covering doctor.
+    const upcoming = await appointmentModel
+      .find({
+        docId: String(id),
+        cancelled: false,
+        isCompleted: false,
+        slotDate: { $gte: localDateKey(new Date()) },
+      })
+      .sort({ slotDate: 1, slotTime: 1 });
 
     if (upcoming.length === 0) {
       return res.json({
         success: true,
-        message: `${originalDoc.name} marked unavailable. No upcoming appointments were affected.`,
+        message: `${originalDoc.name}${markUnavailable ? ' marked unavailable.' : ':'} No upcoming appointments were affected.`,
         affectedCount: 0,
         reassignedCount: 0,
         flaggedCount: 0,
       });
     }
 
-    let coveringDoc = null;
-    if (mode === 'auto_reassign') {
-      coveringDoc = await doctorModel
-        .findOne({ _id: { $ne: id }, speciality: originalDoc.speciality, available: true })
-        .select('-password');
-    }
+    // Highest-rated colleagues first; each visit goes to the first one who is
+    // actually working at that time and still has the slot free.
+    const candidates =
+      mode === 'auto_reassign'
+        ? await doctorModel
+            .find({ _id: { $ne: id }, speciality: originalDoc.speciality, available: true })
+            .sort({ rating: -1 })
+            .select('-password -tokenVersion')
+        : [];
+    const coveringNames = new Set();
 
     let reassignedCount = 0;
     let flaggedCount = 0;
 
     for (const appt of upcoming) {
       const slotField = `slots_booked.${appt.slotDate}`;
-      if (coveringDoc) {
+      let reassigned = false;
+      for (const coveringDoc of candidates) {
+        if (!isWithinWorkingHours(appt.slotDate, appt.slotTime, coveringDoc.schedule)) continue;
         const claimed = await doctorModel.findOneAndUpdate(
           { _id: coveringDoc._id, [slotField]: { $ne: appt.slotTime } },
           { $addToSet: { [slotField]: appt.slotTime } },
@@ -762,6 +820,8 @@ const triggerProviderCoverage = async (req, res) => {
           appt.reassignedFromDocName = originalDoc.name;
           await appt.save();
           reassignedCount += 1;
+          reassigned = true;
+          coveringNames.add(coveringDoc.name);
 
           notificationModel
             .create({
@@ -771,9 +831,10 @@ const triggerProviderCoverage = async (req, res) => {
               type: 'reschedule',
             })
             .catch(() => {});
-          continue;
+          break;
         }
       }
+      if (reassigned) continue;
 
       appt.coverageStatus = 'flagged_for_coverage';
       await appt.save();
@@ -792,12 +853,12 @@ const triggerProviderCoverage = async (req, res) => {
       success: true,
       message:
         reassignedCount > 0
-          ? `Coverage updated: ${reassignedCount} reassigned to ${coveringDoc.name}, ${flaggedCount} flagged.`
+          ? `Coverage updated: ${reassignedCount} reassigned to ${[...coveringNames].join(', ')}, ${flaggedCount} flagged.`
           : `Coverage updated: ${flaggedCount} upcoming appointment(s) flagged for coverage.`,
       affectedCount: upcoming.length,
       reassignedCount,
       flaggedCount,
-      coveringDoctorName: coveringDoc?.name || null,
+      coveringDoctorName: [...coveringNames].join(', ') || null,
     });
   } catch (error) {
     console.error('Error in triggerProviderCoverage:', error.message);

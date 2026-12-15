@@ -51,7 +51,7 @@ export const formatAppointmentConfirmationLetter = (appointment) => {
   const paymentLabel = appointment?.payment
     ? 'Paid'
     : appointment?.preVisitIntake?.preferredPaymentMethod === 'upfront_express'
-      ? 'Express Pre-Authorized'
+      ? 'Express check-in (pay on arrival)'
       : appointment?.preVisitIntake?.preferredPaymentMethod === 'insurance'
         ? 'Health Insurance'
         : 'Pay at clinic';

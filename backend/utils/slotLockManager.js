@@ -26,6 +26,12 @@ export const holdSlot = (docId, slotDate, slotTime, userId, ttlMs = DEFAULT_TTL_
     };
   }
 
+  // A patient can only be checking out one slot at a time, so picking another
+  // time frees the previous one instead of blocking it for everybody else.
+  for (const [otherKey, lock] of locks.entries()) {
+    if (otherKey !== key && lock.userId === String(userId)) locks.delete(otherKey);
+  }
+
   const expiresAt = now + ttlMs;
   locks.set(key, { userId: String(userId), expiresAt });
   return { acquired: true, expiresAt };

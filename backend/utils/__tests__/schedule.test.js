@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeSchedule, generateDaySlots, isSlotValidForSchedule } from '../scheduleHelper.js';
+import { normalizeSchedule, generateDaySlots, isSlotValidForSchedule, isWithinWorkingHours } from '../scheduleHelper.js';
 
 test('normalizeSchedule clamps hours and falls back cleanly', () => {
   const s = normalizeSchedule({ workingDays: [1, 3, 5], startHour: 9, endHour: 12, slotDurationMinutes: 60 });
@@ -21,14 +21,33 @@ test('generateDaySlots produces exact intervals for 30-min and 60-min schedules'
   );
 });
 
-test('isSlotValidForSchedule rejects off-days and out-of-range times', () => {
-  const today = new Date();
-  const todayStr = today.toISOString().slice(0, 10);
-  const todayDay = today.getUTCDay();
-  const offDayOnly = { workingDays: [(todayDay + 1) % 7], startHour: 10, endHour: 14, slotDurationMinutes: 30 };
-  const workingToday = { workingDays: [todayDay], startHour: 10, endHour: 14, slotDurationMinutes: 30 };
+// Wednesday 16 Dec 2026, 11:15 local time
+const NOW = new Date(2026, 11, 16, 11, 15);
+const ALL_WEEK = { workingDays: [0, 1, 2, 3, 4, 5, 6], startHour: 10, endHour: 14, slotDurationMinutes: 30 };
 
-  assert.equal(isSlotValidForSchedule(todayStr, '10:30', offDayOnly), false);
-  assert.equal(isSlotValidForSchedule(todayStr, '10:30', workingToday), true);
-  assert.equal(isSlotValidForSchedule(todayStr, '16:00', workingToday), false);
+test('isSlotValidForSchedule rejects off-days and out-of-range times', () => {
+  const thursdayOnly = { ...ALL_WEEK, workingDays: [4] };
+  assert.equal(isSlotValidForSchedule('2026-12-16', '12:30', thursdayOnly, NOW), false);
+  assert.equal(isSlotValidForSchedule('2026-12-17', '12:30', thursdayOnly, NOW), true);
+  assert.equal(isSlotValidForSchedule('2026-12-17', '16:00', thursdayOnly, NOW), false);
+});
+
+test('isSlotValidForSchedule rejects times that have already started today', () => {
+  assert.equal(isSlotValidForSchedule('2026-12-16', '10:00', ALL_WEEK, NOW), false);
+  assert.equal(isSlotValidForSchedule('2026-12-16', '11:00', ALL_WEEK, NOW), false);
+  assert.equal(isSlotValidForSchedule('2026-12-16', '11:30', ALL_WEEK, NOW), true);
+  assert.equal(isSlotValidForSchedule('2026-12-15', '11:30', ALL_WEEK, NOW), false);
+});
+
+test('isSlotValidForSchedule allows exactly a 7-day window and rejects malformed input', () => {
+  assert.equal(isSlotValidForSchedule('2026-12-22', '10:00', ALL_WEEK, NOW), true);
+  assert.equal(isSlotValidForSchedule('2026-12-23', '10:00', ALL_WEEK, NOW), false);
+  assert.equal(isSlotValidForSchedule('2026-02-30', '10:00', ALL_WEEK, NOW), false);
+  assert.equal(isSlotValidForSchedule('2026-12-17', undefined, ALL_WEEK, NOW), false);
+});
+
+test('isWithinWorkingHours checks day and hour without the booking window', () => {
+  assert.equal(isWithinWorkingHours('2027-03-01', '10:30', { ...ALL_WEEK, workingDays: [1] }), true);
+  assert.equal(isWithinWorkingHours('2027-03-02', '10:30', { ...ALL_WEEK, workingDays: [1] }), false);
+  assert.equal(isWithinWorkingHours('2027-03-01', '15:00', { ...ALL_WEEK, workingDays: [1] }), false);
 });
