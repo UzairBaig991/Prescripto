@@ -6,7 +6,7 @@ process.env.JWT_SECRET = 'test-secret-that-is-long-enough-for-hs256-signing';
 process.env.ADMIN_EMAIL = 'admin@example.com';
 process.env.ADMIN_PASSWORD = 'correct-horse-battery-staple';
 
-const { signRoleToken, verifyRoleToken, safeEqual } = await import('../tokens.js');
+const { signAdminToken, signRoleToken, verifyRoleToken, safeEqual } = await import('../tokens.js');
 const { createAuthUser } = await import('../../middlewares/userAuth.js');
 // Stub the DB lookup: the account currently has tokenVersion 0 unless overridden.
 let storedVersions = {};
@@ -68,10 +68,15 @@ test('doctor tokens pass authDoctor', async () => {
 });
 
 test('admin tokens must be role-scoped and match the configured admin email', async () => {
-  const good = signRoleToken({ email: 'admin@example.com' }, 'admin');
+  const good = signAdminToken('admin@example.com');
   assert.equal((await runMiddleware(authAdmin, { atoken: good })).passed, true);
 
-  const otherEmail = signRoleToken({ email: 'intruder@example.com' }, 'admin');
+  const before = process.env.ADMIN_PASSWORD;
+  process.env.ADMIN_PASSWORD = 'a-new-password';
+  assert.equal((await runMiddleware(authAdmin, { atoken: good })).passed, false, 'a password change ends old sessions');
+  process.env.ADMIN_PASSWORD = before;
+
+  const otherEmail = signAdminToken('intruder@example.com');
   assert.equal((await runMiddleware(authAdmin, { atoken: otherEmail })).passed, false);
 });
 

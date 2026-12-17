@@ -1,4 +1,4 @@
-import { verifyRoleToken } from '../utils/tokens.js';
+import { isAdminToken } from '../utils/tokens.js';
 
 // Admin authentication middleware
 const authAdmin = async (req, res, next) => {
@@ -8,11 +8,7 @@ const authAdmin = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'Not Authorized. Please log in again.' });
     }
 
-    const decoded = verifyRoleToken(atoken, 'admin');
-    const configuredAdminEmail = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
-    const tokenEmail = String(decoded?.email || '').trim().toLowerCase();
-
-    if (!decoded || !configuredAdminEmail || tokenEmail !== configuredAdminEmail) {
+    if (!isAdminToken(atoken)) {
       return res.status(401).json({ success: false, message: 'Not Authorized. Please log in again.' });
     }
 

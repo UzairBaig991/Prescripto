@@ -9,14 +9,8 @@ import getAssetUrl from '../utils/imageUrl';
 import { buildWhatsAppUrl, formatAppointmentSummaryText, normalizeWhatsAppPhone } from '../utils/whatsapp';
 import RelatedDoctor from '../components/RelatedDoctor';
 import WhatsAppConfirmationReceipt from '../components/WhatsAppConfirmationReceipt';
+import { bookableDays, DEFAULT_SCHEDULE, formatDateKey, freeTimes, isDayOpen } from '../utils/slots';
 import { assets } from '../assets/assets_frontend/assets';
-
-const formatDateKey = (date) => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
 
 const Appointment = () => {
   const { docId } = useParams();
@@ -42,12 +36,7 @@ const Appointment = () => {
   const [bookedSlots, setBookedSlots] = useState({});
   const [lockedSlots, setLockedSlots] = useState({});
   const [slotHoldUntil, setSlotHoldUntil] = useState(null);
-  const [doctorSchedule, setDoctorSchedule] = useState({
-    workingDays: [0, 1, 2, 3, 4, 5, 6],
-    startHour: 10,
-    endHour: 17,
-    slotDurationMinutes: 30,
-  });
+  const [doctorSchedule, setDoctorSchedule] = useState(DEFAULT_SCHEDULE);
   const [slotsLoading, setSlotsLoading] = useState(true);
   const [booking, setBooking] = useState(false);
 
@@ -71,16 +60,7 @@ const Appointment = () => {
     }
   }, [userProfile?.name, userProfile?.email, userProfile?.phone]);
 
-  const days = useMemo(
-    () =>
-      Array.from({ length: 7 }, (_, index) => {
-        const date = new Date();
-        date.setHours(0, 0, 0, 0);
-        date.setDate(date.getDate() + index);
-        return date;
-      }),
-    []
-  );
+  const days = useMemo(() => bookableDays(), []);
   const selectedDateKey = days[selectedDay] ? formatDateKey(days[selectedDay]) : '';
   // Sending the token lets the server tell us which slot holds are our own.
   const slotRequestConfig = useMemo(
@@ -136,6 +116,7 @@ const Appointment = () => {
           if (data.success) {
             setBookedSlots(data.slots_booked || {});
             setLockedSlots(data.locked_slots || {});
+            if (data.schedule) setDoctorSchedule(data.schedule);
           }
         })
         .catch(() => {});
@@ -188,36 +169,10 @@ const Appointment = () => {
     toast.info('Your 3-minute hold ended. Pick a time again to continue.');
   }, []);
 
-  const selectedDayIsWorking = useMemo(() => {
-    const dayObj = days[selectedDay];
-    if (!dayObj) return false;
-    return (doctorSchedule.workingDays || [0, 1, 2, 3, 4, 5, 6]).includes(dayObj.getDay());
-  }, [days, doctorSchedule.workingDays, selectedDay]);
-
-  const availableTimes = useMemo(() => {
-    if (!selectedDateKey || !selectedDayIsWorking) return [];
-    const now = new Date();
-    const booked = bookedSlots[selectedDateKey] || [];
-    const lockedByOthers = (lockedSlots[selectedDateKey] || [])
-      .filter((lock) => !lock.heldByYou)
-      .map((lock) => lock.slotTime);
-    const startMin = (doctorSchedule.startHour ?? 10) * 60;
-    const endMin = (doctorSchedule.endHour ?? 17) * 60;
-    const step = doctorSchedule.slotDurationMinutes || 30;
-
-    const generated = [];
-    for (let m = startMin; m < endMin; m += step) {
-      const hour = Math.floor(m / 60);
-      const minute = m % 60;
-      const time = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-      const slotDateTime = new Date(days[selectedDay]);
-      slotDateTime.setHours(hour, minute, 0, 0);
-      if (!booked.includes(time) && !lockedByOthers.includes(time) && slotDateTime > now) {
-        generated.push(time);
-      }
-    }
-    return generated;
-  }, [bookedSlots, days, doctorSchedule, lockedSlots, selectedDateKey, selectedDay, selectedDayIsWorking]);
+  const availableTimes = useMemo(
+    () => freeTimes({ schedule: doctorSchedule, date: days[selectedDay], booked: bookedSlots, locked: lockedSlots }),
+    [bookedSlots, days, doctorSchedule, lockedSlots, selectedDay]
+  );
 
   const handleBooking = async () => {
     if (!token) {
@@ -464,7 +419,7 @@ const Appointment = () => {
         </div>
         <div className="flex gap-3 overflow-x-auto pb-3">
           {days.map((day, index) => {
-            const isWorking = (doctorSchedule.workingDays || [0, 1, 2, 3, 4, 5, 6]).includes(day.getDay());
+            const isWorking = isDayOpen(doctorSchedule, day);
             return (
               <button
                 key={formatDateKey(day)}
@@ -519,7 +474,7 @@ const Appointment = () => {
               );
             })}
           </div>
-        ) : selectedDayIsWorking ? (
+        ) : days[selectedDay] && isDayOpen(doctorSchedule, days[selectedDay]) ? (
           <WaitlistCard
             docId={docId}
             doctorName={docInfo.name}

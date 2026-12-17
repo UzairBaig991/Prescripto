@@ -1,11 +1,14 @@
 import validator from 'validator';
 import bcrypt from 'bcrypt';
-import { signRoleToken, safeEqual } from '../utils/tokens.js';
+import { signAdminToken, safeEqual } from '../utils/tokens.js';
 import { sendServerError } from '../utils/httpErrors.js';
 import { notifyWaitlistForFreedSlot } from '../utils/waitlist.js';
 import { validateNewPassword } from '../utils/passwordReset.js';
 import { localDateKey } from '../utils/reminderScheduler.js';
-import { isWithinWorkingHours } from '../utils/scheduleHelper.js';
+import { isWithinWorkingHours, normalizeTimeOff } from '../utils/scheduleHelper.js';
+import { escapeRegex, readPaging, searchAppointments } from '../utils/appointmentSearch.js';
+import { nextToken } from '../utils/queueService.js';
+import { countVisitsDuringLeave } from './doctorController.js';
 import { expireOpenCheckout } from '../utils/paymentService.js';
 import { signInStaff } from './staffController.js';
 import waitlistModel from '../models/waitlistModel.js';
@@ -142,7 +145,7 @@ const loginAdmin = async (req, res) => {
     const passwordMatches = Boolean(process.env.ADMIN_PASSWORD) && safeEqual(password, process.env.ADMIN_PASSWORD);
 
     if (emailMatches && passwordMatches) {
-      const token = signRoleToken({ email: configuredAdminEmail }, 'admin');
+      const token = signAdminToken(configuredAdminEmail);
       return res.json({ success: true, token, role: 'admin', name: 'Administrator' });
     }
     // Cashiers and managers use the same form with their own account.
@@ -173,17 +176,16 @@ const getDoctors = async (req, res) => {
 const deleteDoctor = async (req, res) => {
   try {
     const { id } = req.params;
-    const doctor = await doctorModel.findById(id);
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid doctor ID' });
+    }
+    const doctor = await doctorModel.findByIdAndDelete(id);
     if (!doctor) {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
 
     const imagePath = getUploadedImagePath(doctor.image);
-    if (imagePath && fs.existsSync(imagePath)) {
-      fs.unlinkSync(imagePath);
-    }
-
-    await doctorModel.findByIdAndDelete(id);
+    if (imagePath) fs.unlink(imagePath, () => {});
 
     // Don't leave patients with "upcoming" visits for a doctor who no longer exists.
     const upcoming = await appointmentModel.find({ docId: String(id), cancelled: false, isCompleted: false });
@@ -319,6 +321,26 @@ const toggleAvailability = async (req, res) => {
   }
 };
 
+// Admin records when a doctor is away
+const setDoctorTimeOff = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id) || !Array.isArray(req.body?.timeOff)) {
+      return res.status(400).json({ success: false, message: 'Please choose valid dates' });
+    }
+    const timeOff = normalizeTimeOff(req.body.timeOff);
+    const doctor = await doctorModel
+      .findByIdAndUpdate(req.params.id, { 'schedule.timeOff': timeOff }, { returnDocument: 'after' })
+      .select('-password -tokenVersion');
+    if (!doctor) {
+      return res.status(404).json({ success: false, message: 'Doctor not found' });
+    }
+    const affected = await countVisitsDuringLeave(doctor._id, timeOff);
+    res.json({ success: true, message: `Leave saved for ${doctor.name}`, doctor, visitsDuringLeave: affected });
+  } catch (error) {
+    sendServerError(res, error);
+  }
+};
+
 // API for admin dashboard analytics
 const getDashboardData = async (req, res) => {
   try {
@@ -330,13 +352,14 @@ const getDashboardData = async (req, res) => {
     ] = await Promise.all([
       doctorModel.find().select('name speciality available rating reviewCount'),
       userModel.countDocuments(),
-      appointmentModel.find().select('docId docData amount amountPaid amountRefunded discountAmount payment isCompleted cancelled'),
+      appointmentModel.find().select('docId docData amount amountPaid amountRefunded discountAmount payment isCompleted cancelled noShow'),
       appointmentModel.find().sort({ date: -1 }).limit(6),
     ]);
 
     let completedAppointments = 0;
     let cancelledAppointments = 0;
     let upcomingAppointments = 0;
+    let missedAppointments = 0;
     let revenue = 0;
     let collected = 0;
     let outstanding = 0;
@@ -348,6 +371,10 @@ const getDashboardData = async (req, res) => {
       if (appt.isCompleted) outstanding += appt.billing.balance;
       if (appt.cancelled) {
         cancelledAppointments += 1;
+        if (appt.noShow) {
+          missedAppointments += 1;
+          revenue += appt.billing.held;
+        }
       } else if (appt.isCompleted) {
         completedAppointments += 1;
       } else {
@@ -397,6 +424,7 @@ const getDashboardData = async (req, res) => {
         upcomingAppointments,
         completedAppointments,
         cancelledAppointments,
+        missedAppointments,
         revenue,
         collected,
         outstanding,
@@ -414,8 +442,7 @@ const getDashboardData = async (req, res) => {
 
 const getAppointments = async (req, res) => {
   try {
-    const appointments = await appointmentModel.find().sort({ date: -1 }).limit(200);
-    res.json({ success: true, appointments });
+    res.json({ success: true, ...(await searchAppointments(req.query)) });
   } catch (error) {
     console.error('Error in getAppointments:', error.message);
     sendServerError(res, error);
@@ -427,19 +454,22 @@ const markAppointmentCompleted = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       return res.status(400).json({ success: false, message: 'Invalid appointment ID' });
     }
-    const appointment = await appointmentModel.findById(req.params.id);
+    // One step, so a visit cancelled at this very moment can't end up completed too.
+    const appointment = await appointmentModel.findOneAndUpdate(
+      { _id: req.params.id, cancelled: false, isCompleted: false },
+      { isCompleted: true },
+      { returnDocument: 'after' }
+    );
     if (!appointment) {
-      return res.status(404).json({ success: false, message: 'Appointment not found' });
+      const existing = await appointmentModel.findById(req.params.id).select('cancelled');
+      if (!existing) {
+        return res.status(404).json({ success: false, message: 'Appointment not found' });
+      }
+      return res.status(409).json({
+        success: false,
+        message: existing.cancelled ? 'Cancelled appointments cannot be completed' : 'Appointment is already completed',
+      });
     }
-    if (appointment.cancelled) {
-      return res.status(409).json({ success: false, message: 'Cancelled appointments cannot be completed' });
-    }
-    if (appointment.isCompleted) {
-      return res.status(409).json({ success: false, message: 'Appointment is already completed' });
-    }
-
-    appointment.isCompleted = true;
-    await appointment.save();
     notificationModel
       .create({
         userId: String(appointment.userId),
@@ -463,7 +493,7 @@ const cancelAppointmentAdmin = async (req, res) => {
     const appointment = await appointmentModel.findOneAndUpdate(
       { _id: req.params.id, cancelled: false, isCompleted: false },
       { cancelled: true },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!appointment) {
@@ -512,11 +542,17 @@ const cancelAppointmentAdmin = async (req, res) => {
 // API to fetch all registered patients with appointment counts
 const getPatients = async (req, res) => {
   try {
-    const [patients, counts] = await Promise.all([
-      userModel.find({}).select('-password -tokenVersion').sort({ createdAt: -1 }).limit(200),
-      appointmentModel.aggregate([
+    const { page, limit, skip } = readPaging(req.query);
+    const text = String(req.query.q || '').trim().slice(0, 60);
+    const pattern = { $regex: escapeRegex(text), $options: 'i' };
+    const filter = text ? { $or: ['name', 'email', 'phone', 'bloodGroup', 'allergies'].map((field) => ({ [field]: pattern })) } : {};
+    const [patients, total] = await Promise.all([
+      userModel.find(filter).select('-password -tokenVersion').sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit),
+      userModel.countDocuments(filter),
+    ]);
+    const counts = await appointmentModel.aggregate([
+        { $match: { userId: { $in: patients.map((patient) => String(patient._id)) } } },
         { $group: { _id: '$userId', total: { $sum: 1 }, completed: { $sum: { $cond: ['$isCompleted', 1, 0] } } } },
-      ]),
     ]);
 
     const countMap = new Map(counts.map((c) => [String(c._id), c]));
@@ -529,7 +565,7 @@ const getPatients = async (req, res) => {
       };
     });
 
-    res.json({ success: true, patients: enriched });
+    res.json({ success: true, patients: enriched, total, page, pages: Math.max(1, Math.ceil(total / limit)) });
   } catch (error) {
     console.error('Error in getPatients:', error.message);
     sendServerError(res, error);
@@ -554,7 +590,7 @@ const updateMessageStatus = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid message ID' });
     }
     const status = req.body?.status === 'open' ? 'open' : 'resolved';
-    const message = await contactModel.findByIdAndUpdate(req.params.id, { status }, { new: true });
+    const message = await contactModel.findByIdAndUpdate(req.params.id, { status }, { returnDocument: 'after' });
     if (!message) {
       return res.status(404).json({ success: false, message: 'Message not found' });
     }
@@ -801,7 +837,7 @@ const triggerProviderCoverage = async (req, res) => {
         const claimed = await doctorModel.findOneAndUpdate(
           { _id: coveringDoc._id, [slotField]: { $ne: appt.slotTime } },
           { $addToSet: { [slotField]: appt.slotTime } },
-          { new: true }
+          { returnDocument: 'after' }
         );
         if (claimed) {
           await doctorModel.updateOne({ _id: originalDoc._id }, { $pull: { [slotField]: appt.slotTime } });
@@ -811,6 +847,8 @@ const triggerProviderCoverage = async (req, res) => {
           appt.docData = snapshot;
           appt.coverageStatus = 'reassigned';
           appt.reassignedFromDocName = originalDoc.name;
+          // Tokens belong to one doctor's line, so join the end of the new one.
+          if (appt.queueStatus) appt.tokenNo = await nextToken(appt.docId, appt.slotDate);
           await appt.save();
           reassignedCount += 1;
           reassigned = true;
@@ -860,6 +898,7 @@ const triggerProviderCoverage = async (req, res) => {
 };
 
 export {
+  setDoctorTimeOff,
   addDoctor,
   loginAdmin,
   getDoctors,

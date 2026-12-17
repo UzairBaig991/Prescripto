@@ -1,47 +1,11 @@
-import { useContext, useEffect, useMemo, useState } from 'react';
-import axios from 'axios';
-import { toast } from 'react-toastify';
-import { AdminContext } from '../../context/AdminContext';
+import { useState } from 'react';
+import { Pager } from '../../components/finance/ui';
+import { useStaffApi } from '../../utils/useFinanceApi';
+import usePagedList from '../../utils/usePagedList';
 
 const PatientsList = () => {
-  const { backendUrl, aToken } = useContext(AdminContext);
-  const [patients, setPatients] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    axios
-      .get(`${backendUrl}/api/admin/patients`, { headers: { atoken: aToken } })
-      .then(({ data }) => {
-        if (!active) return;
-        if (data.success) {
-          setPatients(data.patients || []);
-        } else {
-          toast.error(data.message || 'Unable to load patients.');
-        }
-      })
-      .catch((error) => {
-        if (active) toast.error(error.response?.data?.message || 'Unable to load patients.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [aToken, backendUrl]);
-
-  const visiblePatients = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return patients;
-    return patients.filter((p) =>
-      [p.name, p.email, p.phone, p.bloodGroup, p.allergies].some((val) =>
-        val?.toLowerCase().includes(q)
-      )
-    );
-  }, [patients, search]);
+  const { items: patients, loading, page, pages, total, setPage } = usePagedList(useStaffApi('admin'), '/patients', 'patients', { q: search });
 
   return (
     <main className="m-5 w-full max-w-6xl">
@@ -64,7 +28,7 @@ const PatientsList = () => {
       <section className="rounded-xl border bg-white shadow-sm">
         {loading ? (
           <p className="py-12 text-center text-sm text-gray-500">Loading patients…</p>
-        ) : visiblePatients.length === 0 ? (
+        ) : patients.length === 0 ? (
           <p className="py-12 text-center text-sm text-gray-500">No patients found.</p>
         ) : (
           <div className="overflow-x-auto">
@@ -79,7 +43,7 @@ const PatientsList = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {visiblePatients.map((patient) => (
+                {patients.map((patient) => (
                   <tr key={patient._id} className="text-gray-700">
                     <td className="px-5 py-4">
                       <p className="font-medium text-gray-900">{patient.name}</p>
@@ -127,6 +91,7 @@ const PatientsList = () => {
             </table>
           </div>
         )}
+        <Pager page={page} pages={pages} total={total} onPage={setPage} />
       </section>
     </main>
   );

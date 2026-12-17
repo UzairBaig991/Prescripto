@@ -1,5 +1,6 @@
 import express from 'express';
 import {
+  setDoctorTimeOff,
   addDoctor,
   loginAdmin,
   getDoctors,
@@ -24,6 +25,7 @@ import {
   triggerProviderCoverage,
 } from '../controllers/adminController.js';
 import upload from '../middlewares/multer.js';
+import verifyFile from '../middlewares/verifyFile.js';
 import authAdmin from '../middlewares/authAdmin.js';
 import createRateLimiter from '../middlewares/rateLimit.js';
 
@@ -32,7 +34,7 @@ const loginLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10, mess
 const adminRouter = express.Router();
 
 adminRouter.post('/login', loginLimiter, loginAdmin);
-adminRouter.post('/add-doctor', authAdmin, upload.single('image'), addDoctor);
+adminRouter.post('/add-doctor', authAdmin, upload.single('image'), verifyFile, addDoctor);
 adminRouter.get('/doctors', authAdmin, getDoctors);
 adminRouter.get('/dashboard', authAdmin, getDashboardData);
 adminRouter.get('/appointments', authAdmin, getAppointments);
@@ -40,8 +42,9 @@ adminRouter.patch('/appointments/:id/complete', authAdmin, markAppointmentComple
 adminRouter.patch('/appointments/:id/cancel', authAdmin, cancelAppointmentAdmin);
 adminRouter.post('/appointments/:id/remind-email', authAdmin, sendAdminAppointmentReminder);
 adminRouter.delete('/delete-doctor/:id', authAdmin, deleteDoctor);
-adminRouter.patch('/update-doctor/:id', authAdmin, upload.single('image'), updateDoctor);
+adminRouter.patch('/update-doctor/:id', authAdmin, upload.single('image'), verifyFile, updateDoctor);
 adminRouter.patch('/toggle-availability/:id', authAdmin, toggleAvailability);
+adminRouter.put('/doctors/:id/time-off', authAdmin, setDoctorTimeOff);
 adminRouter.post('/doctors/:id/coverage-alert', authAdmin, triggerProviderCoverage);
 adminRouter.get('/patients', authAdmin, getPatients);
 adminRouter.get('/messages', authAdmin, getContactMessages);

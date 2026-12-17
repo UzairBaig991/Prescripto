@@ -9,6 +9,7 @@ import adminRouter from './routes/adminRoute.js';
 import doctorRouter from './routes/doctorRoute.js';
 import userRouter from './routes/userRoute.js';
 import financeRouter from './routes/financeRoute.js';
+import frontDeskRouter from './routes/frontDeskRoute.js';
 import paymentRouter from './routes/paymentRoute.js';
 import { stripeWebhook } from './controllers/patientPaymentController.js';
 import sanitizeRequest from './middlewares/sanitize.js';
@@ -58,6 +59,7 @@ app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()');
+  if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=15552000');
   const originalEnd = res.end;
   res.end = function (...args) {
     if (!res.headersSent) {
@@ -112,6 +114,7 @@ app.use('/api/doctor', doctorRouter);
 app.use('/api/user', userRouter);
 app.use('/api/payments', paymentRouter);
 app.use('/api/finance', financeRouter);
+app.use('/api/frontdesk', frontDeskRouter);
 
 // Public document verification (rate-limited so booking refs cannot be brute-forced)
 const verifyLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 40, message: 'Too many verification attempts. Please try again later.' });
@@ -163,8 +166,9 @@ app.use((err, req, res, next) => {
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({ success: false, message: 'Malformed JSON body' });
   }
-  if (err.name === 'MulterError' || err.message?.includes('Only images')) {
-    const message = err.code === 'LIMIT_FILE_SIZE' ? 'Image must be 5 MB or smaller' : err.message;
+  if (err.name === 'MulterError' || err.message?.includes('Only images') || (err.status === 400 && err.message?.includes('choose a PDF'))) {
+    const limit = req.path.endsWith('/records') ? 10 : 5;
+    const message = err.code === 'LIMIT_FILE_SIZE' ? `The file must be ${limit} MB or smaller` : err.message;
     return res.status(400).json({ success: false, message });
   }
   console.error('Global Server Error:', err.stack || err.message);

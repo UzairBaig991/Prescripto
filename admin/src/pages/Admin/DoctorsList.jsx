@@ -2,6 +2,8 @@ import { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { AdminContext } from '../../context/AdminContext';
+import TimeOffEditor from '../../components/TimeOffEditor';
+import { Modal } from '../../components/finance/ui';
 import getAssetUrl from '../../utils/imageUrl';
 
 const validDegrees = ['MBBS', 'MD', 'DO', 'BDS', 'MS', 'DNB', 'FCPS', 'PhD', 'DM'];
@@ -31,6 +33,7 @@ const DoctorsList = () => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [coverageDoctor, setCoverageDoctor] = useState(null);
+  const [leaveDoctorId, setLeaveDoctorId] = useState('');
   const [coverageMode, setCoverageMode] = useState('auto_reassign');
   const [coverageReason, setCoverageReason] = useState('Covering hospital rounds');
   const [runningCoverage, setRunningCoverage] = useState(false);
@@ -87,6 +90,17 @@ const DoctorsList = () => {
       setShowDeleteModal(false);
       setSelectedDoctorId(null);
     }
+  };
+
+  const leaveDoctor = doctors.find((doctor) => doctor._id === leaveDoctorId);
+  const saveLeave = async (timeOff) => {
+    const { data } = await axios.put(
+      `${backendUrl}/api/admin/doctors/${leaveDoctorId}/time-off`,
+      { timeOff },
+      { headers: { atoken: aToken } }
+    );
+    setDoctors((list) => list.map((doctor) => (doctor._id === leaveDoctorId ? data.doctor : doctor)));
+    return data;
   };
 
   const openEditModal = (doctor) => {
@@ -264,6 +278,13 @@ const DoctorsList = () => {
                   </button>
                   <button
                     type="button"
+                    onClick={() => setLeaveDoctorId(doctor._id)}
+                    className="text-primary hover:underline text-xs font-medium"
+                  >
+                    Leave
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => {
                       setCoverageDoctor(doctor);
                       setCoverageMode('auto_reassign');
@@ -297,6 +318,12 @@ const DoctorsList = () => {
             </div>
           ))}
         </div>
+      )}
+
+      {leaveDoctor && (
+        <Modal title={`Leave for ${leaveDoctor.name}`} onClose={() => setLeaveDoctorId('')}>
+          <TimeOffEditor timeOff={leaveDoctor.schedule?.timeOff} onSave={saveLeave} />
+        </Modal>
       )}
 
       {coverageDoctor && (

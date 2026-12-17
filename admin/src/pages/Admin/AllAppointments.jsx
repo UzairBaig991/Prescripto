@@ -1,10 +1,13 @@
-import { useContext, useEffect, useMemo, useState } from 'react';
+import { useContext, useState } from 'react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { Link } from 'react-router-dom';
 import { AdminContext } from '../../context/AdminContext';
-import { Pill } from '../../components/finance/ui';
-import { BILL_STATUS, formatRs } from '../../utils/finance';
+import { Pager, Pill } from '../../components/finance/ui';
+import { BILL_STATUS, downloadCsv, formatRs } from '../../utils/finance';
+import { useStaffApi } from '../../utils/useFinanceApi';
+import usePagedList from '../../utils/usePagedList';
+import { appointmentStatus } from '../../utils/queue';
 import { getPatientReminderWhatsAppInfo } from '../../utils/whatsapp';
 
 const formatDate = (date) => {
@@ -16,47 +19,19 @@ const formatDate = (date) => {
   });
 };
 
-const getStatus = (appointment) => {
-  if (appointment.cancelled) return 'Cancelled';
-  if (appointment.isCompleted) return 'Completed';
-  return 'Upcoming';
-};
-
 const AllAppointments = () => {
   const { backendUrl, aToken } = useContext(AdminContext);
-  const [appointments, setAppointments] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('All');
   const [modeFilter, setModeFilter] = useState('All');
   const [sortByPriority, setSortByPriority] = useState(false);
   const [search, setSearch] = useState('');
+  const api = useStaffApi('admin');
+  const filters = { q: search, status: statusFilter, mode: modeFilter, ...(sortByPriority ? { sort: 'priority' } : {}) };
+  const { items: appointments, setItems: setAppointments, loading, page, pages, total, setPage } = usePagedList(api, '/appointments', 'appointments', filters);
+  const [exporting, setExporting] = useState(false);
   const [updatingId, setUpdatingId] = useState('');
   const [confirmCancelId, setConfirmCancelId] = useState('');
   const [receiptTarget, setReceiptTarget] = useState(null);
-
-  useEffect(() => {
-    let active = true;
-    axios
-      .get(`${backendUrl}/api/admin/appointments`, { headers: { atoken: aToken } })
-      .then(({ data }) => {
-        if (!active) return;
-        if (data.success) {
-          setAppointments(data.appointments);
-        } else {
-          toast.error(data.message || 'Unable to load appointments.');
-        }
-      })
-      .catch((error) => {
-        if (active) toast.error(error.response?.data?.message || 'Unable to load appointments.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [aToken, backendUrl]);
 
   const runAction = async (appointmentId, endpoint, updater) => {
     setUpdatingId(appointmentId);
@@ -103,65 +78,41 @@ const AllAppointments = () => {
     }
   };
 
-  const visibleAppointments = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    const filtered = appointments.filter((appointment) => {
-      const status = getStatus(appointment);
-      const matchesStatus = statusFilter === 'All' || status === statusFilter;
-      const isVideo = appointment.consultationType === 'video';
-      const matchesMode =
-        modeFilter === 'All' ||
-        (modeFilter === 'Video' && isVideo) ||
-        (modeFilter === 'In-Clinic' && !isVideo);
-      const matchesSearch =
-        !query ||
-        [
-          appointment.bookingRef,
-          appointment.userData?.name,
-          appointment.userData?.email,
-          appointment.userData?.phone,
-          appointment.docData?.name,
-          appointment.docData?.speciality,
-        ].some((value) => value?.toLowerCase().includes(query));
-      return matchesStatus && matchesMode && matchesSearch;
-    });
-    if (sortByPriority) {
-      const rank = { urgent: 3, priority: 2, routine: 1 };
-      return [...filtered].sort(
-        (a, b) =>
-          (rank[b.priorityLevel] || 1) - (rank[a.priorityLevel] || 1) ||
-          (b.triageScore || 0) - (a.triageScore || 0)
-      );
-    }
-    return filtered;
-  }, [appointments, modeFilter, search, sortByPriority, statusFilter]);
-
-  const exportCsv = () => {
-    if (!visibleAppointments.length) {
+  // Everything that matches the filters, not just the page on screen.
+  const exportCsv = async () => {
+    if (!total) {
       toast.info('No appointments to export.');
       return;
     }
-    const escapeCell = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
-    const headers = ['Patient', 'Patient Email', 'Doctor', 'Speciality', 'Date', 'Time', 'Fee (Rs.)', 'Payment', 'Status'];
-    const rows = visibleAppointments.map((a) => [
-      a.userData?.name || 'Patient',
-      a.userData?.email || '',
-      a.docData?.name || 'Doctor',
-      a.docData?.speciality || '',
-      a.slotDate || '',
-      a.slotTime || '',
-      a.amount ?? 0,
-      BILL_STATUS[a.billing.status].label,
-      getStatus(a),
-    ]);
-    const csv = [headers, ...rows].map((row) => row.map(escapeCell).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `prescripto-appointments-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    setExporting(true);
+    try {
+      const rows = [];
+      for (let current = 1, last = 1; current <= last; current += 1) {
+        const data = await api.get('/appointments', { ...filters, page: current, limit: 500 });
+        rows.push(...data.appointments);
+        last = data.pages;
+      }
+      const unique = [...new Map(rows.map((row) => [row._id, row])).values()];
+      downloadCsv(`prescripto-appointments-${new Date().toISOString().slice(0, 10)}`, [
+        ['Booking Ref', 'Patient', 'Patient Email', 'Doctor', 'Speciality', 'Date', 'Time', 'Fee (Rs.)', 'Payment', 'Status'],
+        ...unique.map((a) => [
+          a.bookingRef || '',
+          a.userData?.name || 'Patient',
+          a.userData?.email || '',
+          a.docData?.name || 'Doctor',
+          a.docData?.speciality || '',
+          a.slotDate,
+          a.slotTime,
+          a.amount ?? 0,
+          BILL_STATUS[a.billing.status].label,
+          appointmentStatus(a),
+        ]),
+      ]);
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
@@ -174,9 +125,10 @@ const AllAppointments = () => {
         <button
           type="button"
           onClick={exportCsv}
+          disabled={exporting}
           className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
         >
-          Export CSV
+          {exporting ? 'Exporting…' : 'Export CSV'}
         </button>
       </header>
 
@@ -222,7 +174,7 @@ const AllAppointments = () => {
                 onChange={(event) => setStatusFilter(event.target.value)}
                 className="rounded-lg border px-3 py-2"
               >
-                {['All', 'Upcoming', 'Completed', 'Cancelled'].map((status) => (
+                {['All', 'Upcoming', 'Completed', 'Cancelled', 'Missed'].map((status) => (
                   <option key={status} value={status}>
                     {status}
                   </option>
@@ -234,9 +186,9 @@ const AllAppointments = () => {
 
         {loading ? (
           <p className="py-12 text-center text-sm text-gray-500">Loading appointments…</p>
-        ) : visibleAppointments.length === 0 ? (
+        ) : appointments.length === 0 ? (
           <p className="py-12 text-center text-sm text-gray-500">
-            {appointments.length ? 'No appointments match these filters.' : 'No appointments have been booked yet.'}
+            {search || statusFilter !== 'All' || modeFilter !== 'All' ? 'No appointments match these filters.' : 'No appointments have been booked yet.'}
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -253,8 +205,8 @@ const AllAppointments = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {visibleAppointments.map((appointment) => {
-                  const status = getStatus(appointment);
+                {appointments.map((appointment) => {
+                  const status = appointmentStatus(appointment);
                   const isBusy = updatingId === appointment._id;
                   const waInfo = getPatientReminderWhatsAppInfo(appointment);
                   return (
@@ -316,7 +268,7 @@ const AllAppointments = () => {
                       <td className="px-5 py-4">
                         <span
                           className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                            status === 'Cancelled'
+                            status === 'Cancelled' || status === 'Missed'
                               ? 'bg-red-50 text-red-700'
                               : status === 'Completed'
                                 ? 'bg-green-50 text-green-700'
@@ -419,6 +371,7 @@ const AllAppointments = () => {
             </table>
           </div>
         )}
+        <Pager page={page} pages={pages} total={total} onPage={setPage} />
       </section>
 
       {/* Front-Desk White-Paper Confirmation Receipt Modal */}
@@ -441,7 +394,7 @@ const AllAppointments = () => {
                   className="rounded border-2 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider"
                   style={{ borderColor: '#059669', color: '#047857', backgroundColor: '#ecfdf5' }}
                 >
-                  {getStatus(receiptTarget)}
+                  {appointmentStatus(receiptTarget)}
                 </span>
               </div>
 

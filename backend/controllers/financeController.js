@@ -5,12 +5,12 @@ import paymentModel, { PAYMENT_METHODS } from '../models/paymentModel.js';
 import cashShiftModel from '../models/cashShiftModel.js';
 import paymentSettingsModel from '../models/paymentSettingsModel.js';
 import auditLogModel from '../models/auditLogModel.js';
-import { sendServerError } from '../utils/httpErrors.js';
+import { route, sendServerError } from '../utils/httpErrors.js';
 import { logAudit } from '../utils/auditLog.js';
 import { can, ROLE_PERMISSIONS } from '../middlewares/authStaff.js';
 import { isStripeConfigured } from '../utils/stripeClient.js';
 import { localDateKey } from '../utils/reminderScheduler.js';
-import { sendPaymentError } from './patientPaymentController.js';
+import { escapeRegex } from '../utils/appointmentSearch.js';
 import {
   billingSummary,
   DESK_METHODS,
@@ -49,14 +49,6 @@ const requireId = (id) => {
   if (!mongoose.Types.ObjectId.isValid(id)) throw new PaymentError('Invalid ID', 400);
   return id;
 };
-const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const route = (handler) => async (req, res) => {
-  try {
-    await handler(req, res);
-  } catch (error) {
-    sendPaymentError(res, error);
-  }
-};
 
 /** Only what the desk needs: no diagnosis, notes or chat reach a cashier. */
 const deskVisit = (appointment) => ({
@@ -69,6 +61,7 @@ const deskVisit = (appointment) => ({
   slotDate: appointment.slotDate,
   slotTime: appointment.slotTime,
   cancelled: appointment.cancelled,
+  noShow: Boolean(appointment.noShow),
   isCompleted: appointment.isCompleted,
   discountReason: appointment.discountReason || '',
   paymentPreference: appointment.preVisitIntake?.preferredPaymentMethod || 'clinic_pay',
@@ -76,7 +69,7 @@ const deskVisit = (appointment) => ({
   billing: billingSummary(appointment),
 });
 const DESK_FIELDS =
-  'bookingRef userData.name userData.phone docData.name docData.speciality slotDate slotTime amount amountPaid amountRefunded discountAmount discountReason payment cancelled isCompleted preVisitIntake';
+  'bookingRef userData.name userData.phone docData.name docData.speciality slotDate slotTime amount amountPaid amountRefunded discountAmount discountReason payment cancelled noShow isCompleted preVisitIntake';
 
 export const getSession = route(async (req, res) => {
   res.json({ success: true, actor: req.actor, permissions: ROLE_PERMISSIONS[req.actor.role] });
@@ -106,6 +99,7 @@ export const getDeskVisits = route(async (req, res) => {
   } else if (view === 'refund') {
     filter = {
       cancelled: true,
+      noShow: { $ne: true },
       $or: [
         { $expr: { $gt: [{ $ifNull: ['$amountPaid', 0] }, { $ifNull: ['$amountRefunded', 0] }] } },
         { payment: true },
@@ -371,7 +365,7 @@ export const addCashMovement = route(async (req, res) => {
       ...(type === 'out' ? { $expr: { $gte: [drawerExpectedExpr, amount] } } : {}),
     },
     { $inc: { [type === 'in' ? 'paidIn' : 'paidOut']: amount }, $push: { movements: { type, amount, reason } } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!shift) throw new PaymentError('Your cash drawer is closed or does not hold that much cash');
   await logAudit(req.actor, `drawer.cash_${type}`, `${type === 'in' ? 'Added' : 'Took out'} ${formatRs(amount)}: ${reason}`, shift._id);
@@ -402,7 +396,7 @@ export const closeShift = route(async (req, res) => {
         },
       },
     ],
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!shift) throw new PaymentError('This cash drawer is already closed');
   const difference =
@@ -446,7 +440,7 @@ export const getReport = route(async (req, res) => {
       .select('amount amountPaid amountRefunded discountAmount payment cancelled isCompleted')
       .lean(),
     appointmentModel
-      .find({ cancelled: true, $or: [{ payment: true }, { amountPaid: { $gt: 0 } }] })
+      .find({ cancelled: true, noShow: { $ne: true }, $or: [{ payment: true }, { amountPaid: { $gt: 0 } }] })
       .select('amount amountPaid amountRefunded discountAmount payment cancelled')
       .lean(),
     paymentModel
@@ -552,7 +546,7 @@ export const updatePaymentSettings = route(async (req, res) => {
     update[method] = account;
   }
   const settings = await paymentSettingsModel
-    .findOneAndUpdate({ key: 'clinic' }, { $set: update }, { new: true, upsert: true })
+    .findOneAndUpdate({ key: 'clinic' }, { $set: update }, { returnDocument: 'after', upsert: true })
     .lean();
   // Changing where patients send money is worth a precise trail.
   const accounts = Object.entries(update).map(([method, account]) =>
@@ -565,7 +559,7 @@ export const updatePaymentSettings = route(async (req, res) => {
 export const getAuditLog = route(async (req, res) => {
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   const pageSize = 40;
-  const filter = ['payment', 'drawer', 'discount', 'staff', 'settings'].includes(req.query.area)
+  const filter = ['payment', 'drawer', 'discount', 'visit', 'staff', 'settings'].includes(req.query.area)
     ? { action: { $regex: `^${req.query.area}\\.` } }
     : {};
   const [entries, total] = await Promise.all([

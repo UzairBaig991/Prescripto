@@ -13,12 +13,13 @@ import contactModel from '../models/contactModel.js';
 import notificationModel from '../models/notificationModel.js';
 import vitalModel from '../models/vitalModel.js';
 import medicationModel from '../models/medicationModel.js';
-import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { isSlotValidForSchedule, computeDualPhaseTiming, normalizeSchedule } from '../utils/scheduleHelper.js';
-import { isSlotLockedByOther, releaseSlot } from '../utils/slotLockManager.js';
+import { isSlotValidForSchedule } from '../utils/scheduleHelper.js';
+import { isSlotLockedByOther } from '../utils/slotLockManager.js';
+import { assertNoVisitAtSameTime, createVisit, HELD_MESSAGE, newMeetingLink, visitTimingFor } from '../utils/bookingService.js';
+import { queuePosition } from '../utils/queueService.js';
 import { expireOpenCheckout } from '../utils/paymentService.js';
 import {
   sendPatientWelcomeEmail,
@@ -35,45 +36,6 @@ import {
 } from '../utils/whatsappConfig.js';
 
 const uploadsDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../uploads');
-
-const SAME_TIME_MESSAGE = 'You already have an appointment at this date and time. Please choose another time.';
-
-/** A patient can't be in two consultations at once. */
-const hasVisitAtSameTime = (userId, slotDate, slotTime, excludeId = null) =>
-  appointmentModel.exists({
-    userId: String(userId),
-    slotDate,
-    slotTime,
-    cancelled: false,
-    isCompleted: false,
-    ...(excludeId ? { _id: { $ne: excludeId } } : {}),
-  });
-
-/** Split a slot into the nurse-intake and doctor phases shown on receipts. */
-const visitTimingFor = (slotTime, schedule) => {
-  const { slotDurationMinutes } = normalizeSchedule(schedule);
-  const intakeMinutes = Math.min(10, Math.floor(slotDurationMinutes / 3));
-  const doctorMinutes = Math.max(10, slotDurationMinutes - intakeMinutes);
-  return (
-    computeDualPhaseTiming(slotTime, intakeMinutes, doctorMinutes) || {
-      intakeStartTime: slotTime,
-      doctorStartTime: slotTime,
-      endTime: slotTime,
-      intakeMinutes,
-      doctorMinutes,
-    }
-  );
-};
-
-/** Booking references are short, so make sure a new one isn't already taken. */
-const createBookingRef = async (slotDate) => {
-  const prefix = `PRS-${slotDate.replace(/-/g, '')}-`;
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    const ref = prefix + crypto.randomBytes(2).toString('hex').toUpperCase();
-    if (!(await appointmentModel.exists({ bookingRef: ref }))) return ref;
-  }
-  return prefix + crypto.randomBytes(4).toString('hex').toUpperCase();
-};
 
 /** Remove a replaced profile photo from disk. Only touches files inside /uploads. */
 const removeUploadedImage = (image) => {
@@ -93,9 +55,9 @@ const createNotification = async (userId, title, message, type = 'info') => {
 // API to register user
 const registerUser = async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const [name, email, password] = ['name', 'email', 'password'].map((field) => String(req.body?.[field] ?? ''));
 
-    if (!name || !password || !email) {
+    if (!name.trim() || !password || !email) {
       return res.status(400).json({ success: false, message: 'Missing Details' });
     }
 
@@ -118,7 +80,7 @@ const registerUser = async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, salt);
 
     const newUser = new userModel({
-      name: name.trim(),
+      name: name.trim().slice(0, 100),
       email: normalizedEmail,
       password: hashedPassword,
     });
@@ -142,7 +104,7 @@ const registerUser = async (req, res) => {
 // API for user login
 const loginUser = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const [email, password] = ['email', 'password'].map((field) => String(req.body?.[field] ?? ''));
     if (!email || !password) {
       return res.status(400).json({ success: false, message: 'Email and password are required' });
     }
@@ -226,7 +188,7 @@ const updateProfile = async (req, res) => {
     };
 
     const updatedUser = await userModel
-      .findByIdAndUpdate(req.userId, updatedData, { new: true })
+      .findByIdAndUpdate(req.userId, updatedData, { returnDocument: 'after' })
       .select('-password');
 
     if (imageFile) removeUploadedImage(user.image);
@@ -245,10 +207,10 @@ const updateProfile = async (req, res) => {
 // API to book appointment
 const bookAppointment = async (req, res) => {
   try {
+    const slotDate = String(req.body?.slotDate || '');
+    const slotTime = String(req.body?.slotTime || '');
     const {
       docId,
-      slotDate,
-      slotTime,
       reason = '',
       whatsappNumber = '',
       patientEmail = '',
@@ -264,63 +226,15 @@ const bookAppointment = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid doctor' });
     }
 
-    if (isSlotLockedByOther(docId, slotDate, slotTime, req.userId)) {
-      return res.status(409).json({
-        success: false,
-        message: 'Another patient is currently completing a booking for this slot. Please choose another time.',
-      });
-    }
-
     const confirmationEmail = String(patientEmail || '').trim().toLowerCase();
     if (confirmationEmail && !validator.isEmail(confirmationEmail)) {
       return res.status(400).json({ success: false, message: 'Please enter a valid confirmation email address' });
-    }
-
-    const doctorRecord = await doctorModel.findById(docId).select('available schedule');
-    if (!doctorRecord) {
-      return res.status(404).json({ success: false, message: 'Doctor not found' });
-    }
-    if (!isSlotValidForSchedule(slotDate, slotTime, doctorRecord.schedule)) {
-      return res.status(400).json({ success: false, message: 'Please select a valid appointment slot' });
     }
 
     const userData = await userModel.findById(req.userId).select('-password');
     if (!userData) {
       return res.status(401).json({ success: false, message: 'User not found' });
     }
-
-    if (await hasVisitAtSameTime(req.userId, slotDate, slotTime)) {
-      return res.status(409).json({ success: false, message: SAME_TIME_MESSAGE });
-    }
-
-    const slotField = `slots_booked.${slotDate}`;
-    const docData = await doctorModel
-      .findOneAndUpdate(
-        { _id: docId, available: true, [slotField]: { $ne: slotTime } },
-        { $addToSet: { [slotField]: slotTime } },
-        { new: true }
-      )
-      .select('-password');
-
-    if (!docData) {
-      const doctor = await doctorModel.findById(docId).select('available');
-      if (!doctor) {
-        return res.status(404).json({ success: false, message: 'Doctor not found' });
-      }
-      return res.status(409).json({
-        success: false,
-        message: doctor.available ? 'This appointment slot is no longer available' : 'Doctor not available',
-      });
-    }
-
-    const doctorSnapshot = docData.toObject();
-    delete doctorSnapshot.slots_booked;
-    delete doctorSnapshot.tokenVersion;
-
-    const meetingLink =
-      normalizedType === 'video'
-        ? `https://meet.jit.si/Prescripto-${crypto.randomBytes(6).toString('hex')}`
-        : '';
 
     const effectiveName = String(patientName || '').trim() || userData.name;
     const effectiveEmail = confirmationEmail || userData.email;
@@ -335,8 +249,6 @@ const bookAppointment = async (req, res) => {
 
     delete patientSnapshot.tokenVersion;
     delete patientSnapshot.favorites;
-
-    const visitTiming = visitTimingFor(slotTime, doctorRecord.schedule);
 
     const allowedPayments = ['clinic_pay', 'pay_online', 'upfront_express', 'insurance'];
     const preferredPaymentMethod = allowedPayments.includes(preVisitIntake?.preferredPaymentMethod)
@@ -354,26 +266,16 @@ const bookAppointment = async (req, res) => {
       : 'routine';
     const safeScore = Math.min(100, Math.max(0, Number(triageScore) || 0));
 
-    let savedAppointment;
-    let bookingRef;
-    try {
-      bookingRef = await createBookingRef(slotDate);
-      const newAppointment = new appointmentModel({
-        bookingRef,
-        userId: req.userId,
-        docId,
-        userData: patientSnapshot,
-        docData: doctorSnapshot,
-        amount: docData.fees,
-        // A payment *preference* is not a payment: the ledger marks it paid on receipt.
-        payment: false,
-        slotTime,
-        slotDate,
+    const savedAppointment = await createVisit({
+      docId,
+      slotDate,
+      slotTime,
+      userId: req.userId,
+      patient: patientSnapshot,
+      visit: {
         consultationType: normalizedType,
-        meetingLink,
         triageScore: safeScore,
         priorityLevel: safePriority,
-        visitTiming,
         preVisitIntake: {
           currentMedications: String(preVisitIntake?.currentMedications || '').trim().slice(0, 400),
           preferredPaymentMethod,
@@ -381,14 +283,9 @@ const bookAppointment = async (req, res) => {
           intakeCompleted,
         },
         reason: String(reason || '').trim().slice(0, 500),
-        date: Date.now(),
-      });
-      savedAppointment = await newAppointment.save();
-      releaseSlot(docId, slotDate, slotTime, req.userId);
-    } catch (error) {
-      await doctorModel.updateOne({ _id: docId }, { $pull: { [slotField]: slotTime } });
-      throw error;
-    }
+      },
+    });
+    const { bookingRef } = savedAppointment;
 
     const [emailResult, waResult] = await Promise.all([
       sendAppointmentConfirmationEmail(savedAppointment).catch((err) => ({
@@ -407,7 +304,7 @@ const bookAppointment = async (req, res) => {
     createNotification(
       req.userId,
       `Appointment Booked (${bookingRef})`,
-      `Confirmed with ${docData.name} on ${slotDate} at ${slotTime}.`,
+      `Confirmed with ${savedAppointment.docData.name} on ${slotDate} at ${slotTime}.`,
       'booking'
     );
 
@@ -443,7 +340,9 @@ const getUserAppointments = async (req, res) => {
 // API to reschedule an upcoming appointment
 const rescheduleAppointment = async (req, res) => {
   try {
-    const { appointmentId, slotDate, slotTime } = req.body;
+    const { appointmentId } = req.body;
+    const slotDate = String(req.body?.slotDate || '');
+    const slotTime = String(req.body?.slotTime || '');
     if (!mongoose.Types.ObjectId.isValid(appointmentId)) {
       return res.status(400).json({ success: false, message: 'Invalid appointment' });
     }
@@ -467,20 +366,15 @@ const rescheduleAppointment = async (req, res) => {
     }
 
     if (isSlotLockedByOther(appointment.docId, slotDate, slotTime, req.userId)) {
-      return res.status(409).json({
-        success: false,
-        message: 'Another patient is currently completing a booking for this slot. Please choose another time.',
-      });
+      return res.status(409).json({ success: false, message: HELD_MESSAGE });
     }
-    if (await hasVisitAtSameTime(req.userId, slotDate, slotTime, appointment._id)) {
-      return res.status(409).json({ success: false, message: SAME_TIME_MESSAGE });
-    }
+    await assertNoVisitAtSameTime(req.userId, slotDate, slotTime, { excludeId: appointment._id });
 
     const newSlotField = `slots_booked.${slotDate}`;
     const reserved = await doctorModel.findOneAndUpdate(
       { _id: appointment.docId, available: true, [newSlotField]: { $ne: slotTime } },
       { $addToSet: { [newSlotField]: slotTime } },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!reserved) {
@@ -502,9 +396,14 @@ const rescheduleAppointment = async (req, res) => {
           slotDate,
           slotTime,
           reminderSentAt: null,
+          // A new time means checking in again.
+          queueStatus: '',
+          tokenNo: null,
+          checkedInAt: null,
+          calledAt: null,
           visitTiming: visitTimingFor(slotTime, doctorForReschedule?.schedule),
         },
-        { new: true }
+        { returnDocument: 'after' }
       );
     } catch (error) {
       await undoReservation();
@@ -554,7 +453,7 @@ const cancelAppointment = async (req, res) => {
     const appointment = await appointmentModel.findOneAndUpdate(
       { _id: appointmentId, userId: req.userId, cancelled: false, isCompleted: false },
       { cancelled: true },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!appointment) {
@@ -654,7 +553,7 @@ const submitReview = async (req, res) => {
         comment: String(comment).trim().slice(0, 600),
         verifiedVisit: true,
       },
-      { new: true, upsert: true, setDefaultsOnInsert: true }
+      { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
     );
 
     const stats = await reviewModel.aggregate([
@@ -700,7 +599,7 @@ const toggleFavoriteDoctor = async (req, res) => {
       .findByIdAndUpdate(
         req.userId,
         alreadySaved ? { $pull: { favorites: docId } } : { $addToSet: { favorites: docId } },
-        { new: true }
+        { returnDocument: 'after' }
       )
       .select('favorites');
 
@@ -719,7 +618,7 @@ const toggleFavoriteDoctor = async (req, res) => {
 // Patient password change
 const changeUserPassword = async (req, res) => {
   try {
-    const { currentPassword, newPassword } = req.body;
+    const [currentPassword, newPassword] = ['currentPassword', 'newPassword'].map((field) => String(req.body?.[field] ?? ''));
     if (!currentPassword || !newPassword) {
       return res.status(400).json({ success: false, message: 'Current and new password are required' });
     }
@@ -763,7 +662,7 @@ const changeUserPassword = async (req, res) => {
 // Public contact / support form submission
 const submitContactMessage = async (req, res) => {
   try {
-    const { name, email, subject, message } = req.body;
+    const [name, email, subject, message] = ['name', 'email', 'subject', 'message'].map((field) => String(req.body?.[field] ?? ''));
     if (!name?.trim() || !email?.trim() || !subject?.trim() || !message?.trim()) {
       return res.status(400).json({ success: false, message: 'All fields are required' });
     }
@@ -852,9 +751,16 @@ const addUserVital = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Please enter at least one health measurement' });
     }
 
+    if (Object.values(entry).some((value) => Number.isNaN(value))) {
+      return res.status(400).json({ success: false, message: 'Please enter numbers only' });
+    }
+
     const vital = await vitalModel.create(entry);
     res.status(201).json({ success: true, message: 'Vitals recorded', vital });
   } catch (error) {
+    if (error?.name === 'ValidationError') {
+      return res.status(400).json({ success: false, message: 'One of these readings is outside the possible range. Please check it.' });
+    }
     console.error('Error in addUserVital:', error.message);
     sendServerError(res, error);
   }
@@ -895,8 +801,9 @@ const getUserMedications = async (req, res) => {
 
 const addUserMedication = async (req, res) => {
   try {
-    const { name, dosage = '', frequency = 'Once daily', notes = '' } = req.body;
-    if (!name?.trim()) {
+    const { dosage = '', frequency = 'Once daily', notes = '' } = req.body;
+    const name = String(req.body?.name ?? '');
+    if (!name.trim()) {
       return res.status(400).json({ success: false, message: 'Medication name is required' });
     }
     const medication = await medicationModel.create({
@@ -932,7 +839,7 @@ const toggleMedicationTakenToday = async (req, res) => {
     const updated = await medicationModel.findByIdAndUpdate(
       med._id,
       alreadyTaken ? { $pull: { takenDates: todayKey } } : { $addToSet: { takenDates: todayKey } },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     res.json({
@@ -985,7 +892,7 @@ const switchAppointmentMode = async (req, res) => {
     const nextMode = appointment.consultationType === 'video' ? 'in-person' : 'video';
     appointment.consultationType = nextMode;
     if (nextMode === 'video' && !appointment.meetingLink) {
-      appointment.meetingLink = `https://meet.jit.si/Prescripto-${crypto.randomBytes(6).toString('hex')}`;
+      appointment.meetingLink = newMeetingLink();
     }
     await appointment.save();
 
@@ -1051,7 +958,24 @@ const getAppointmentReceiptByRef = async (req, res) => {
   }
 };
 
+// Where the patient is in today's waiting line
+const getQueuePosition = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid appointment' });
+    }
+    const appointment = await appointmentModel.findOne({ _id: req.params.id, userId: req.userId });
+    if (!appointment) {
+      return res.status(404).json({ success: false, message: 'Appointment not found' });
+    }
+    res.json({ success: true, queue: await queuePosition(appointment) });
+  } catch (error) {
+    sendServerError(res, error);
+  }
+};
+
 export {
+  getQueuePosition,
   registerUser,
   loginUser,
   getProfile,

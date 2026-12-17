@@ -19,6 +19,7 @@ const About = lazy(() => import('./pages/About'));
 const Contact = lazy(() => import('./pages/Contact'));
 const MyProfile = lazy(() => import('./pages/MyProfile'));
 const MyAppointments = lazy(() => import('./pages/MyAppointments'));
+const MedicalRecords = lazy(() => import('./pages/MedicalRecords'));
 const Billing = lazy(() => import('./pages/Billing'));
 const Appointment = lazy(() => import('./pages/Appointment'));
 const Doctors = lazy(() => import('./pages/Doctors'));
@@ -82,6 +83,7 @@ const App = () => {
             <Route path="/contact" element={<Contact />} />
             <Route path="/my-profile" element={<MyProfile />} />
             <Route path="/my-appointment" element={<MyAppointments />} />
+            <Route path="/records" element={<MedicalRecords />} />
             <Route path="/billing" element={<Billing />} />
             <Route path="/saved-doctors" element={<SavedDoctors />} />
             <Route path="/health-tools" element={<HealthTools />} />

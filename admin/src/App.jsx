@@ -17,6 +17,8 @@ import PatientsList from './pages/Admin/PatientsList';
 import Messages from './pages/Admin/Messages';
 import Settings from './pages/Admin/Settings';
 import Announcements from './pages/Admin/Announcements';
+import FrontDesk from './pages/FrontDesk';
+import DoctorToday from './pages/Doctor/DoctorToday';
 import CashDesk from './pages/Finance/CashDesk';
 import Payments from './pages/Finance/Payments';
 import Reports from './pages/Finance/Reports';
@@ -29,7 +31,7 @@ import DoctorAppointments from './pages/Doctor/DoctorAppointments';
 import DoctorProfile from './pages/Doctor/DoctorProfile';
 
 const App = () => {
-  const { aToken, setAToken, isOwner, canManageMoney } = useContext(AdminContext);
+  const { aToken, setAToken, isOwner, canManageMoney, canReceive, homePath } = useContext(AdminContext);
   const { dToken, setDToken } = useContext(DoctorContext);
   const { pathname } = useLocation();
 
@@ -89,13 +91,15 @@ const App = () => {
               <Route path="/cash-desk" element={<CashDesk />} />
               <Route path="/payments" element={<Payments />} />
               {canManageMoney && <Route path="/income" element={<Reports />} />}
-              <Route path="*" element={<Navigate to="/cash-desk" replace />} />
+              {canReceive && <Route path="/front-desk" element={<FrontDesk />} />}
+              <Route path="*" element={<Navigate to={homePath} replace />} />
             </>
           ) : aToken ? (
             <>
               <Route path="/" element={<Navigate to="/admin-dashboard" replace />} />
               <Route path="/admin-dashboard" element={<Dashboard />} />
               <Route path="/all-appointments" element={<AllAppointments />} />
+              <Route path="/front-desk" element={<FrontDesk />} />
               <Route path="/add-doctor" element={<AddDoctor />} />
               <Route path="/doctor-list" element={<DoctorsList />} />
               <Route path="/patients" element={<PatientsList />} />
@@ -114,6 +118,7 @@ const App = () => {
             <>
               <Route path="/" element={<Navigate to="/doctor-dashboard" replace />} />
               <Route path="/doctor-dashboard" element={<DoctorDashboard />} />
+              <Route path="/today" element={<DoctorToday />} />
               <Route path="/doctor-appointments" element={<DoctorAppointments />} />
               <Route path="/doctor-earnings" element={<DoctorEarnings />} />
               <Route path="/doctor-profile" element={<DoctorProfile />} />

@@ -11,6 +11,7 @@ const linkClass = ({ isActive }) =>
 
 const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' };
 const icons = {
+  queue: <path d="M4 20V9l8-5 8 5v11M9 20v-6h6v6M4 20h16" />,
   cash: <path d="M3 7h18v10H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 10v4M18 10v4" />,
   receipt: <path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" />,
   chart: <path d="M4 20h16M7 16v-5M12 16V6M17 16v-8" />,
@@ -35,7 +36,7 @@ const Heading = ({ children }) => (
 );
 
 const Sidebar = () => {
-  const { aToken, isOwner, canManageMoney } = useContext(AdminContext);
+  const { aToken, isOwner, canManageMoney, canReceive } = useContext(AdminContext);
   const { dToken } = useContext(DoctorContext);
 
   return (
@@ -45,6 +46,7 @@ const Sidebar = () => {
           {isOwner && (
             <>
               <Item to="/admin-dashboard" label="Dashboard" image={assets.home_icon} />
+              <Item to="/front-desk" label="Front Desk" icon="queue" />
               <Item to="/all-appointments" label="Appointments" image={assets.appointment_icon} />
               <Item to="/add-doctor" label="Add Doctor" image={assets.add_icon} />
               <Item to="/doctor-list" label="Doctors List" image={assets.people_icon} />
@@ -54,6 +56,7 @@ const Sidebar = () => {
               <Item to="/announcements" label="Announcements" image={assets.add_icon} />
             </>
           )}
+          {!isOwner && canReceive && <Item to="/front-desk" label="Front Desk" icon="queue" />}
           <Heading>Billing</Heading>
           <Item to="/cash-desk" label="Cash Desk" icon="cash" />
           <Item to="/payments" label="Payments" icon="receipt" />
@@ -71,6 +74,7 @@ const Sidebar = () => {
       {dToken && !aToken && (
         <ul className="mt-5 text-[#515151]">
           <Item to="/doctor-dashboard" label="Dashboard" image={assets.home_icon} />
+          <Item to="/today" label="Today" icon="queue" />
           <Item to="/doctor-appointments" label="My Appointments" image={assets.appointment_icon} />
           <Item to="/doctor-earnings" label="My Earnings" icon="cash" />
           <Item to="/doctor-profile" label="My Profile" image={assets.people_icon} />

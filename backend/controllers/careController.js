@@ -8,6 +8,7 @@ import {
   WAITLIST_WINDOW_DAYS,
   isWaitlistDateAllowed,
 } from '../utils/waitlist.js';
+import { isOnLeave } from '../utils/scheduleHelper.js';
 import { buildVerificationSummary, isValidVerificationCode } from '../utils/verification.js';
 
 const BOOKING_REF_PATTERN = /^PRS-\d{8}-[A-F0-9]{4,8}$/;
@@ -36,12 +37,16 @@ const joinWaitlist = async (req, res) => {
       });
     }
 
-    const doctor = await doctorModel.findById(docId).select('name speciality available');
+    const doctor = await doctorModel.findById(docId).select('name speciality available schedule');
     if (!doctor) {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
     if (!doctor.available) {
       return res.status(409).json({ success: false, message: 'This doctor is not accepting appointments right now.' });
+    }
+
+    if (isOnLeave(slotDate, doctor.schedule)) {
+      return res.status(409).json({ success: false, message: 'This doctor is on leave on that day.' });
     }
 
     const alreadyBooked = await appointmentModel.exists({
@@ -82,7 +87,7 @@ const joinWaitlist = async (req, res) => {
         notifiedAt: null,
         lastOpenedSlot: '',
       },
-      { new: true, upsert: true, setDefaultsOnInsert: true }
+      { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
     );
 
     res.status(201).json({
@@ -117,7 +122,7 @@ const leaveWaitlist = async (req, res) => {
     const entry = await waitlistModel.findOneAndUpdate(
       { _id: req.params.id, userId: req.userId, status: { $in: OPEN_STATUSES } },
       { status: 'left' },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!entry) {
       return res.status(404).json({ success: false, message: 'Waitlist entry not found' });

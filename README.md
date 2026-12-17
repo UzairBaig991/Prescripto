@@ -4,6 +4,15 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 
 ## Features
 
+### Clinic Day
+- **Front Desk** (`/front-desk`): today's patients for every doctor. Book walk-ins and phone calls, check patients in with a token number, call the next one and mark missed visits
+- **Doctor's Today page** (`/today`): call the next token, open the patient file, then prescribe and finish
+- **Patient file**: allergies, past visits, uploaded reports, home readings and medicines. A doctor can only open it for a patient booked with them, and it warns when the visit was booked from someone else's account
+- **Live token** for patients in **My Appointments**: how many people are ahead of them
+- **Medical records** (`/records`): patients upload lab reports and scans (PDF or photo, up to 10 MB)
+- **Doctor leave**: set by the doctor or the admin. Those days can't be booked, and visits already booked on them are counted so staff can move them
+- **Missed visits** have their own status, separate from cancelled
+
 ### Payments & Billing
 - **Cash Desk** (`/cash-desk`): find a visit, take cash, card-machine, Easypaisa, JazzCash, bank or insurance payments, see the change to give, accept part payments and print a numbered receipt
 - **Cash drawer shifts**: each person opens a drawer with a float, records cash in/out, and closes it with a count. The difference is saved
@@ -11,7 +20,7 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 - **Billing page** (`/billing`): what the patient owes, payment history and printable receipts
 - **Refunds, discounts and voids**: each needs a reason. Card refunds go back through Stripe, and paid visits that are cancelled appear under **Refunds due**
 - **Income Report** (`/income`): collected, refunded and net money by day, method and doctor, money still owed, drawer history and CSV export
-- **Staff accounts**: *Cashier* (collect and run a drawer) and *Manager* (also approve, refund, discount, report). Staff only see billing pages, never medical notes
+- **Staff accounts**: *Cashier* (collect and run a drawer), *Receptionist* (also book and check in) and *Manager* (also approve, refund, discount, report). None of them can open medical files
 - **Activity Log**: who took, refunded, voided or changed what
 - **Doctor earnings** (`/doctor-earnings`) by month
 
@@ -100,7 +109,7 @@ cd admin && npm test
 - MongoDB connection string
 - Optional: SMTP credentials (`EMAIL_USER`, `EMAIL_PASS`) for doctor welcome emails
 
-### Payment end-to-end tests
+### End-to-end tests (payments and front desk)
 
 These start the real API against a throwaway database and a local stand-in for Stripe. They need a MongoDB server you can create test databases on:
 
@@ -110,15 +119,17 @@ $env:TEST_MONGODB_URI = "mongodb://127.0.0.1:27017"
 npm run test:integration
 ```
 
+GitHub Actions (`.github/workflows/ci.yml`) runs every test, lint and build on each push and pull request.
+
 ## Set Up Payments
 
 1. Sign in as admin, open **Payment Methods**, and enter the clinic's Easypaisa, JazzCash or bank details.
-2. Open **Staff Accounts** and create a sign-in for each cashier or manager. They use the **Admin** tab of the login page.
+2. Open **Staff Accounts** and create a sign-in for each cashier, receptionist or manager. They use the **Admin** tab of the login page.
 3. Optional, for online cards: set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in `backend/.env`. Register `https://<your-api>/api/payments/webhook` in Stripe for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `checkout.session.expired`. For local testing run `stripe listen --forward-to localhost:4000/api/payments/webhook`.
 
 Stripe accounts are not available to businesses in every country (Pakistan is not on its list), so check this before relying on online cards. Everything else works without Stripe.
 
-Payment screenshots are stored in `backend/private/`, which is never served publicly. Include it in your backups.
+Payment screenshots and patients' medical records are stored in `backend/private/`, which is never served publicly. Include it in your backups, and use a host with a permanent disk: on a host that wipes its disk on each deploy these files are lost.
 
 ## Configure & Run the API
 
@@ -164,6 +175,10 @@ cd backend
 npm install
 npm run server
 ```
+
+`npm run server` restarts on every code change. In production use `npm start`.
+
+Changing `ADMIN_PASSWORD` signs out every admin session.
 
 ## Run the Web Apps
 

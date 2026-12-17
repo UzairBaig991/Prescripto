@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from 'react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { DoctorContext } from '../../context/DoctorContext';
+import TimeOffEditor from '../../components/TimeOffEditor';
 import getAssetUrl from '../../utils/imageUrl';
 
 const dayLabels = [
@@ -119,6 +120,17 @@ const DoctorProfile = () => {
     } finally {
       setSaving(false);
     }
+  };
+
+  // Built on the saved schedule, so unsaved edits in the form above aren't applied.
+  const saveLeave = async (timeOff) => {
+    const { data } = await axios.patch(
+      `${backendUrl}/api/doctor/profile`,
+      { schedule: { ...profile.schedule, timeOff } },
+      { headers: { dtoken: dToken } }
+    );
+    setProfile(data.profileData);
+    return data;
   };
 
   const handlePasswordChange = async (event) => {
@@ -321,6 +333,12 @@ const DoctorProfile = () => {
           {saving ? 'Saving…' : 'Save Changes'}
         </button>
       </form>
+
+      <section className="mt-6 rounded-xl border bg-white p-6 shadow-sm">
+        <h2 className="text-lg font-semibold text-gray-800">Leave</h2>
+        <p className="mb-4 text-sm text-gray-500">Patients can&apos;t book you on these days.</p>
+        <TimeOffEditor timeOff={profile.schedule?.timeOff} onSave={saveLeave} />
+      </section>
 
       <form onSubmit={handlePasswordChange} className="mt-6 rounded-xl border bg-white p-6 shadow-sm space-y-4">
         <div>

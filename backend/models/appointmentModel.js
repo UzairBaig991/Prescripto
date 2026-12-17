@@ -22,6 +22,15 @@ const appointmentSchema = new mongoose.Schema({
   discountReason: { type: String, default: "", maxlength: 200 },
   appliedPayments: { type: [String], default: [], select: false },
   isCompleted: { type: Boolean, default: false },
+  // The patient never came. Such a visit is also `cancelled`, so it is closed everywhere.
+  noShow: { type: Boolean, default: false },
+  source: { type: String, enum: ["online", "walk_in", "phone"], default: "online" },
+  bookedByName: { type: String, default: "" },
+  // Place in the day's waiting line; only changed through utils/queueService.js.
+  queueStatus: { type: String, enum: ["", "waiting", "with_doctor"], default: "" },
+  tokenNo: { type: Number, default: null },
+  checkedInAt: { type: Date, default: null },
+  calledAt: { type: Date, default: null },
   consultationType: { type: String, enum: ["in-person", "video"], default: "in-person" },
   meetingLink: { type: String, default: "" },
   // Set when the automatic 24-hour reminder is claimed/sent (reset on reschedule).
@@ -68,6 +77,9 @@ const appointmentSchema = new mongoose.Schema({
     issuedAt: { type: Date, default: null },
   },
 });
+
+appointmentSchema.index({ date: -1 });
+appointmentSchema.index({ slotDate: 1, docId: 1 });
 
 // Tamper-proof code printed on receipts and prescriptions; checked by /api/verify.
 appointmentSchema.virtual("verificationCode").get(function getVerificationCode() {

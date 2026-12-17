@@ -89,7 +89,7 @@ const resetPassword = async (req, res) => {
         passwordResetExpires: null,
         $inc: { tokenVersion: 1 },
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!updated) return invalidLink();
 
@@ -116,7 +116,7 @@ const resetPassword = async (req, res) => {
 // POST /api/user/logout-all  (signs out every device, then re-issues a token for this one)
 const logoutAllDevices = async (req, res) => {
   try {
-    const user = await userModel.findByIdAndUpdate(req.userId, { $inc: { tokenVersion: 1 } }, { new: true });
+    const user = await userModel.findByIdAndUpdate(req.userId, { $inc: { tokenVersion: 1 } }, { returnDocument: 'after' });
     if (!user) {
       return res.status(404).json({ success: false, message: 'User not found' });
     }

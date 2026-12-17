@@ -51,7 +51,10 @@ export const billingSummary = (appointment) => {
   const balance = cancelled ? 0 : Math.max(0, round2(net - paid));
 
   let status;
-  if (cancelled) status = held > 0 ? 'refund_due' : refunded > 0 ? 'refunded' : 'void';
+  // When a patient doesn't turn up, the clinic decides whether to keep the fee,
+  // so money held isn't reported as a refund that must be made.
+  if (appointment?.noShow) status = held > 0 ? 'paid' : refunded > 0 ? 'refunded' : 'void';
+  else if (cancelled) status = held > 0 ? 'refund_due' : refunded > 0 ? 'refunded' : 'void';
   else if (balance > 0) status = paid > 0 ? 'partial' : 'unpaid';
   else status = refunded > 0 && held <= 0 ? 'refunded' : 'paid';
 

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { billingSummary, drawerExpected, normalizeReference, parseAmount } from '../billing.js';
 import { can, resolveActor } from '../../middlewares/authStaff.js';
-import { signRoleToken } from '../tokens.js';
+import { signAdminToken, signRoleToken } from '../tokens.js';
 
 test('parseAmount accepts rupees with up to two decimals and nothing else', () => {
   assert.equal(parseAmount('1500'), 1500);
@@ -52,6 +52,8 @@ test('normalizeReference treats spacing and case as the same transaction', () =>
 test('staff permissions separate collecting money from approving it', () => {
   assert.ok(can({ role: 'cashier' }, 'desk'));
   assert.ok(!can({ role: 'cashier' }, 'finance'));
+  assert.ok(!can({ role: 'cashier' }, 'reception'));
+  assert.ok(can({ role: 'receptionist' }, 'reception') && !can({ role: 'receptionist' }, 'finance'));
   assert.ok(can({ role: 'manager' }, 'finance'));
   assert.ok(!can({ role: 'manager' }, 'owner'));
   assert.ok(can({ role: 'admin' }, 'owner'));
@@ -69,6 +71,13 @@ test('resolveActor rejects deactivated, signed-out and non-staff tokens', async 
   assert.equal(await as({ name: 'Sana', role: 'cashier', active: true, tokenVersion: 2 }), null);
   assert.equal(await as(null), null);
   assert.equal(await resolveActor(signRoleToken({ id, tv: 0 }, 'doctor')), null);
-  assert.equal(await resolveActor(signRoleToken({ email: 'other@example.com' }, 'admin')), null);
-  assert.equal((await resolveActor(signRoleToken({ email: 'owner@example.com' }, 'admin'))).role, 'admin');
+  assert.equal(await resolveActor(signAdminToken('other@example.com')), null);
+  assert.equal((await resolveActor(signAdminToken('owner@example.com'))).role, 'admin');
+});
+
+test('a missed visit owes nothing and is not chased as a refund', () => {
+  const missed = { amount: 2000, cancelled: true, noShow: true };
+  assert.equal(billingSummary(missed).status, 'void');
+  assert.equal(billingSummary(missed).balance, 0);
+  assert.equal(billingSummary({ ...missed, amountPaid: 2000, payment: true }).status, 'paid');
 });

@@ -14,6 +14,8 @@ import WhatsAppConfirmationReceipt from '../components/WhatsAppConfirmationRecei
 import DigitalPrescriptionLetter from '../components/DigitalPrescriptionLetter';
 import PaymentDialog from '../components/PaymentDialog';
 import { describeBill } from '../utils/billing';
+import { bookableDays, formatDateKey, freeTimes } from '../utils/slots';
+import QueueStatus from '../components/QueueStatus';
 import { assets } from '../assets/assets_frontend/assets';
 
 const formatAppointmentDate = (date) => {
@@ -26,14 +28,8 @@ const formatAppointmentDate = (date) => {
   });
 };
 
-const formatDateKey = (date) => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
-
 const getStatus = (appointment) => {
+  if (appointment.noShow) return 'Missed';
   if (appointment.cancelled) return 'Cancelled';
   if (appointment.isCompleted) return 'Completed';
   return 'Upcoming';
@@ -58,7 +54,8 @@ const MyAppointments = () => {
   const [rescheduleTarget, setRescheduleTarget] = useState(null);
   const [rescheduleDayIdx, setRescheduleDayIdx] = useState(0);
   const [rescheduleTime, setRescheduleTime] = useState('');
-  const [bookedSlots, setBookedSlots] = useState({});
+  // Null while the doctor's times are loading.
+  const [doctorSlots, setDoctorSlots] = useState(null);
   const [rescheduling, setRescheduling] = useState(false);
 
   // Prescription modal state
@@ -122,16 +119,8 @@ const MyAppointments = () => {
     }
   };
 
-  const days = useMemo(
-    () =>
-      Array.from({ length: 7 }, (_, index) => {
-        const date = new Date();
-        date.setHours(0, 0, 0, 0);
-        date.setDate(date.getDate() + index);
-        return date;
-      }),
-    []
-  );
+  const days = useMemo(() => bookableDays(), []);
+  const todayKey = formatDateKey(days[0]);
 
   const loadAppointments = useCallback(async () => {
     if (!token) {
@@ -185,7 +174,7 @@ const MyAppointments = () => {
   }, [appointments, payId, setSearchParams]);
 
   const counts = useMemo(() => {
-    const summary = { All: appointments.length, Upcoming: 0, Completed: 0, Cancelled: 0, Prescriptions: 0 };
+    const summary = { All: appointments.length, Upcoming: 0, Completed: 0, Cancelled: 0, Missed: 0, Prescriptions: 0 };
     for (const appt of appointments) {
       summary[getStatus(appt)] += 1;
       if (
@@ -259,32 +248,23 @@ const MyAppointments = () => {
     setRescheduleTarget(appointment);
     setRescheduleDayIdx(0);
     setRescheduleTime('');
+    setDoctorSlots(null);
     try {
-      const { data } = await axios.get(`${backendUrl}/api/doctor/get-slots/${appointment.docId}`);
-      if (data.success) {
-        setBookedSlots(data.slots_booked || {});
-      }
-    } catch {
-      setBookedSlots({});
+      const { data } = await axios.get(`${backendUrl}/api/doctor/get-slots/${appointment.docId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setDoctorSlots({ schedule: data.schedule, booked: data.slots_booked || {}, locked: data.locked_slots || {} });
+    } catch (error) {
+      toast.error(error.response?.data?.message || "The doctor's times could not be loaded.");
+      setRescheduleTarget(null);
     }
   };
 
   const rescheduleDateKey = days[rescheduleDayIdx] ? formatDateKey(days[rescheduleDayIdx]) : '';
-  const availableRescheduleTimes = useMemo(() => {
-    if (!rescheduleDateKey) return [];
-    const now = new Date();
-    const booked = bookedSlots[rescheduleDateKey] || [];
-    return Array.from({ length: 14 }, (_, index) => {
-      const hour = 10 + Math.floor(index / 2);
-      const minute = index % 2 === 0 ? '00' : '30';
-      return `${String(hour).padStart(2, '0')}:${minute}`;
-    }).filter((time) => {
-      const [hour, minute] = time.split(':').map(Number);
-      const slotDateTime = new Date(days[rescheduleDayIdx]);
-      slotDateTime.setHours(hour, minute, 0, 0);
-      return !booked.includes(time) && slotDateTime > now;
-    });
-  }, [bookedSlots, days, rescheduleDateKey, rescheduleDayIdx]);
+  const availableRescheduleTimes = useMemo(
+    () => (doctorSlots ? freeTimes({ ...doctorSlots, date: days[rescheduleDayIdx] }) : []),
+    [days, doctorSlots, rescheduleDayIdx]
+  );
 
   const confirmReschedule = async () => {
     if (!rescheduleTarget || !rescheduleTime) return;
@@ -385,7 +365,7 @@ const MyAppointments = () => {
       {/* Status Filter Tabs & Instant Search */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
-          {['Upcoming', 'Completed', 'Prescriptions', 'Cancelled', 'All'].map((tab) => (
+          {['Upcoming', 'Completed', 'Prescriptions', 'Cancelled', ...(counts.Missed ? ['Missed'] : []), 'All'].map((tab) => (
             <button
               key={tab}
               type="button"
@@ -463,7 +443,7 @@ const MyAppointments = () => {
                     <h2 className="text-lg font-semibold text-gray-900">{doctor.name || 'Doctor'}</h2>
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        status === 'Cancelled'
+                        status === 'Cancelled' || status === 'Missed'
                           ? 'bg-red-50 text-red-700'
                           : status === 'Completed'
                             ? 'bg-green-50 text-green-700'
@@ -514,6 +494,9 @@ const MyAppointments = () => {
                       {describeBill(appointment.billing, reviewing.has(appointment._id)).text}
                     </span>
                   </p>
+                  {status === 'Upcoming' && appointment.slotDate === todayKey && appointment.consultationType !== 'video' && (
+                    <QueueStatus appointmentId={appointment._id} />
+                  )}
                 </div>
 
                 <div className="flex flex-col gap-2 sm:min-w-52">
@@ -706,7 +689,7 @@ const MyAppointments = () => {
                   </button>
                 ))
               ) : (
-                <p className="text-xs text-gray-500">No slots available on this date.</p>
+                <p className="text-xs text-gray-500">{doctorSlots ? 'The doctor has no free times on this day.' : 'Loading times…'}</p>
               )}
             </div>
 

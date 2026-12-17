@@ -7,7 +7,7 @@ import { signRoleToken } from '../utils/tokens.js';
 import { validateNewPassword } from '../utils/passwordReset.js';
 import { logAudit } from '../utils/auditLog.js';
 
-const ROLES = ['cashier', 'manager'];
+const ROLES = ['cashier', 'receptionist', 'manager'];
 const bad = (res, message, status = 400) => res.status(status).json({ success: false, message });
 
 /** Sign in a staff member. Returns null when the details don't match. */

@@ -9,27 +9,25 @@
   "scripts": {
     "test": "node --test utils/__tests__/*.test.js",
     "test:integration": "node --test tests/*.integration.test.js",
-    "start": "nodemon server.js",
+    "start": "node server.js",
     "server": "nodemon server.js"
   },
   "author": "",
   "license": "ISC",
   "description": "",
   "dependencies": {
-    "bcrypt": "^5.1.1",
-    "cloudinary": "^2.6.0",
+    "bcrypt": "^6.0.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
-    "express": "^4.21.2",
-    "formidable": "^3.5.4",
+    "express": "^4.22.3",
     "jsonwebtoken": "^9.0.2",
-    "jwt-decode": "^4.0.0",
-    "lodash": "^4.17.21",
-    "mongoose": "^8.12.1",
-    "multer": "^1.4.5-lts.2",
-    "nodemailer": "^6.10.1",
-    "nodemon": "^3.1.9",
+    "mongoose": "^9.13.6",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.7",
     "stripe": "^23.3.0",
     "validator": "^13.12.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
   }
 }

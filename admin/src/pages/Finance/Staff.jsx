@@ -6,7 +6,8 @@ import { formatMoment } from '../../utils/finance';
 
 const ROLES = {
   cashier: 'Cashier: takes payments and runs a cash drawer',
-  manager: 'Manager: also approves transfers, refunds, discounts and sees reports',
+  receptionist: 'Receptionist: books visits, checks patients in and takes payments',
+  manager: 'Manager: all of that, plus transfers, refunds, discounts and reports',
 };
 const BLANK = { name: '', email: '', role: 'cashier', password: '' };
 
@@ -79,6 +80,7 @@ const Staff = () => {
                 <div className="flex flex-wrap items-center gap-2">
                   <select aria-label={`Role of ${person.name}`} className={`${inputClass} !w-auto`} value={person.role} disabled={busy} onChange={(event) => update(person, { role: event.target.value })}>
                     <option value="cashier">Cashier</option>
+                    <option value="receptionist">Receptionist</option>
                     <option value="manager">Manager</option>
                   </select>
                   <button type="button" className={quietButton} disabled={busy} onClick={() => { setForm(BLANK); setDialog({ type: 'password', person }); }}>New password</button>

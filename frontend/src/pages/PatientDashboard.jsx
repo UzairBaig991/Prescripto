@@ -92,7 +92,7 @@ const PatientDashboard = () => {
       items.push({
         id: `appt-${appt._id}`,
         date: appt.date || Date.now(),
-        tag: appt.cancelled ? 'Cancelled' : appt.isCompleted ? 'Completed Visit' : 'Upcoming Visit',
+        tag: appt.noShow ? 'Missed Visit' : appt.cancelled ? 'Cancelled' : appt.isCompleted ? 'Completed Visit' : 'Upcoming Visit',
         title: `${appt.docData?.name || 'Doctor'} (${appt.docData?.speciality || ''})`,
         detail: `${appt.slotDate} at ${appt.slotTime}${appt.bookingRef ? ` · ${appt.bookingRef}` : ''}`,
       });

@@ -1,5 +1,7 @@
 import express from 'express';
 import {
+  getDoctorQueue,
+  callPatient,
   doctorList,
   getClinicStats,
   getDoctorSlots,
@@ -20,6 +22,7 @@ import {
   addDoctorFollowUpMessage,
 } from '../controllers/doctorController.js';
 import { getWaitlistDemand } from '../controllers/careController.js';
+import { getPatientFile, openPatientRecord } from '../controllers/recordsController.js';
 import authDoctor from '../middlewares/authDoctor.js';
 import authUser from '../middlewares/userAuth.js';
 import createRateLimiter from '../middlewares/rateLimit.js';
@@ -43,6 +46,10 @@ doctorRouter.post('/login', loginLimiter, loginDoctor);
 doctorRouter.get('/dashboard', authDoctor, getDoctorDashboard);
 doctorRouter.get('/appointments', authDoctor, getDoctorAppointments);
 doctorRouter.get('/earnings', authDoctor, getDoctorEarnings);
+doctorRouter.get('/queue', authDoctor, getDoctorQueue);
+doctorRouter.post('/appointments/:id/call', authDoctor, callPatient);
+doctorRouter.get('/appointments/:id/patient', authDoctor, getPatientFile);
+doctorRouter.get('/appointments/:id/records/:recordId/file', authDoctor, openPatientRecord);
 doctorRouter.patch('/appointments/:id/complete', authDoctor, completeDoctorAppointment);
 doctorRouter.patch('/appointments/:id/cancel', authDoctor, cancelDoctorAppointment);
 doctorRouter.post('/appointments/:id/remind-email', authDoctor, sendDoctorAppointmentReminder);

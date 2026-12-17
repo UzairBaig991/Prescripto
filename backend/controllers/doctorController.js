@@ -11,6 +11,9 @@ import notificationModel from '../models/notificationModel.js';
 import announcementModel from '../models/announcementModel.js';
 import { validateNewPassword } from '../utils/passwordReset.js';
 import { normalizeSchedule, isSlotValidForSchedule } from '../utils/scheduleHelper.js';
+import { searchAppointments } from '../utils/appointmentSearch.js';
+import { callIn } from '../utils/queueService.js';
+import { localDateKey } from '../utils/reminderScheduler.js';
 import { expireOpenCheckout } from '../utils/paymentService.js';
 import { holdSlot, releaseSlot, getActiveLocksForDoctor } from '../utils/slotLockManager.js';
 import {
@@ -126,7 +129,7 @@ const getDoctorReviews = async (req, res) => {
 // Doctor login
 const loginDoctor = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const [email, password] = ['email', 'password'].map((field) => String(req.body?.[field] ?? ''));
     if (!email || !password) {
       return res.status(400).json({ success: false, message: 'Email and password are required' });
     }
@@ -173,6 +176,7 @@ const getDoctorDashboard = async (req, res) => {
       uniquePatients.add(appt.userId);
       if (appt.cancelled) {
         cancelled += 1;
+        if (appt.noShow) earnings += appt.billing.held;
       } else if (appt.isCompleted) {
         completed += 1;
         earnings += appt.billing.net - appt.billing.refunded;
@@ -220,7 +224,7 @@ const getDoctorEarnings = async (req, res) => {
       const key = String(visit.slotDate).slice(0, 7);
       const month = months.get(key) || { month: key, received: 0, owed: 0, visits: 0 };
       // Money held on a cancelled visit is going back to the patient.
-      const received = visit.cancelled ? 0 : held;
+      const received = visit.cancelled && !visit.noShow ? 0 : held;
       month.received += received;
       month.owed += owed;
       month.visits += visit.cancelled ? 0 : 1;
@@ -253,8 +257,7 @@ const getDoctorEarnings = async (req, res) => {
 // Doctor's appointments list
 const getDoctorAppointments = async (req, res) => {
   try {
-    const appointments = await appointmentModel.find({ docId: req.docId }).sort({ date: -1 }).limit(150);
-    res.json({ success: true, appointments });
+    res.json({ success: true, ...(await searchAppointments(req.query, { docId: req.docId })) });
   } catch (error) {
     console.error('Error in getDoctorAppointments:', error.message);
     sendServerError(res, error);
@@ -267,14 +270,6 @@ const completeDoctorAppointment = async (req, res) => {
     const { id } = req.params;
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({ success: false, message: 'Invalid appointment ID' });
-    }
-
-    const appointment = await appointmentModel.findOne({ _id: id, docId: req.docId });
-    if (!appointment) {
-      return res.status(404).json({ success: false, message: 'Appointment not found' });
-    }
-    if (appointment.cancelled) {
-      return res.status(409).json({ success: false, message: 'Cancelled appointments cannot be completed' });
     }
 
     const { medicines = [] } = req.body || {};
@@ -291,18 +286,29 @@ const completeDoctorAppointment = async (req, res) => {
           .map((m) => m.trim())
           .filter(Boolean);
 
-    appointment.isCompleted = true;
+    const update = { isCompleted: true };
     if (diagnosis.trim() || cleanedMedicines.length > 0 || notes.trim() || followUpDate.trim()) {
-      appointment.prescription = {
+      update.prescription = {
         diagnosis: diagnosis.trim(),
-        medicines: cleanedMedicines,
+        medicines: cleanedMedicines.slice(0, 60).map((line) => line.slice(0, 300)),
         notes: notes.trim(),
         followUpDate: followUpDate.trim(),
         issuedAt: new Date(),
       };
     }
 
-    await appointment.save();
+    // One step, so a visit cancelled at this very moment can't end up completed too.
+    const appointment = await appointmentModel.findOneAndUpdate(
+      { _id: id, docId: req.docId, cancelled: false },
+      { $set: update },
+      { returnDocument: 'after' }
+    );
+    if (!appointment) {
+      const exists = await appointmentModel.exists({ _id: id, docId: req.docId });
+      return exists
+        ? res.status(409).json({ success: false, message: 'Cancelled appointments cannot be completed' })
+        : res.status(404).json({ success: false, message: 'Appointment not found' });
+    }
 
     const hasPrescription = Boolean(
       appointment.prescription?.diagnosis ||
@@ -347,7 +353,7 @@ const cancelDoctorAppointment = async (req, res) => {
     const appointment = await appointmentModel.findOneAndUpdate(
       { _id: id, docId: req.docId, cancelled: false, isCompleted: false },
       { cancelled: true },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!appointment) {
@@ -400,6 +406,41 @@ const getDoctorProfile = async (req, res) => {
   }
 };
 
+/** Booked visits that fall on leave days, so someone can move or cover them. */
+export const countVisitsDuringLeave = (docId, timeOff) => {
+  const today = localDateKey(new Date());
+  const ranges = timeOff.filter(({ to }) => to >= today).map(({ from, to }) => ({ slotDate: { $gte: from > today ? from : today, $lte: to } }));
+  return ranges.length
+    ? appointmentModel.countDocuments({ docId: String(docId), cancelled: false, isCompleted: false, $or: ranges })
+    : 0;
+};
+
+// The doctor's own line for today
+const getDoctorQueue = async (req, res) => {
+  try {
+    const today = localDateKey(new Date());
+    const appointments = await appointmentModel
+      .find({ docId: req.docId, slotDate: today, $or: [{ cancelled: false }, { noShow: true }] })
+      .sort({ slotTime: 1 })
+      .limit(200);
+    res.json({ success: true, date: today, appointments });
+  } catch (error) {
+    sendServerError(res, error);
+  }
+};
+
+const callPatient = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid appointment ID' });
+    }
+    const appointment = await callIn(req.params.id, { docId: req.docId });
+    res.json({ success: true, message: `Token ${appointment.tokenNo} called in`, appointment });
+  } catch (error) {
+    sendServerError(res, error);
+  }
+};
+
 // Doctor profile update
 const updateDoctorProfile = async (req, res) => {
   try {
@@ -418,18 +459,21 @@ const updateDoctorProfile = async (req, res) => {
       updates.about = about.trim();
     }
     if (schedule && typeof schedule === 'object') {
-      updates.schedule = normalizeSchedule(schedule);
+      const current = await doctorModel.findById(req.docId).select('schedule').lean();
+      // Leave is kept unless it was sent too.
+      updates.schedule = normalizeSchedule({ timeOff: current?.schedule?.timeOff, ...schedule });
     }
 
     const profileData = await doctorModel
-      .findByIdAndUpdate(req.docId, updates, { new: true })
+      .findByIdAndUpdate(req.docId, updates, { returnDocument: 'after' })
       .select('-password');
 
     if (!profileData) {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
 
-    res.json({ success: true, message: 'Profile updated', profileData });
+    const affected = schedule?.timeOff ? await countVisitsDuringLeave(req.docId, updates.schedule.timeOff) : 0;
+    res.json({ success: true, message: 'Profile updated', profileData, visitsDuringLeave: affected });
   } catch (error) {
     console.error('Error in updateDoctorProfile:', error.message);
     sendServerError(res, error);
@@ -594,6 +638,8 @@ const getClinicStats = async (req, res) => {
 };
 
 export {
+  getDoctorQueue,
+  callPatient,
   doctorList,
   getClinicStats,
   getDoctorSlots,

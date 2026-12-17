@@ -13,11 +13,6 @@ import {
   submitTransfer,
 } from '../utils/paymentService.js';
 
-export const sendPaymentError = (res, error) =>
-  error instanceof PaymentError
-    ? res.status(error.status).json({ success: false, message: error.message })
-    : sendServerError(res, error);
-
 const enabledTransferMethods = async () => {
   const settings = await paymentSettingsModel.findOne({ key: 'clinic' }).lean();
   return TRANSFER_METHODS.filter((method) => settings?.[method]?.enabled && settings[method].accountNumber).map(
@@ -77,7 +72,7 @@ export const createCheckout = async (req, res) => {
     const { url } = await startCheckout(await payableVisit(req));
     res.json({ success: true, url });
   } catch (error) {
-    sendPaymentError(res, error);
+    sendServerError(res, error);
   }
 };
 
@@ -98,7 +93,7 @@ export const confirmCheckout = async (req, res) => {
       receiptNo: payment?.receiptNo || '',
     });
   } catch (error) {
-    sendPaymentError(res, error);
+    sendServerError(res, error);
   }
 };
 
@@ -135,7 +130,7 @@ export const reportTransfer = async (req, res) => {
     });
   } catch (error) {
     removeProof(proofFile);
-    sendPaymentError(res, error);
+    sendServerError(res, error);
   }
 };
 

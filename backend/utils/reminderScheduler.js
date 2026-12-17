@@ -62,7 +62,7 @@ export const runReminderPass = async (now = new Date()) => {
     const appointment = await appointmentModel.findOneAndUpdate(
       { _id: candidate._id, reminderSentAt: null, cancelled: false, isCompleted: false },
       { reminderSentAt: now },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!appointment) continue;
 

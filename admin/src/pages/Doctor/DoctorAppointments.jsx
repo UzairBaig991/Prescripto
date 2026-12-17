@@ -1,7 +1,13 @@
-import { useContext, useEffect, useMemo, useState } from 'react';
+import { useContext, useState } from 'react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { DoctorContext } from '../../context/DoctorContext';
+import PatientFile from '../../components/doctor/PatientFile';
+import PrescriptionDialog from '../../components/doctor/PrescriptionDialog';
+import { Pager } from '../../components/finance/ui';
+import { useDoctorApi } from '../../utils/useFinanceApi';
+import usePagedList from '../../utils/usePagedList';
+import { appointmentStatus } from '../../utils/queue';
 import { getPatientReminderWhatsAppInfo } from '../../utils/whatsapp';
 
 const formatDate = (date) => {
@@ -13,27 +19,19 @@ const formatDate = (date) => {
   });
 };
 
-const getStatus = (appointment) => {
-  if (appointment.cancelled) return 'Cancelled';
-  if (appointment.isCompleted) return 'Completed';
-  return 'Upcoming';
-};
-
 const DoctorAppointments = () => {
   const { backendUrl, dToken } = useContext(DoctorContext);
-  const [appointments, setAppointments] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('All');
   const [search, setSearch] = useState('');
+  const {
+    items: appointments, setItems: setAppointments, loading, page, pages, total, setPage,
+  } = usePagedList(useDoctorApi(), '/appointments', 'appointments', { q: search, status: statusFilter });
+  const [fileId, setFileId] = useState('');
   const [busyId, setBusyId] = useState('');
   const [confirmCancelId, setConfirmCancelId] = useState('');
 
   // Prescription / Completion modal state
   const [selectedAppointment, setSelectedAppointment] = useState(null);
-  const [diagnosis, setDiagnosis] = useState('');
-  const [medicinesText, setMedicinesText] = useState('');
-  const [notes, setNotes] = useState('');
-  const [followUpDate, setFollowUpDate] = useState('');
 
   // Follow-Up Care Handoff Chat modal state
   const [chatAppointment, setChatAppointment] = useState(null);
@@ -62,77 +60,6 @@ const DoctorAppointments = () => {
       toast.error('Unable to send message.');
     } finally {
       setSendingChat(false);
-    }
-  };
-
-  useEffect(() => {
-    let active = true;
-    axios
-      .get(`${backendUrl}/api/doctor/appointments`, { headers: { dtoken: dToken } })
-      .then(({ data }) => {
-        if (!active) return;
-        if (data.success) {
-          setAppointments(data.appointments);
-        } else {
-          toast.error(data.message || 'Unable to load appointments.');
-        }
-      })
-      .catch((error) => {
-        if (active) toast.error(error.response?.data?.message || 'Unable to load appointments.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [backendUrl, dToken]);
-
-  const openPrescriptionModal = (appointment) => {
-    setSelectedAppointment(appointment);
-    setDiagnosis(appointment.prescription?.diagnosis || '');
-    setMedicinesText((appointment.prescription?.medicines || []).join('\n'));
-    setNotes(appointment.prescription?.notes || '');
-    setFollowUpDate(appointment.prescription?.followUpDate || '');
-  };
-
-  const handleCompleteWithPrescription = async (event) => {
-    event.preventDefault();
-    if (!selectedAppointment) return;
-
-    setBusyId(selectedAppointment._id);
-    try {
-      const { data } = await axios.patch(
-        `${backendUrl}/api/doctor/appointments/${selectedAppointment._id}/complete`,
-        {
-          diagnosis,
-          medicines: medicinesText
-            .split('\n')
-            .map((line) => line.trim())
-            .filter(Boolean),
-          notes,
-          followUpDate,
-        },
-        { headers: { dtoken: dToken } }
-      );
-
-      if (!data.success) {
-        toast.error(data.message || 'Unable to complete appointment.');
-        return;
-      }
-
-      setAppointments((current) =>
-        current.map((item) =>
-          item._id === selectedAppointment._id ? data.appointment : item
-        )
-      );
-      toast.success('Appointment completed & prescription saved.');
-      setSelectedAppointment(null);
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Unable to complete appointment.');
-    } finally {
-      setBusyId('');
     }
   };
 
@@ -182,20 +109,6 @@ const DoctorAppointments = () => {
     }
   };
 
-  const visibleAppointments = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return appointments.filter((appointment) => {
-      const status = getStatus(appointment);
-      const matchesStatus = statusFilter === 'All' || status === statusFilter;
-      const matchesSearch =
-        !query ||
-        [appointment.userData?.name, appointment.userData?.email, appointment.reason].some((val) =>
-          val?.toLowerCase().includes(query)
-        );
-      return matchesStatus && matchesSearch;
-    });
-  }, [appointments, search, statusFilter]);
-
   return (
     <main className="m-5 w-full max-w-6xl">
       <header className="mb-6">
@@ -219,7 +132,7 @@ const DoctorAppointments = () => {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="rounded-lg border px-3 py-2 text-sm"
           >
-            {['All', 'Upcoming', 'Completed', 'Cancelled'].map((status) => (
+            {['All', 'Upcoming', 'Completed', 'Cancelled', 'Missed'].map((status) => (
               <option key={status} value={status}>
                 {status}
               </option>
@@ -229,7 +142,7 @@ const DoctorAppointments = () => {
 
         {loading ? (
           <p className="py-12 text-center text-sm text-gray-500">Loading appointments…</p>
-        ) : visibleAppointments.length === 0 ? (
+        ) : appointments.length === 0 ? (
           <p className="py-12 text-center text-sm text-gray-500">No appointments found.</p>
         ) : (
           <div className="overflow-x-auto">
@@ -245,8 +158,8 @@ const DoctorAppointments = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {visibleAppointments.map((appointment) => {
-                  const status = getStatus(appointment);
+                {appointments.map((appointment) => {
+                  const status = appointmentStatus(appointment);
                   const waInfo = getPatientReminderWhatsAppInfo(appointment);
                   const hasRx = Boolean(
                     appointment.prescription?.diagnosis ||
@@ -316,7 +229,7 @@ const DoctorAppointments = () => {
                       <td className="px-5 py-4">
                         <span
                           className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                            status === 'Cancelled'
+                            status === 'Cancelled' || status === 'Missed'
                               ? 'bg-red-50 text-red-700'
                               : status === 'Completed'
                                 ? 'bg-green-50 text-green-700'
@@ -342,7 +255,7 @@ const DoctorAppointments = () => {
                               )}
                               <button
                                 type="button"
-                                onClick={() => openPrescriptionModal(appointment)}
+                                onClick={() => setSelectedAppointment(appointment)}
                                 disabled={busyId === appointment._id}
                                 className="rounded bg-primary px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
                               >
@@ -403,7 +316,7 @@ const DoctorAppointments = () => {
                           {status === 'Completed' && (
                             <button
                               type="button"
-                              onClick={() => openPrescriptionModal(appointment)}
+                              onClick={() => setSelectedAppointment(appointment)}
                               className="rounded border border-indigo-200 px-3 py-1.5 text-xs font-medium text-primary hover:bg-indigo-50"
                             >
                               {hasRx ? 'Edit Prescription' : 'Add Prescription'}
@@ -416,6 +329,15 @@ const DoctorAppointments = () => {
                           >
                             Chat ({appointment.followUpMessages?.length || 0})
                           </button>
+                          {!appointment.cancelled && (
+                            <button
+                              type="button"
+                              onClick={() => setFileId(appointment._id)}
+                              className="rounded border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                            >
+                              Patient File
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -425,6 +347,7 @@ const DoctorAppointments = () => {
             </table>
           </div>
         )}
+        <Pager page={page} pages={pages} total={total} onPage={setPage} />
       </section>
 
       {chatAppointment && (
@@ -481,82 +404,16 @@ const DoctorAppointments = () => {
       )}
 
       {selectedAppointment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
-            <h2 className="text-lg font-semibold text-gray-900">
-              Digital Prescription & Visit Summary
-            </h2>
-            <p className="mt-1 text-xs text-gray-500">
-              Patient: {selectedAppointment.userData?.name} · {formatDate(selectedAppointment.slotDate)} at{' '}
-              {selectedAppointment.slotTime}
-            </p>
-
-            <form onSubmit={handleCompleteWithPrescription} className="mt-4 flex flex-col gap-3 text-sm">
-              <div>
-                <label className="block text-gray-700 font-medium">Diagnosis</label>
-                <input
-                  type="text"
-                  value={diagnosis}
-                  onChange={(e) => setDiagnosis(e.target.value)}
-                  placeholder="e.g., Seasonal Viral Upper Respiratory Infection"
-                  className="mt-1 w-full rounded-lg border px-3 py-2"
-                />
-              </div>
-
-              <div>
-                <label className="block text-gray-700 font-medium">
-                  Prescribed Medicines (one per line)
-                </label>
-                <textarea
-                  rows={4}
-                  value={medicinesText}
-                  onChange={(e) => setMedicinesText(e.target.value)}
-                  placeholder={'Paracetamol 500mg — 1 tab twice daily after meals (5 days)\nCetirizine 10mg — 1 tab at night (5 days)'}
-                  className="mt-1 w-full rounded-lg border px-3 py-2"
-                />
-              </div>
-
-              <div>
-                <label className="block text-gray-700 font-medium">Doctor Advice / Notes</label>
-                <textarea
-                  rows={3}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Stay hydrated, rest well, and return if fever persists."
-                  className="mt-1 w-full rounded-lg border px-3 py-2"
-                />
-              </div>
-
-              <div>
-                <label className="block text-gray-700 font-medium">Recommended Follow-up Date (optional)</label>
-                <input
-                  type="date"
-                  value={followUpDate}
-                  onChange={(e) => setFollowUpDate(e.target.value)}
-                  className="mt-1 w-full rounded-lg border px-3 py-2"
-                />
-              </div>
-
-              <div className="mt-3 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSelectedAppointment(null)}
-                  className="rounded-lg border px-4 py-2 text-gray-600 hover:bg-gray-50"
-                >
-                  Close
-                </button>
-                <button
-                  type="submit"
-                  disabled={busyId === selectedAppointment._id}
-                  className="rounded-lg bg-primary px-5 py-2 font-medium text-white hover:opacity-95 disabled:opacity-60"
-                >
-                  {busyId === selectedAppointment._id ? 'Saving…' : 'Save & Complete Visit'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <PrescriptionDialog
+          appointment={selectedAppointment}
+          onClose={() => setSelectedAppointment(null)}
+          onSaved={(saved) => {
+            setAppointments((current) => current.map((item) => (item._id === saved._id ? saved : item)));
+            setSelectedAppointment(null);
+          }}
+        />
       )}
+      {fileId && <PatientFile appointmentId={fileId} onClose={() => setFileId('')} />}
     </main>
   );
 };

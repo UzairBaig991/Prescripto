@@ -125,7 +125,7 @@ const DoctorDashboard = () => {
                               : 'bg-blue-50 text-blue-700'
                         }`}
                       >
-                        {appointment.cancelled ? 'Cancelled' : appointment.isCompleted ? 'Completed' : 'Upcoming'}
+                        {appointment.noShow ? 'Missed' : appointment.cancelled ? 'Cancelled' : appointment.isCompleted ? 'Completed' : 'Upcoming'}
                       </span>
                     </div>
                   </div>

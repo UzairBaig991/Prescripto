@@ -25,6 +25,8 @@ const AdminContextProvider = (props) => {
     aRole,
     aName,
     isOwner: aRole === 'admin',
+    canReceive: ['admin', 'manager', 'receptionist'].includes(aRole),
+    homePath: { admin: '/admin-dashboard', cashier: '/cash-desk' }[aRole] || '/front-desk',
     canManageMoney: aRole === 'admin' || aRole === 'manager',
     backendUrl,
   };

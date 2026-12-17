@@ -1,6 +1,10 @@
 import dns from "dns";
 import mongoose from "mongoose";
 
+// Payment totals are changed with aggregation-pipeline updates, which Mongoose
+// only allows when asked to.
+mongoose.set("updatePipeline", true);
+
 const connectDB = async () => {
   mongoose.connection.on("connected", () => console.log("Database Connected"));
 

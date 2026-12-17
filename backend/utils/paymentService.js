@@ -8,6 +8,7 @@ import paymentModel from '../models/paymentModel.js';
 import cashShiftModel from '../models/cashShiftModel.js';
 import notificationModel from '../models/notificationModel.js';
 import { nextNumber } from '../models/counterModel.js';
+import { RequestError } from './httpErrors.js';
 import { getPatientAppUrl } from './passwordReset.js';
 import { getStripe, stripeCurrency, toMinorUnits, fromMinorUnits } from './stripeClient.js';
 import { sendPaymentReceiptEmail, sendPaymentRejectedEmail, sendRefundEmail } from './emailConfig.js';
@@ -31,13 +32,7 @@ import {
   withinBalanceFilter,
 } from './billing.js';
 
-/** A problem the caller can fix; its message is safe to show. */
-export class PaymentError extends Error {
-  constructor(message, status = 409) {
-    super(message);
-    this.status = status;
-  }
-}
+export class PaymentError extends RequestError {}
 
 export const proofsDirectory = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -120,7 +115,7 @@ const moveDrawerCash = (actor, field, amount) =>
       ...(field === 'cashRefunds' ? { $expr: { $gte: [drawerExpectedExpr, amount] } } : {}),
     },
     { $inc: { [field]: amount } },
-    { new: true }
+    { returnDocument: 'after' }
   );
 const undoDrawerCash = (shiftId, field, amount) =>
   cashShiftModel.updateOne({ _id: shiftId }, { $inc: { [field]: -amount } });
@@ -144,7 +139,7 @@ export const recordDeskPayment = async ({
   const appointment = await appointmentModel.findOneAndUpdate(
     { ...creditFilter(visit._id, paymentId), ...withinBalanceFilter(amount) },
     creditUpdate(paymentId, amount),
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!appointment) {
     const twin = await awaitTwin(requestId, visit._id, paymentId);
@@ -202,7 +197,7 @@ export const applyDiscount = async ({ appointmentId, discount, reason }) => {
   const appointment = await appointmentModel.findOneAndUpdate(
     discountFilter(visit._id, discount),
     discountUpdate(discount, reason),
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!appointment) {
     throw new PaymentError('This bill is closed, or the discount is more than the amount still owed');
@@ -216,7 +211,7 @@ export const voidPayment = async ({ paymentId, reason }) => {
   const payment = await paymentModel.findOneAndUpdate(
     { _id: paymentId, kind: 'payment', status: 'confirmed', channel: { $ne: 'online' } },
     { status: 'voided', rejectionReason: reason },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!payment) {
     throw new PaymentError('Only confirmed desk or transfer payments can be voided. Refund online card payments instead');
@@ -227,7 +222,7 @@ export const voidPayment = async ({ paymentId, reason }) => {
   const appointment = await appointmentModel.findOneAndUpdate(
     uncreditFilter(payment.appointmentId, payment._id, payment.amount),
     uncreditUpdate(payment._id, payment.amount),
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!appointment) {
     await restore();
@@ -290,7 +285,7 @@ const creditOnce = async (payment) => {
   const appointment = await appointmentModel.findOneAndUpdate(
     creditFilter(payment.appointmentId, payment._id),
     creditUpdate(payment._id, payment.amount),
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (appointment) announceReceipt(payment, appointment);
   return appointment;
@@ -320,7 +315,7 @@ export const approveTransfer = async ({ paymentId, actor }) => {
         handledById: actor.id,
         handledByName: actor.name,
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!payment) throw new PaymentError('This payment was just handled by someone else');
   } else if (existing.status !== 'confirmed') {
@@ -337,7 +332,7 @@ export const rejectTransfer = async ({ paymentId, reason, actor }) => {
   const payment = await paymentModel.findOneAndUpdate(
     { _id: paymentId, channel: 'transfer', status: 'pending' },
     { status: 'rejected', rejectionReason: reason, handledById: actor.id, handledByName: actor.name },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!payment) throw new PaymentError('This payment is no longer waiting for review');
   notify(
@@ -539,7 +534,7 @@ const sendStripeRefund = async (refund, source) => {
   const confirmed = await paymentModel.findOneAndUpdate(
     { _id: refund._id, status: 'processing' },
     { status: 'confirmed', receiptNo: await nextNumber('RFD'), confirmedAt: new Date() },
-    { new: true }
+    { returnDocument: 'after' }
   );
   return confirmed || paymentModel.findById(refund._id);
 };
@@ -554,7 +549,7 @@ export const refundVisit = async ({ appointmentId, method, amount, reference = '
   const appointment = await appointmentModel.findOneAndUpdate(
     refundFilter(visit._id, amount),
     refundUpdate(amount),
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!appointment) {
     const twin = await findEarlier(requestId);
@@ -582,7 +577,7 @@ export const refundVisit = async ({ appointmentId, method, amount, reference = '
             $expr: { $gte: [{ $round: [{ $subtract: ['$amount', '$refundedAmount'] }, 2] }, amount] },
           },
           { $inc: { refundedAmount: amount } },
-          { new: true }
+          { returnDocument: 'after' }
         )
         .select('+stripePaymentIntentId');
       if (!source) throw new PaymentError('No online card payment on this visit covers that amount');

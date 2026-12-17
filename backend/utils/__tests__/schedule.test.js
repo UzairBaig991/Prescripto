@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeSchedule, generateDaySlots, isSlotValidForSchedule, isWithinWorkingHours } from '../scheduleHelper.js';
+import { isOnLeave, normalizeTimeOff, normalizeSchedule, generateDaySlots, isSlotValidForSchedule, isWithinWorkingHours } from '../scheduleHelper.js';
 
 test('normalizeSchedule clamps hours and falls back cleanly', () => {
   const s = normalizeSchedule({ workingDays: [1, 3, 5], startHour: 9, endHour: 12, slotDurationMinutes: 60 });
@@ -50,4 +50,17 @@ test('isWithinWorkingHours checks day and hour without the booking window', () =
   assert.equal(isWithinWorkingHours('2027-03-01', '10:30', { ...ALL_WEEK, workingDays: [1] }), true);
   assert.equal(isWithinWorkingHours('2027-03-02', '10:30', { ...ALL_WEEK, workingDays: [1] }), false);
   assert.equal(isWithinWorkingHours('2027-03-01', '15:00', { ...ALL_WEEK, workingDays: [1] }), false);
+});
+
+test('leave closes whole days, both ends included', () => {
+  const schedule = { timeOff: [{ from: '2026-03-10', to: '2026-03-12' }, { from: '2026-02-30', to: '2026-03-01' }, { from: '2026-03-09', to: '2026-03-01' }] };
+  assert.equal(normalizeTimeOff(schedule.timeOff).length, 1);
+  assert.equal(isOnLeave('2026-03-09', schedule), false);
+  assert.equal(isOnLeave('2026-03-10', schedule), true);
+  assert.equal(isOnLeave('2026-03-12', schedule), true);
+  assert.equal(isOnLeave('2026-03-13', schedule), false);
+  assert.equal(isWithinWorkingHours('2026-03-11', '10:00', schedule), false);
+  assert.equal(isWithinWorkingHours('2026-03-13', '10:00', schedule), true);
+  assert.deepEqual(normalizeTimeOff([{ from: '2026-03-10' }]), [{ from: '2026-03-10', to: '2026-03-10' }]);
+  assert.deepEqual(normalizeTimeOff('nonsense'), []);
 });

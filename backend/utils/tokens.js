@@ -37,6 +37,26 @@ export const verifyRoleToken = (token, expectedRole) => {
   return decoded;
 };
 
+/**
+ * A fingerprint of the current admin password, carried in admin tokens. Changing
+ * ADMIN_PASSWORD changes it, which signs out every older admin session.
+ */
+const adminStamp = () =>
+  crypto.createHmac('sha256', String(process.env.JWT_SECRET)).update(`admin:${process.env.ADMIN_PASSWORD}`).digest('hex').slice(0, 24);
+
+export const signAdminToken = (email) => signRoleToken({ email, pv: adminStamp() }, 'admin');
+
+/** True only for a live admin token that matches the configured email and password. */
+export const isAdminToken = (token) => {
+  const decoded = verifyRoleToken(token, 'admin');
+  const configured = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+  return (
+    Boolean(decoded && configured) &&
+    String(decoded.email || '').trim().toLowerCase() === configured &&
+    safeEqual(decoded.pv, adminStamp())
+  );
+};
+
 /** Constant-time string comparison, safe against timing attacks on secrets. */
 export const safeEqual = (a, b) => {
   const left = crypto.createHash('sha256').update(String(a ?? '')).digest();

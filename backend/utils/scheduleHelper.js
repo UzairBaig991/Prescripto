@@ -5,8 +5,25 @@ export const DEFAULT_SCHEDULE = {
   slotDurationMinutes: 30,
 };
 
+const isRealDate = (value) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ''))) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+};
+
+/** Leave periods as inclusive dates, in order. Anything malformed is dropped. */
+export const normalizeTimeOff = (raw) =>
+  (Array.isArray(raw) ? raw : [])
+    .map((leave) => ({ from: String(leave?.from || ''), to: String(leave?.to || leave?.from || '') }))
+    .filter(({ from, to }) => isRealDate(from) && isRealDate(to) && from <= to)
+    .sort((a, b) => a.from.localeCompare(b.from))
+    .slice(-40);
+
+export const isOnLeave = (slotDate, schedule) =>
+  normalizeTimeOff(schedule?.timeOff).some(({ from, to }) => slotDate >= from && slotDate <= to);
+
 export const normalizeSchedule = (raw) => {
-  if (!raw || typeof raw !== 'object') return { ...DEFAULT_SCHEDULE };
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_SCHEDULE, timeOff: [] };
   const validDays = Array.isArray(raw.workingDays)
     ? [...new Set(raw.workingDays.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort()
     : DEFAULT_SCHEDULE.workingDays;
@@ -26,6 +43,7 @@ export const normalizeSchedule = (raw) => {
     startHour,
     endHour,
     slotDurationMinutes,
+    timeOff: normalizeTimeOff(raw.timeOff),
   };
 };
 
@@ -66,11 +84,12 @@ const localSlotStart = (slotDate, slotTime) => {
   return new Date(y, mo - 1, d, h, mi, 0, 0);
 };
 
-/** Is a doctor's weekly schedule open at this date and time (ignores the booking window)? */
+/** Is a doctor's weekly schedule open at this date and time and not on leave (ignores the booking window)? */
 export const isWithinWorkingHours = (slotDate, slotTime, scheduleInput) => {
   const start = localSlotStart(slotDate, slotTime);
   if (!start) return false;
   const schedule = normalizeSchedule(scheduleInput);
+  if (isOnLeave(slotDate, schedule)) return false;
   return schedule.workingDays.includes(start.getDay()) && generateDaySlots(schedule).includes(slotTime);
 };
 

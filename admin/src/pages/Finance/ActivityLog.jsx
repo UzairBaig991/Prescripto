@@ -9,6 +9,7 @@ const AREAS = [
   ['payment', 'Payments and refunds'],
   ['discount', 'Discounts'],
   ['drawer', 'Cash drawers'],
+  ['visit', 'Front desk'],
   ['staff', 'Staff accounts'],
   ['settings', 'Payment methods'],
 ];
@@ -36,7 +37,7 @@ const ActivityLog = () => {
 
   return (
     <main className="m-5 w-full max-w-5xl">
-      <PageHeader title="Activity Log" subtitle="Who did what with the clinic's money. Entries cannot be edited or deleted here.">
+      <PageHeader title="Activity Log" subtitle="Who did what at the desk and with the clinic's money. Entries cannot be edited or deleted here.">
         <select aria-label="Show" className={`${inputClass} !w-auto`} value={area} onChange={(event) => { setPage(1); setArea(event.target.value); }}>
           {AREAS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>

@@ -75,6 +75,8 @@ const doctorSchema = new mongoose.Schema({
     startHour: { type: Number, default: 10, min: 6, max: 20 },
     endHour: { type: Number, default: 17, min: 8, max: 23 },
     slotDurationMinutes: { type: Number, default: 30, enum: [15, 20, 30, 60] },
+    // Days away, as inclusive dates. No reason is kept because schedules are public.
+    timeOff: { type: [{ _id: false, from: String, to: String }], default: [] },
   },
 });
 
