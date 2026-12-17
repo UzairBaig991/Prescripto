@@ -3,6 +3,8 @@ import validator from 'validator';
 import familyMemberModel from '../models/familyMemberModel.js';
 import appointmentModel from '../models/appointmentModel.js';
 import medicalRecordModel from '../models/medicalRecordModel.js';
+import dispenseModel from '../models/dispenseModel.js';
+import letterModel from '../models/letterModel.js';
 import labOrderModel from '../models/labOrderModel.js';
 import vitalModel from '../models/vitalModel.js';
 import medicationModel from '../models/medicationModel.js';
@@ -142,7 +144,7 @@ const logoutAllDevices = async (req, res) => {
 const exportMyData = async (req, res) => {
   try {
     const mine = { userId: req.userId };
-    const [profile, family, appointments, records, labResults, vitals, medications, payments, reviews] = await Promise.all([
+    const [profile, family, appointments, records, labResults, vitals, medications, payments, reviews, letters, pharmacy] = await Promise.all([
       userModel.findById(req.userId).select('-password -tokenVersion -__v').lean(),
       familyMemberModel.find(mine).select('-userId -__v').lean(),
       appointmentModel.find(mine).sort({ date: -1 }),
@@ -155,6 +157,11 @@ const exportMyData = async (req, res) => {
         .select('kind method status amount receiptNo bookingRef doctorName reference confirmedAt createdAt')
         .lean(),
       reviewModel.find(mine).select('-userId -__v').lean(),
+      letterModel.find(mine).select('-userId -docId -requestId -__v').lean(),
+      dispenseModel
+        .find({ ...mine, status: 'done' })
+        .select('bookingRef patientName items.name items.quantity items.amount total createdAt')
+        .lean(),
     ]);
     const visits = appointments.map((appointment) => {
       const visit = appointment.toJSON();
@@ -169,6 +176,7 @@ const exportMyData = async (req, res) => {
         type: visit.consultationType,
         reason: visit.reason,
         prescription: visit.prescription,
+        readings: visit.vitals?.takenAt ? visit.vitals : undefined,
         charges: visit.charges,
         billing: visit.billing,
         messages: visit.followUpMessages,
@@ -178,7 +186,7 @@ const exportMyData = async (req, res) => {
     res.setHeader('Content-Disposition', 'attachment; filename="prescripto-my-data.json"');
     res
       .type('application/json')
-      .send(JSON.stringify({ exportedAt: new Date(), profile, family, visits, records, labResults, vitals, medications, payments, reviews }, null, 2));
+      .send(JSON.stringify({ exportedAt: new Date(), profile, family, visits, records, labResults, vitals, medications, payments, reviews, letters, pharmacy }, null, 2));
   } catch (error) {
     sendServerError(res, error);
   }

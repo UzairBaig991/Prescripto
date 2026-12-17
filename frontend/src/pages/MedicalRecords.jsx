@@ -3,6 +3,7 @@ import axios from 'axios';
 import { Navigate, useLocation } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { AppContext } from '../Context/AppContext';
+import LetterPaper from '../components/LetterPaper';
 import LabTests from '../components/LabTests';
 import openFile from '../utils/openFile';
 import useFamily from '../utils/useFamily';
@@ -30,6 +31,8 @@ const MedicalRecords = () => {
   const [records, setRecords] = useState(null);
   const { family } = useFamily();
   const [labOrders, setLabOrders] = useState([]);
+  const [letters, setLetters] = useState([]);
+  const [openLetter, setOpenLetter] = useState(null);
   const [failed, setFailed] = useState('');
   const [form, setForm] = useState(BLANK);
   const [file, setFile] = useState(null);
@@ -47,6 +50,10 @@ const MedicalRecords = () => {
     axios
       .get(`${backendUrl}/api/user/lab-orders`, { headers: { Authorization: `Bearer ${token}` } })
       .then(({ data }) => setLabOrders(data.orders))
+      .catch(() => {});
+    axios
+      .get(`${backendUrl}/api/user/letters`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(({ data }) => setLetters(data.letters))
       .catch(() => {});
     request('get')
       .then(({ data }) => {
@@ -194,6 +201,23 @@ const MedicalRecords = () => {
         )}
       </div>
       {labOrders.length > 0 && <LabTests orders={labOrders} onOpen={open} />}
+      {letters.length > 0 && (
+        <section className="mt-8">
+          <h2 className="text-lg font-semibold text-gray-800">Letters from your doctors</h2>
+          <ul className="mt-3 divide-y rounded-xl border bg-white text-sm">
+            {letters.map((letter) => (
+              <li key={letter._id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                <div className="min-w-0">
+                  <p className="text-base font-medium text-gray-900">{letter.title}{letter.withdrawnAt && <span className="font-normal text-red-600"> (withdrawn by the doctor)</span>}</p>
+                  <p className="text-gray-500">{letter.patientName} · {letter.doctorName} · {formatDay(letter.createdAt)}</p>
+                </div>
+                <button type="button" onClick={() => setOpenLetter(letter)} className="font-medium text-primary hover:underline">Open and print</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {openLetter && <LetterPaper letter={openLetter} onClose={() => setOpenLetter(null)} />}
     </section>
   );
 };

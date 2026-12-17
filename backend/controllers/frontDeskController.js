@@ -12,6 +12,8 @@ import { sendAppointmentConfirmationWhatsApp } from '../utils/whatsappConfig.js'
 import familyMemberModel from '../models/familyMemberModel.js';
 import { memberSnapshot, requireMember } from './familyController.js';
 import { RequestError, route } from '../utils/httpErrors.js';
+import { can } from '../middlewares/authStaff.js';
+import { recordVitals } from './rxController.js';
 import { callIn, checkIn, markNoShow } from '../utils/queueService.js';
 import { localDateKey } from '../utils/reminderScheduler.js';
 import { generateDaySlots, isSlotValidForSchedule, normalizeSchedule } from '../utils/scheduleHelper.js';
@@ -22,8 +24,9 @@ const requireId = (id) => {
   return id;
 };
 
-/** Reception sees who is coming and when, never the reason or any medical details. */
-const queueVisit = (visit) => ({
+/** Reception sees who is coming and when, never the reason or any medical details. Nurses also see the readings. */
+const queueVisit = (visit, actor) => ({
+  ...(can(actor, 'care') ? { vitals: visit.vitals } : {}),
   _id: visit._id,
   bookingRef: visit.bookingRef,
   patientName: visit.userData?.name || 'Patient',
@@ -173,7 +176,7 @@ export const createDeskBooking = route(async (req, res) => {
   res.status(201).json({
     success: true,
     message: (visit.tokenNo ? `Booked and checked in. Token ${visit.tokenNo}` : `Booked for ${visit.slotDate} at ${visit.slotTime}.`) + checkInProblem,
-    visit: queueVisit(visit),
+    visit: queueVisit(visit, req.actor),
   });
 });
 
@@ -182,22 +185,28 @@ export const getDeskQueue = route(async (req, res) => {
   const filter = { slotDate: date, $or: [{ cancelled: false }, { noShow: true }] };
   if (req.query.docId) filter.docId = String(req.query.docId);
   const visits = await appointmentModel.find(filter).sort({ slotTime: 1 }).limit(500);
-  res.json({ success: true, date, today: localDateKey(new Date()), visits: visits.map(queueVisit) });
+  res.json({ success: true, date, today: localDateKey(new Date()), visits: visits.map((visit) => queueVisit(visit, req.actor)) });
 });
 
 export const checkInVisit = route(async (req, res) => {
   const visit = await checkIn(requireId(req.params.id));
   await logAudit(req.actor, 'visit.checked_in', `Checked in ${visit.userData?.name} for ${visit.docData?.name}, token ${visit.tokenNo}`, visit._id);
-  res.json({ success: true, message: `Checked in. Token ${visit.tokenNo}`, visit: queueVisit(visit) });
+  res.json({ success: true, message: `Checked in. Token ${visit.tokenNo}`, visit: queueVisit(visit, req.actor) });
 });
 
 export const callVisit = route(async (req, res) => {
   const visit = await callIn(requireId(req.params.id));
-  res.json({ success: true, message: `Token ${visit.tokenNo} called in`, visit: queueVisit(visit) });
+  res.json({ success: true, message: `Token ${visit.tokenNo} called in`, visit: queueVisit(visit, req.actor) });
+});
+
+export const saveVisitVitals = route(async (req, res) => {
+  const visit = await recordVitals(requireId(req.params.id), req.body, req.actor.name);
+  await logAudit(req.actor, 'visit.readings', `Saved readings for ${visit.userData?.name} (${visit.bookingRef})`, visit._id);
+  res.json({ success: true, message: 'Readings saved', visit: queueVisit(visit, req.actor) });
 });
 
 export const missVisit = route(async (req, res) => {
   const visit = await markNoShow(requireId(req.params.id));
   await logAudit(req.actor, 'visit.missed', `Marked ${visit.userData?.name} as missed for ${visit.docData?.name} at ${visit.slotTime}`, visit._id);
-  res.json({ success: true, message: 'Marked as missed', visit: queueVisit(visit) });
+  res.json({ success: true, message: 'Marked as missed', visit: queueVisit(visit, req.actor) });
 });

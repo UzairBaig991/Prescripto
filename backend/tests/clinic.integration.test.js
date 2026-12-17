@@ -77,7 +77,7 @@ before(async () => {
     cwd: backendDir,
     env: {
       ...process.env, PORT: String(PORT), MONGODB_URI: uri.href, JWT_SECRET: 'integration-test-secret-integration-test', ADMIN_EMAIL: 'owner@example.com',
-      ADMIN_PASSWORD: 'owner-password', CORS_ORIGINS: '', REMINDERS_ENABLED: 'false', EMAIL_USER: '', EMAIL_PASS: '', WHATSAPP_PHONE_NUMBER_ID: '',
+      ADMIN_PASSWORD: 'owner-password', CORS_ORIGINS: '', TRUST_PROXY_HOPS: '1', REMINDERS_ENABLED: 'false', EMAIL_USER: '', EMAIL_PASS: '', WHATSAPP_PHONE_NUMBER_ID: '',
       WHATSAPP_ACCESS_TOKEN: '', TWILIO_ACCOUNT_SID: '', STRIPE_SECRET_KEY: '',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -97,7 +97,7 @@ before(async () => {
   tokens.admin = (await call('POST', '/admin/login', { body: { email: 'owner@example.com', password: 'owner-password' } })).token;
   tokens.doctor = (await call('POST', '/doctor/login', { body: { email: 'one@example.com', password: 'Doct0rPass1' } })).token;
   tokens.otherDoctor = (await call('POST', '/doctor/login', { body: { email: 'two@example.com', password: 'Doct0rPass1' } })).token;
-  for (const role of ['cashier', 'receptionist', 'lab', 'manager']) {
+  for (const role of ['cashier', 'receptionist', 'nurse', 'pharmacist', 'lab', 'manager']) {
     const account = { name: `Test ${role}`, email: `${role}@example.com`, role, password: 'Cl1nicDesk77' };
     assert.equal((await call('POST', '/finance/staff', { ...asStaff('admin'), body: account })).status, 201);
     tokens[role] = (await call('POST', '/admin/login', { body: account })).token;
@@ -427,7 +427,8 @@ test('lab tests: ordered, billed on collection, then shared with the right peopl
 
 test('two-step sign-in', { skip }, async () => {
   const account = { email: 'cashier@example.com', password: 'Cl1nicDesk77' };
-  const login = (code) => call('POST', '/admin/login', { body: { ...account, code } });
+  // Its own address, so the sign-ins other tests made don't count towards the limit.
+  const login = (code) => call('POST', '/admin/login', { headers: { 'X-Forwarded-For': '198.51.100.7' }, body: { ...account, code } });
   const security = (path, body) => call('POST', `/security/two-factor/${path}`, { ...asStaff('cashier'), body });
   assert.equal((await security('setup', { password: 'wrong' })).status, 400);
   const { key, uri } = await security('setup', { password: account.password });
@@ -473,4 +474,162 @@ test('clinic performance and the patient data download', { skip }, async () => {
   assert.equal(data.profile.email, 'ayesha@example.com');
   assert.ok(data.visits.length > 3 && data.labResults.length === 1);
   assert.doesNotMatch(text, /password|tokenVersion|\$2b\$|omar@example/i);
+});
+
+test('pharmacy: stock, allergy check, billing, races and undo', { skip }, async () => {
+  const as = asStaff('pharmacist');
+  assert.equal((await call('GET', '/pharmacy/medicines', asStaff('manager'))).status, 403);
+  assert.equal((await call('GET', '/finance/visits', as)).status, 403);
+  assert.equal((await call('GET', '/frontdesk/queue', as)).status, 403);
+  const add = (name, price) => call('POST', '/pharmacy/medicines', { ...as, body: { name, price, unit: 'capsule', reorderLevel: 5 } });
+  const { medicine: amoxil } = await add('Amoxicillin 500mg', 12.5);
+  const { medicine: cetirizine } = await add('Cetirizine 10mg', 5);
+  assert.equal((await add('amoxicillin 500MG', 1)).status, 409, 'same name in another case');
+  const receive = (medicine, body) => call('POST', `/pharmacy/medicines/${medicine._id}/batches`, { ...as, body });
+  assert.equal((await receive(amoxil, { quantity: 5, expiry: dateIn(-1) })).status, 400);
+  assert.equal((await receive(amoxil, { quantity: 1.5, expiry: dateIn(90) })).status, 400);
+  await receive(amoxil, { quantity: 10, expiry: dateIn(90), batchNo: 'b2' });
+  await receive(amoxil, { quantity: 4, expiry: dateIn(20), batchNo: 'a1' });
+  const stocked = (await receive(cetirizine, { quantity: 10, expiry: dateIn(90) })).medicine;
+  assert.deepEqual([stocked.stock, stocked.low], [10, false]);
+
+  // The doctor is warned first, then may decide to go ahead.
+  await db.collection('users').updateOne({ email: 'ayesha@example.com' }, { $set: { allergies: 'Penicillin' } });
+  const id = await seedVisit();
+  const prescribe = (body) => call('PATCH', `/doctor/appointments/${id}/complete`, { ...asDoctor(), body: { medicines: ['Amoxicillin 500mg, 3 times a day'], diagnosis: 'Private detail', ...body } });
+  const warned = await prescribe({});
+  assert.deepEqual([warned.status, warned.clashes?.[0]?.allergy], [409, 'penicillin']);
+  assert.equal((await db.collection('appointments').findOne({ _id: new mongoose.Types.ObjectId(id) })).isCompleted, false, 'nothing is saved until confirmed');
+  assert.equal((await prescribe({ allergyConfirmed: true })).status, 200);
+
+  const list = async (view = 'todo') => (await call('GET', `/pharmacy/prescriptions?view=${view}&limit=100`, as)).prescriptions;
+  const row = (await list()).find((item) => item._id === id);
+  assert.deepEqual([row.allergies, row.allergyConfirmed], ['Penicillin', true]);
+  assert.ok(!JSON.stringify(row).includes('Private detail'));
+
+  let n = 0;
+  const give = (items, extra = {}) => call('POST', `/pharmacy/prescriptions/${id}/dispense`, { ...as, body: { requestId: `pharmacy-test-${(n += 1)}`, items, ...extra } });
+  const one = (medicine, quantity) => [{ medicineId: medicine._id, quantity }];
+  assert.ok((await give(one(amoxil, 6))).clashes?.length, 'the pharmacist is warned too');
+  assert.equal((await give([...one(cetirizine, 1), ...one(amoxil, 99)], { allergyConfirmed: true })).status, 409);
+  const stockOf = async (medicine) => (await call('GET', '/pharmacy/medicines', as)).medicines.find((item) => item._id === medicine._id);
+  assert.equal((await stockOf(cetirizine)).stock, 10, 'a failed sale puts everything back');
+
+  const bill = async () => (await call('GET', `/finance/visits/${id}`, asStaff('cashier'))).visit;
+  const repeat = await Promise.all([1, 2].map(() => give(one(amoxil, 6), { allergyConfirmed: true, requestId: 'the-same-click' })));
+  assert.deepEqual(repeat.map((r) => r.status).sort(), [201, 409]);
+  const after = await stockOf(amoxil);
+  assert.deepEqual([after.stock, after.batches.map((b) => b.batchNo)], [8, ['B2']], 'soonest expiry goes first');
+  assert.equal((await bill()).billing.fee, 2075);
+  const charge = (await bill()).charges[0];
+  assert.equal((await call('DELETE', `/finance/visits/${id}/charges/${charge._id}`, asStaff('cashier'))).status, 409, 'only the pharmacy can undo it');
+
+  // Ten people want three each from ten: exactly three get them.
+  const race = await Promise.all(Array.from({ length: 10 }, () => give(one(cetirizine, 3))));
+  assert.equal(race.filter((r) => r.status === 201).length, 3, JSON.stringify(race.map((r) => r.message)));
+  assert.equal((await stockOf(cetirizine)).stock, 1);
+  assert.equal((await bill()).billing.fee, 2120);
+
+  const { given } = (await list('done')).find((item) => item._id === id);
+  assert.equal(given.length, 4);
+  const capsules = given.find((item) => item.items[0].name.startsWith('Amox'));
+  const undo = () => call('POST', `/pharmacy/dispenses/${capsules._id}/undo`, as);
+  assert.deepEqual((await Promise.all([undo(), undo()])).map((r) => r.status).sort(), [200, 404]);
+  assert.equal((await stockOf(amoxil)).stock, 14);
+  assert.equal((await bill()).billing.fee, 2045);
+  await call('POST', '/finance/shifts', { ...asStaff('cashier'), body: { openingFloat: 0 } });
+  assert.equal((await call('POST', `/finance/visits/${id}/collect`, { ...asStaff('cashier'), body: { method: 'card_terminal', amount: 2045, reference: 'SLIP-1', requestId: 'pharmacy-paid-1' } })).status, 201);
+  const paid = given.find((item) => item._id !== capsules._id);
+  assert.equal((await call('POST', `/pharmacy/dispenses/${paid._id}/undo`, as)).status, 409, 'not after it is paid');
+  assert.equal((await stockOf(cetirizine)).stock, 1);
+
+  const batch = (await stockOf(cetirizine)).batches[0];
+  const correct = (seen) => call('PATCH', `/pharmacy/medicines/${cetirizine._id}/batches/${batch._id}`, { ...as, body: { quantity: 7, seen, reason: 'Counted again' } });
+  assert.equal((await correct(5)).status, 409);
+  assert.equal((await correct(1)).medicine.stock, 7);
+
+  // New medicines bring the prescription back; notes alone do not.
+  const inTodo = async () => (await list()).some((item) => item._id === id);
+  await prescribe({ allergyConfirmed: true, notes: 'Rest' });
+  assert.equal(await inTodo(), false);
+  await prescribe({ medicines: ['Cetirizine 10mg at night'] });
+  assert.equal(await inTodo(), true);
+  assert.equal((await call('POST', `/pharmacy/prescriptions/${id}/skip`, as)).status, 200);
+  assert.equal(await inTodo(), false);
+  await db.collection('users').updateOne({ email: 'ayesha@example.com' }, { $set: { allergies: '' } });
+});
+
+test('readings at check-in: nurses and doctors only', { skip }, async () => {
+  const id = await seedVisit();
+  const body = { systolic: 130, diastolic: 85, temperature: 37.4 };
+  const save = (who, data = body, visit = id) => call('POST', `/frontdesk/visits/${visit}/vitals`, { ...asStaff(who), body: data });
+  assert.equal((await save('receptionist')).status, 403);
+  assert.equal((await save('nurse', { systolic: 130 })).status, 400);
+  assert.equal((await save('nurse')).visit.vitals.systolic, 130);
+  assert.equal((await save('nurse', body, await seedVisit({ slotDate: dateIn(1) }))).status, 409);
+  const seenBy = async (who) => (await call('GET', '/frontdesk/queue', asStaff(who))).visits.find((visit) => visit._id === id);
+  assert.equal((await seenBy('nurse')).vitals.temperature, 37.4);
+  assert.equal('vitals' in (await seenBy('receptionist')), false);
+  assert.equal((await call('GET', '/finance/visits', asStaff('nurse'))).status, 403);
+  assert.equal((await call('GET', `/doctor/appointments/${id}/patient`, asDoctor())).visit.vitals.takenByName, 'Test nurse');
+  const byDoctor = (who) => call('POST', `/doctor/appointments/${id}/vitals`, { ...asDoctor(who), body: { pulse: 70 } });
+  assert.equal((await byDoctor('otherDoctor')).status, 409);
+  assert.equal((await byDoctor('doctor')).appointment.vitals.pulse, 70);
+});
+
+test('letters can be checked by anyone with the code, and withdrawn', { skip }, async () => {
+  const id = await seedVisit();
+  let n = 0;
+  const write = (body, who) => call('POST', `/doctor/appointments/${id}/letters`, { ...asDoctor(who), body: { requestId: `letter-test-${(n += 1)}`, type: 'sick_leave', fromDate: dateIn(0), toDate: dateIn(2), body: 'Viral fever', ...body } });
+  assert.equal((await write({})).status, 409, 'the patient has not been seen');
+  await call('PATCH', `/doctor/appointments/${id}/complete`, { ...asDoctor(), body: {} });
+  assert.equal((await write({}, 'otherDoctor')).status, 404);
+  assert.equal((await write({ toDate: dateIn(-1) })).status, 400);
+  assert.equal((await write({ fromDate: '2026-02-31' })).status, 400);
+  assert.equal((await write({ type: 'referral', body: 'Please review' })).status, 400);
+  const twice = await Promise.all([1, 2].map(() => write({ requestId: 'one-letter-only' })));
+  assert.equal(new Set(twice.map((r) => r.letter?.ref)).size, 1);
+  const { letter } = twice[0];
+  const check = (code) => call('GET', `/verify/${letter.ref}?code=${code}`);
+  assert.equal((await check('AAAAAAAA')).status, 404);
+  const proof = await check(letter.verificationCode);
+  assert.deepEqual([proof.document.status, proof.document.patientInitials, proof.document.toDate], ['valid', 'A.', dateIn(2)]);
+  assert.ok(!JSON.stringify(proof).includes('Viral fever'));
+  assert.equal((await call('GET', '/user/letters', asPatient())).letters.length, 1);
+  assert.equal((await call('GET', '/user/letters', asPatient(stranger))).letters.length, 0);
+  const withdraw = (who) => call('POST', `/doctor/letters/${letter._id}/withdraw`, asDoctor(who));
+  assert.equal((await withdraw('otherDoctor')).status, 404);
+  assert.equal((await withdraw()).status, 200);
+  assert.equal((await check(letter.verificationCode)).document.status, 'withdrawn');
+});
+
+test('prescription templates are private to each doctor', { skip }, async () => {
+  const save = (name, medicines = ['Paracetamol 500mg']) => call('POST', '/doctor/rx-templates', { ...asDoctor(), body: { name, medicines } });
+  assert.equal((await save('Fever', [])).status, 400);
+  const { template } = await save('Fever');
+  assert.equal((await save('FEVER', ['Ibuprofen 400mg'])).template._id, template._id, 'the same name is replaced');
+  const { templates } = await call('GET', '/doctor/rx-templates', asDoctor());
+  assert.deepEqual(templates.map((row) => row.medicines[0]), ['Ibuprofen 400mg']);
+  assert.equal((await call('GET', '/doctor/rx-templates', asDoctor('otherDoctor'))).templates.length, 0);
+  assert.equal((await call('DELETE', `/doctor/rx-templates/${template._id}`, asDoctor('otherDoctor'))).status, 404);
+  assert.equal((await call('DELETE', `/doctor/rx-templates/${template._id}`, asDoctor())).status, 200);
+});
+
+test('expenses reach the income report until they are voided', { skip }, async () => {
+  const add = (body, who = 'manager') => call('POST', '/finance/expenses', { ...asStaff(who), body: { date: dateIn(0), category: 'rent', amount: '1500.50', requestId: 'rent-this-month', ...body } });
+  assert.equal((await add({}, 'cashier')).status, 403);
+  assert.equal((await add({ date: dateIn(1) })).status, 400);
+  assert.equal((await add({ amount: -5 })).status, 400);
+  await Promise.all([add({}), add({})]);
+  await add({ category: 'supplies', amount: 99.5, requestId: 'gloves-and-masks' });
+  const report = async () => (await call('GET', `/finance/report?from=${dateIn(0)}&to=${dateIn(0)}`, asStaff('manager'))).report;
+  assert.equal((await report()).expenses, 1600);
+  const { expenses, amount } = await call('GET', '/finance/expenses', asStaff('manager'));
+  assert.deepEqual([expenses.length, amount], [2, 1600]);
+  const rent = expenses.find((row) => row.category === 'rent');
+  const cancel = (reason) => call('POST', `/finance/expenses/${rent._id}/void`, { ...asStaff('manager'), body: { reason } });
+  assert.equal((await cancel('')).status, 400);
+  assert.equal((await cancel('Entered twice')).status, 200);
+  assert.equal((await cancel('Entered twice')).status, 404);
+  assert.deepEqual((await report()).byExpense, [{ category: 'supplies', amount: 99.5 }]);
 });

@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
 import LabOrderDialog from '../../components/doctor/LabOrderDialog';
+import LetterDialog from '../../components/doctor/LetterDialog';
 import PatientFile from '../../components/doctor/PatientFile';
 import PrescriptionDialog from '../../components/doctor/PrescriptionDialog';
+import VitalsDialog from '../../components/VitalsDialog';
 import { PageHeader, Pill, primaryButton, quietButton } from '../../components/finance/ui';
+import { vitalsAlerts, vitalsText } from '../../utils/clinicCare';
 import { useDoctorApi } from '../../utils/useFinanceApi';
 import { minutesSince, sortQueue, VISIT_STATE, visitState } from '../../utils/queue';
 
@@ -16,6 +19,8 @@ const DoctorToday = () => {
   const [busy, setBusy] = useState(false);
   const [fileId, setFileId] = useState('');
   const [ordering, setOrdering] = useState(null);
+  const [measuring, setMeasuring] = useState(null);
+  const [writing, setWriting] = useState(null);
   const [finishing, setFinishing] = useState(null);
 
   const load = useCallback(
@@ -76,11 +81,15 @@ const DoctorToday = () => {
               <p className="text-sm font-medium text-emerald-700">With you now · token {visit.tokenNo}</p>
               <h2 className="break-words text-xl font-semibold text-gray-900">{visit.userData?.name}</h2>
               <p className="mt-1 text-sm text-gray-600">{visit.reason || 'No reason given'}</p>
+              {vitalsText(visit.vitals) && <p className="mt-2 text-sm text-gray-800">{vitalsText(visit.vitals)}</p>}
+              {vitalsAlerts(visit.vitals, visit.userData?.dob).length > 0 && <p className="text-sm font-medium text-red-600">{vitalsAlerts(visit.vitals, visit.userData?.dob).join(', ')}</p>}
               {visit.userData?.allergies && <p className="mt-2 text-sm font-medium text-red-600">Allergies: {visit.userData.allergies}</p>}
             </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" className={quietButton} onClick={() => setFileId(visit._id)}>Patient file</button>
               <button type="button" className={quietButton} onClick={() => setOrdering(visit)}>Order tests</button>
+              <button type="button" className={quietButton} onClick={() => setMeasuring(visit)}>Readings</button>
+              <button type="button" className={quietButton} onClick={() => setWriting(visit)}>Letter</button>
               <button type="button" className={primaryButton} onClick={() => setFinishing(visit)}>Prescribe and finish</button>
             </div>
           </div>
@@ -113,6 +122,7 @@ const DoctorToday = () => {
                     )}
                     {(state === 'booked' || state === 'late') && <button type="button" className={quietButton} onClick={() => setFinishing(visit)}>Finish</button>}
                     {!visit.cancelled && <button type="button" className={quietButton} onClick={() => setFileId(visit._id)}>File</button>}
+                    {state === 'done' && <button type="button" className={quietButton} onClick={() => setWriting(visit)}>Letter</button>}
                     {state === 'waiting' && <button type="button" disabled={busy} className={quietButton} onClick={() => call(visit)}>Call in</button>}
                   </div>
                 </li>
@@ -124,6 +134,19 @@ const DoctorToday = () => {
 
       {fileId && <PatientFile appointmentId={fileId} onClose={() => setFileId('')} />}
       {ordering && <LabOrderDialog appointment={ordering} onClose={() => setOrdering(null)} />}
+      {writing && <LetterDialog appointment={writing} onClose={() => setWriting(null)} />}
+      {measuring && (
+        <VitalsDialog
+          name={measuring.userData?.name}
+          vitals={measuring.vitals}
+          save={(form) => api.post(`/appointments/${measuring._id}/vitals`, form)}
+          onClose={() => setMeasuring(null)}
+          onSaved={() => {
+            setMeasuring(null);
+            load();
+          }}
+        />
+      )}
       {finishing && (
         <PrescriptionDialog
           appointment={finishing}

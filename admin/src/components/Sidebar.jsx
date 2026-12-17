@@ -12,6 +12,9 @@ const linkClass = ({ isActive }) =>
 const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' };
 const icons = {
   lab: <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9" />,
+  pill: <path d="M10.5 20.5a5 5 0 0 1-7-7l10-10a5 5 0 0 1 7 7zM8.5 8.5l7 7" />,
+  box: <path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" />,
+  out: <path d="M4 5h16v14H4zM8 12h8M13 9l3 3-3 3" />,
   speed: <path d="M4 18a9 9 0 1 1 16 0M12 14l4-5" />,
   tag: <path d="M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01" />,
   lock: <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" />,
@@ -40,7 +43,7 @@ const Heading = ({ children }) => (
 );
 
 const Sidebar = () => {
-  const { aToken, isOwner, canManageMoney, canReceive, canRunLab, canUseDesk } = useContext(AdminContext);
+  const { aToken, isOwner, canManageMoney, canReceive, canRunLab, canRunPharmacy, canUseDesk } = useContext(AdminContext);
   const { dToken } = useContext(DoctorContext);
 
   return (
@@ -62,6 +65,8 @@ const Sidebar = () => {
           )}
           {!isOwner && canReceive && <Item to="/front-desk" label="Front Desk" icon="queue" />}
           {canRunLab && <Item to="/lab" label="Lab" icon="lab" />}
+          {canRunPharmacy && <Item to="/pharmacy" label="Pharmacy" icon="pill" />}
+          {canRunPharmacy && <Item to="/medicine-stock" label="Medicine Stock" icon="box" />}
           {canManageMoney && <Item to="/performance" label="Performance" icon="speed" />}
           {canUseDesk && (
             <>
@@ -71,6 +76,7 @@ const Sidebar = () => {
             </>
           )}
           {canManageMoney && <Item to="/price-list" label="Price List" icon="tag" />}
+          {canManageMoney && <Item to="/expenses" label="Expenses" icon="out" />}
           {canManageMoney && <Item to="/income" label="Income Report" icon="chart" />}
           {isOwner && (
             <>

@@ -21,7 +21,7 @@ const appointmentSchema = new mongoose.Schema({
   // Services and lab tests added to the bill. `amount` is the fee plus all of these.
   charges: [
     {
-      kind: { type: String, enum: ["service", "lab"], required: true },
+      kind: { type: String, enum: ["service", "lab", "pharmacy"], required: true },
       label: { type: String, required: true },
       amount: { type: Number, required: true },
       addedByName: { type: String, default: "" },
@@ -82,12 +82,28 @@ const appointmentSchema = new mongoose.Schema({
       createdAt: { type: Date, default: Date.now },
     },
   ],
+  // Readings taken at the clinic before the doctor sees the patient.
+  vitals: {
+    systolic: { type: Number, default: null },
+    diastolic: { type: Number, default: null },
+    pulse: { type: Number, default: null },
+    temperature: { type: Number, default: null },
+    oxygen: { type: Number, default: null },
+    weightKg: { type: Number, default: null },
+    heightCm: { type: Number, default: null },
+    takenByName: { type: String, default: "" },
+    takenAt: { type: Date, default: null },
+  },
+  // What the clinic pharmacy did with the prescription.
+  pharmacyStatus: { type: String, enum: ["", "done", "skipped"], default: "" },
   prescription: {
     diagnosis: { type: String, default: "" },
     medicines: { type: [String], default: [] },
     notes: { type: String, default: "" },
     followUpDate: { type: String, default: "" },
     issuedAt: { type: Date, default: null },
+    // The doctor saw an allergy warning and decided to go ahead.
+    allergyConfirmed: { type: Boolean, default: false },
   },
   followUpRemindedAt: { type: Date, default: null },
 });

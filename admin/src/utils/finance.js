@@ -8,6 +8,17 @@ export const METHOD_LABELS = {
   insurance: 'Insurance',
 };
 
+export const EXPENSE_LABELS = {
+  salaries: 'Salaries',
+  rent: 'Rent',
+  medicines: 'Medicines',
+  supplies: 'Supplies',
+  utilities: 'Electricity, water and internet',
+  equipment: 'Equipment and repairs',
+  marketing: 'Advertising',
+  other: 'Other',
+};
+
 export const BILL_STATUS = {
   unpaid: { label: 'Unpaid', tone: 'bg-gray-100 text-gray-700' },
   partial: { label: 'Part paid', tone: 'bg-amber-50 text-amber-700' },

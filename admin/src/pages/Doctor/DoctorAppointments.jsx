@@ -2,6 +2,7 @@ import { useContext, useState } from 'react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { DoctorContext } from '../../context/DoctorContext';
+import LetterDialog from '../../components/doctor/LetterDialog';
 import PatientFile from '../../components/doctor/PatientFile';
 import PrescriptionDialog from '../../components/doctor/PrescriptionDialog';
 import { Pager } from '../../components/finance/ui';
@@ -34,6 +35,7 @@ const DoctorAppointments = () => {
   const [selectedAppointment, setSelectedAppointment] = useState(null);
 
   // Follow-Up Care Handoff Chat modal state
+  const [writing, setWriting] = useState(null);
   const [chatAppointment, setChatAppointment] = useState(null);
   const [chatText, setChatText] = useState('');
   const [sendingChat, setSendingChat] = useState(false);
@@ -322,6 +324,15 @@ const DoctorAppointments = () => {
                               {hasRx ? 'Edit Prescription' : 'Add Prescription'}
                             </button>
                           )}
+                          {status === 'Completed' && (
+                            <button
+                              type="button"
+                              onClick={() => setWriting(appointment)}
+                              className="rounded border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                            >
+                              Letter
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => setChatAppointment(appointment)}
@@ -403,6 +414,7 @@ const DoctorAppointments = () => {
         </div>
       )}
 
+      {writing && <LetterDialog appointment={writing} onClose={() => setWriting(null)} />}
       {selectedAppointment && (
         <PrescriptionDialog
           appointment={selectedAppointment}

@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { Field, inputClass, Modal, PageHeader, Pill, primaryButton, quietButton } from '../components/finance/ui';
+import VitalsDialog from '../components/VitalsDialog';
+import { AdminContext } from '../context/AdminContext';
+import { vitalsText } from '../utils/clinicCare';
 import { useStaffApi } from '../utils/useFinanceApi';
 import { BILL_STATUS, dateKey, formatRs } from '../utils/finance';
 import { countStates, minutesSince, sortQueue, VISIT_STATE, visitState } from '../utils/queue';
@@ -180,6 +183,8 @@ const BookingDialog = ({ api, doctors, onClose, onBooked }) => {
 };
 
 const FrontDesk = () => {
+  const { canTakeReadings, canUseDesk } = useContext(AdminContext);
+  const [measuring, setMeasuring] = useState(null);
   const api = useStaffApi('frontdesk');
   const [doctors, setDoctors] = useState([]);
   const [docId, setDocId] = useState('');
@@ -294,6 +299,7 @@ const FrontDesk = () => {
                   <div className="min-w-0 flex-1 basis-52">
                     <p className="break-words font-medium text-gray-900">{visit.patientName}</p>
                     <p className="text-sm text-gray-500">{visit.doctorName} · {visit.slotTime}{visit.patientPhone && ` · ${visit.patientPhone}`}</p>
+                    {vitalsText(visit.vitals) && <p className="text-sm text-gray-700">{vitalsText(visit.vitals)}</p>}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Pill status={state} map={VISIT_STATE} />
@@ -318,7 +324,10 @@ const FrontDesk = () => {
                     {state === 'waiting' && (
                       <button type="button" disabled={busy} className={`${smallButton} bg-primary text-white`} onClick={() => act(visit, 'call')}>Call in</button>
                     )}
-                    {visit.billing.balance > 0 && (
+                    {canTakeReadings && (state === 'waiting' || state === 'with_doctor') && (
+                      <button type="button" className={`${smallButton} border border-gray-300 text-gray-700 hover:bg-gray-50`} onClick={() => setMeasuring(visit)}>Readings</button>
+                    )}
+                    {canUseDesk && visit.billing.balance > 0 && (
                       <Link to={`/cash-desk?visit=${visit._id}`} className={`${smallButton} border border-emerald-200 text-emerald-700 hover:bg-emerald-50`}>Take {formatRs(visit.billing.balance)}</Link>
                     )}
                   </div>
@@ -329,6 +338,18 @@ const FrontDesk = () => {
         )}
       </section>
 
+      {measuring && (
+        <VitalsDialog
+          name={measuring.patientName}
+          vitals={measuring.vitals}
+          save={(form) => api.post(`/visits/${measuring._id}/vitals`, form)}
+          onClose={() => setMeasuring(null)}
+          onSaved={(data) => {
+            setVisits((list) => list.map((row) => (row._id === data.visit._id ? data.visit : row)));
+            setMeasuring(null);
+          }}
+        />
+      )}
       {booking && (
         <BookingDialog api={api} doctors={doctors} onClose={() => setBooking(false)} onBooked={() => { setBooking(false); load(); }} />
       )}

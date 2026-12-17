@@ -7,6 +7,8 @@ const STATUS_STYLES = {
   completed: 'bg-green-50 text-green-700',
   scheduled: 'bg-blue-50 text-blue-700',
   cancelled: 'bg-red-50 text-red-700',
+  valid: 'bg-green-50 text-green-700',
+  withdrawn: 'bg-red-50 text-red-700',
 };
 
 const Row = ({ label, children }) => (
@@ -86,12 +88,12 @@ const VerifyDocument = () => {
       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Document verification</p>
       <h1 className="mt-2 text-3xl font-semibold text-gray-900">Is this Prescripto document genuine?</h1>
       <p className="mt-2 text-sm text-gray-500">
-        Pharmacists, employers and insurers can check a receipt or prescription here. Enter the Booking Ref and the
+        Pharmacists, employers and insurers can check a receipt, prescription or letter here. Enter the reference and the
         8-character verification code printed at the bottom of the document.
       </p>
 
       <form onSubmit={handleSubmit} className="mt-6 grid gap-3 rounded-2xl border border-gray-200 bg-white p-5 sm:grid-cols-[1fr_auto_auto]">
-        <label className="sr-only" htmlFor="verify-ref">Booking Ref</label>
+        <label className="sr-only" htmlFor="verify-ref">Reference</label>
         <input
           id="verify-ref"
           value={bookingRef}
@@ -120,7 +122,26 @@ const VerifyDocument = () => {
       </form>
 
       <div aria-live="polite">
-        {state.status === 'verified' && doc && (
+        {state.status === 'verified' && doc?.kind === 'letter' && (
+          <div className={`mt-6 overflow-hidden rounded-2xl border bg-white shadow-sm ${doc.status === 'valid' ? 'border-emerald-300' : 'border-red-300'}`}>
+            <p className={`px-5 py-4 font-semibold ${doc.status === 'valid' ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'}`}>
+              {doc.status === 'valid' ? '✓ Genuine letter from a Prescripto doctor' : '✗ The doctor withdrew this letter. It is no longer valid.'}
+            </p>
+            <dl className="px-5 py-3">
+              <Row label="Letter">{doc.title}</Row>
+              <Row label="Reference"><span className="font-mono">{doc.bookingRef}</span></Row>
+              <Row label="Status"><span className={`rounded-full px-2.5 py-0.5 text-xs capitalize ${STATUS_STYLES[doc.status]}`}>{doc.status}</span></Row>
+              <Row label="Patient">{doc.patientInitials}</Row>
+              <Row label="Doctor">{doc.doctorName}{doc.speciality && <span className="block text-xs font-normal text-gray-500">{doc.speciality}</span>}</Row>
+              <Row label="Written on">{new Date(doc.issuedAt).toLocaleDateString()}</Row>
+              {doc.fromDate && <Row label={doc.toDate ? 'Leave' : 'Fit from'}>{doc.fromDate}{doc.toDate && ` to ${doc.toDate}`}</Row>}
+            </dl>
+            <p className="border-t border-gray-100 bg-gray-50 px-5 py-3 text-xs text-gray-500">
+              For privacy, only initials are shown. Compare the dates with the paper letter.
+            </p>
+          </div>
+        )}
+        {state.status === 'verified' && doc && doc.kind !== 'letter' && (
           <div className="mt-6 overflow-hidden rounded-2xl border border-emerald-300 bg-white shadow-sm">
             <div className="flex items-center gap-3 bg-emerald-50 px-5 py-4">
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-lg text-white">✓</span>

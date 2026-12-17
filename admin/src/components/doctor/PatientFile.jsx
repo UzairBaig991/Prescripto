@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Modal, Pill } from '../finance/ui';
 import openFile from '../../utils/openFile';
 import { LAB_STATUS } from '../../utils/lab';
+import { vitalsText } from '../../utils/clinicCare';
 import { useDoctorApi } from '../../utils/useFinanceApi';
 import { formatMoment, formatVisitDate } from '../../utils/finance';
 
@@ -84,8 +85,9 @@ const PatientFile = ({ appointmentId, onClose }) => {
               </div>
             ))}
           </dl>
-          <Section title="Today's visit" empty={!file.visit.reason && !file.visit.currentMedications && 'No reason given.'}>
+          <Section title="Today's visit" empty={!file.visit.reason && !file.visit.currentMedications && !vitalsText(file.visit.vitals) && 'No reason given.'}>
             {file.visit.reason && <p>{file.visit.reason}</p>}
+            {vitalsText(file.visit.vitals) && <p className="mt-1">{vitalsText(file.visit.vitals)}</p>}
             {file.visit.currentMedications && <p className="mt-1">Says they take: {file.visit.currentMedications}</p>}
           </Section>
           <Section title="Past visits here" empty={!file.history.length && 'This is their first visit.'}>
@@ -93,6 +95,7 @@ const PatientFile = ({ appointmentId, onClose }) => {
               {file.history.map((visit) => (
                 <li key={visit._id}>
                   <p className="font-medium text-gray-900">{formatVisitDate(visit.slotDate)} · {visit.doctorName}{visit.speciality && `, ${visit.speciality}`}</p>
+                  {vitalsText(visit.vitals) && <p className="text-gray-500">{vitalsText(visit.vitals)}</p>}
                   <p>{visit.prescription?.diagnosis || visit.reason || 'No notes recorded.'}</p>
                   {visit.prescription?.medicines?.length > 0 && (
                     <ul className="ml-5 list-disc">{visit.prescription.medicines.map((line, index) => <li key={index}>{line}</li>)}</ul>

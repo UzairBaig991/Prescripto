@@ -7,14 +7,18 @@ import { isAdminToken, verifyRoleToken } from '../utils/tokens.js';
  * - reception: book visits, check patients in and run the waiting line
  * - desk: take payments and run their own cash drawer
  * - finance: approve transfers, refund, discount, void and see clinic-wide reports
+ * - care: record readings such as blood pressure at check-in
+ * - pharmacy: medicine stock and handing out prescriptions
  * - lab: take samples and enter test results
  * - owner: payment accounts, staff accounts and the activity log
  */
 export const ROLE_PERMISSIONS = {
-  admin: ['reception', 'desk', 'finance', 'lab', 'owner'],
+  admin: ['reception', 'desk', 'finance', 'care', 'lab', 'pharmacy', 'owner'],
   manager: ['reception', 'desk', 'finance'],
   receptionist: ['reception', 'desk'],
   cashier: ['desk'],
+  nurse: ['reception', 'care'],
+  pharmacist: ['pharmacy'],
   lab: ['lab'],
 };
 

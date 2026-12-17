@@ -9,6 +9,7 @@ import {
   getDeskQueue,
   getDeskSlots,
   missVisit,
+  saveVisitVitals,
 } from '../controllers/frontDeskController.js';
 
 const frontDeskRouter = express.Router();
@@ -21,6 +22,7 @@ frontDeskRouter.post('/bookings', createDeskBooking);
 frontDeskRouter.get('/queue', getDeskQueue);
 frontDeskRouter.post('/visits/:id/check-in', checkInVisit);
 frontDeskRouter.post('/visits/:id/call', callVisit);
+frontDeskRouter.post('/visits/:id/vitals', authStaff('care'), saveVisitVitals);
 frontDeskRouter.post('/visits/:id/no-show', missVisit);
 
 export default frontDeskRouter;

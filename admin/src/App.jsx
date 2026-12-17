@@ -20,6 +20,9 @@ const Messages = lazy(() => import('./pages/Admin/Messages'));
 const Settings = lazy(() => import('./pages/Admin/Settings'));
 const Announcements = lazy(() => import('./pages/Admin/Announcements'));
 const Lab = lazy(() => import('./pages/Lab'));
+const Pharmacy = lazy(() => import('./pages/Pharmacy'));
+const MedicineStock = lazy(() => import('./pages/MedicineStock'));
+const Expenses = lazy(() => import('./pages/Finance/Expenses'));
 const Security = lazy(() => import('./pages/Security'));
 const WaitingRoom = lazy(() => import('./pages/WaitingRoom'));
 const PriceList = lazy(() => import('./pages/Finance/PriceList'));
@@ -39,7 +42,7 @@ const DoctorAppointments = lazy(() => import('./pages/Doctor/DoctorAppointments'
 const DoctorProfile = lazy(() => import('./pages/Doctor/DoctorProfile'));
 
 const App = () => {
-  const { aToken, setAToken, isOwner, canManageMoney, canReceive, canRunLab, canUseDesk, homePath } = useContext(AdminContext);
+  const { aToken, setAToken, isOwner, canManageMoney, canReceive, canRunLab, canRunPharmacy, canUseDesk, homePath } = useContext(AdminContext);
   const { dToken, setDToken } = useContext(DoctorContext);
   const { pathname } = useLocation();
 
@@ -99,6 +102,9 @@ const App = () => {
             <>
               <Route path="/security" element={<Security />} />
               {canRunLab && <Route path="/lab" element={<Lab />} />}
+              {canRunPharmacy && <Route path="/pharmacy" element={<Pharmacy />} />}
+              {canRunPharmacy && <Route path="/medicine-stock" element={<MedicineStock />} />}
+              {canManageMoney && <Route path="/expenses" element={<Expenses />} />}
               {canUseDesk && <Route path="/cash-desk" element={<CashDesk />} />}
               {canUseDesk && <Route path="/payments" element={<Payments />} />}
               {canManageMoney && <Route path="/performance" element={<Performance />} />}
@@ -116,6 +122,9 @@ const App = () => {
               <Route path="/front-desk" element={<FrontDesk />} />
               <Route path="/waiting-room" element={<WaitingRoom />} />
               <Route path="/lab" element={<Lab />} />
+              <Route path="/pharmacy" element={<Pharmacy />} />
+              <Route path="/medicine-stock" element={<MedicineStock />} />
+              <Route path="/expenses" element={<Expenses />} />
               <Route path="/performance" element={<Performance />} />
               <Route path="/price-list" element={<PriceList />} />
               <Route path="/security" element={<Security />} />

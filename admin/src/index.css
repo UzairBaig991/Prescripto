@@ -1111,6 +1111,9 @@ html.dark .theme-switch__thumb {
     max-width: 420px !important;
     box-shadow: none !important;
   }
+  .paper-receipt-print-area.paper-letter {
+    max-width: 720px !important;
+  }
   .no-print {
     display: none !important;
   }

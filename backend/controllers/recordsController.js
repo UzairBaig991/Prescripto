@@ -109,7 +109,7 @@ export const getPatientFile = route(async (req, res) => {
     memberId ? familyMemberModel.findById(memberId).lean() : null,
     appointmentModel
       .find({ userId, ...whose, isCompleted: true, cancelled: false, _id: { $ne: visit._id } })
-      .select('slotDate slotTime reason prescription docData.name docData.speciality')
+      .select('slotDate slotTime reason prescription vitals docData.name docData.speciality')
       .sort({ slotDate: -1, slotTime: -1 })
       .limit(30)
       .lean(),
@@ -139,6 +139,7 @@ export const getPatientFile = route(async (req, res) => {
     visit: {
       _id: visit._id,
       reason: visit.reason,
+      vitals: visit.vitals,
       currentMedications: visit.preVisitIntake?.currentMedications || '',
     },
     history: visits.map(({ docData, ...row }) => ({ ...row, doctorName: docData?.name || 'Doctor', speciality: docData?.speciality || '' })),

@@ -1,5 +1,6 @@
 import express from 'express';
 import authStaff from '../middlewares/authStaff.js';
+import { createExpense, listExpenses, voidExpense } from '../controllers/expenseController.js';
 import { createService, listServices, updateService } from '../controllers/serviceController.js';
 import {
   addCashMovement,
@@ -61,6 +62,11 @@ financeRouter.post('/payments/:id/void', finance, voidRecordedPayment);
 financeRouter.post('/payments/:id/retry-refund', finance, retryCardRefund);
 financeRouter.get('/report', finance, getReport);
 financeRouter.get('/performance', finance, getPerformance);
+
+// Money spent
+financeRouter.get('/expenses', finance, listExpenses);
+financeRouter.post('/expenses', finance, createExpense);
+financeRouter.post('/expenses/:id/void', finance, voidExpense);
 
 // Price list
 financeRouter.get('/services', desk, listServices);

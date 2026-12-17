@@ -10,7 +10,9 @@ const createApi = (baseUrl, headers) => {
       const response = await axios({ method, url: `${baseUrl}${path}`, data, headers, ...options });
       return response.data;
     } catch (error) {
-      throw new Error(error.response?.data?.message || 'The server could not be reached. Please try again.');
+      const failure = new Error(error.response?.data?.message || 'The server could not be reached. Please try again.');
+      failure.data = error.response?.data;
+      throw failure;
     }
   };
   return {

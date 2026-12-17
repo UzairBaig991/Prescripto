@@ -7,8 +7,10 @@ import { formatMoment } from '../../utils/finance';
 const ROLES = {
   cashier: 'Cashier: takes payments and runs a cash drawer',
   receptionist: 'Receptionist: books visits, checks patients in and takes payments',
+  nurse: 'Nurse: books visits, checks patients in and records blood pressure and other readings',
+  pharmacist: 'Pharmacist: gives out prescriptions and manages medicine stock',
   lab: 'Lab technician: takes samples and enters test results',
-  manager: 'Manager: all of that, plus transfers, refunds, discounts and reports',
+  manager: 'Manager: books, takes payments, and handles transfers, refunds, discounts and reports',
 };
 const BLANK = { name: '', email: '', role: 'cashier', password: '' };
 
@@ -87,10 +89,7 @@ const Staff = () => {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <select aria-label={`Role of ${person.name}`} className={`${inputClass} !w-auto`} value={person.role} disabled={busy} onChange={(event) => update(person, { role: event.target.value })}>
-                    <option value="cashier">Cashier</option>
-                    <option value="receptionist">Receptionist</option>
-                    <option value="lab">Lab technician</option>
-                    <option value="manager">Manager</option>
+                    {Object.entries(ROLES).map(([key, label]) => <option key={key} value={key}>{label.split(':')[0]}</option>)}
                   </select>
                   <button type="button" className={quietButton} disabled={busy} onClick={() => { setForm(BLANK); setDialog({ type: 'password', person }); }}>New password</button>
                   <button type="button" className={quietButton} title="For someone who lost their phone" onClick={() => resetTwoStep(person)}>Reset two-step</button>

@@ -13,6 +13,8 @@ import announcementModel from '../models/announcementModel.js';
 import { validateNewPassword } from '../utils/passwordReset.js';
 import { normalizeSchedule, isSlotValidForSchedule } from '../utils/scheduleHelper.js';
 import { searchAppointments } from '../utils/appointmentSearch.js';
+import { findAllergyClashes } from '../utils/allergy.js';
+import { currentAllergies } from '../utils/personDetails.js';
 import { callIn } from '../utils/queueService.js';
 import { localDateKey } from '../utils/reminderScheduler.js';
 import { expireOpenCheckout } from '../utils/paymentService.js';
@@ -288,6 +290,15 @@ const completeDoctorAppointment = async (req, res) => {
           .map((m) => m.trim())
           .filter(Boolean);
 
+    const before = await appointmentModel
+      .findOne({ _id: id, docId: req.docId, cancelled: false })
+      .select('userId memberId userData.allergies prescription.medicines')
+      .lean();
+    const clashes = before && cleanedMedicines.length ? findAllergyClashes(await currentAllergies(before), cleanedMedicines) : [];
+    if (clashes.length && req.body?.allergyConfirmed !== true) {
+      return res.status(409).json({ success: false, message: 'This may clash with an allergy on file', clashes });
+    }
+
     const update = { isCompleted: true };
     if (diagnosis.trim() || cleanedMedicines.length > 0 || notes.trim() || followUpDate.trim()) {
       update.prescription = {
@@ -296,7 +307,10 @@ const completeDoctorAppointment = async (req, res) => {
         notes: notes.trim(),
         followUpDate: followUpDate.trim(),
         issuedAt: new Date(),
+        allergyConfirmed: clashes.length > 0,
       };
+      // Changed medicines go back on the pharmacy's list.
+      if (JSON.stringify(update.prescription.medicines) !== JSON.stringify(before?.prescription?.medicines || [])) update.pharmacyStatus = '';
       update.followUpRemindedAt = null;
     }
 

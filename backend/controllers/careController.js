@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import doctorModel from '../models/doctorModel.js';
+import { LETTER_REF_PATTERN, verifyLetter } from './letterController.js';
 import appointmentModel from '../models/appointmentModel.js';
 import waitlistModel from '../models/waitlistModel.js';
 import { sendServerError } from '../utils/httpErrors.js';
@@ -166,6 +167,12 @@ const verifyDocument = async (req, res) => {
         message: 'We could not verify this document. Check the Booking Ref and verification code printed on it.',
       });
 
+    if (LETTER_REF_PATTERN.test(bookingRef) && code) {
+      const letter = await verifyLetter(bookingRef, code);
+      if (!letter) return notVerified();
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({ success: true, verified: true, document: letter });
+    }
     if (!BOOKING_REF_PATTERN.test(bookingRef) || !code) return notVerified();
 
     const appointment = await appointmentModel

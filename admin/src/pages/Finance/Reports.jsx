@@ -4,7 +4,7 @@ import DailyChart from '../../components/finance/DailyChart';
 import { Field, inputClass, Modal, PageHeader, primaryButton, quietButton } from '../../components/finance/ui';
 import useFinanceApi from '../../utils/useFinanceApi';
 import DateRange from '../../components/DateRange';
-import { daysAgo, downloadCsv, formatMoment, formatRs, formatVisitDate } from '../../utils/finance';
+import { daysAgo, downloadCsv, EXPENSE_LABELS, formatMoment, formatRs, formatVisitDate } from '../../utils/finance';
 
 const card = 'rounded-xl border bg-white p-5 shadow-sm';
 
@@ -143,7 +143,7 @@ const Reports = () => {
 
   return (
     <main className="m-5 w-full max-w-6xl">
-      <PageHeader title="Income Report" subtitle="Money received and returned, from the payment records.">
+      <PageHeader title="Income Report" subtitle="Money received, returned and spent.">
         {report && <button type="button" className={quietButton} onClick={exportCsv}>Export CSV</button>}
       </PageHeader>
 
@@ -154,10 +154,11 @@ const Reports = () => {
         !failed && <p className="py-12 text-center text-gray-500">Loading report…</p>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <article className={card}>
-              <p className="text-sm text-gray-500">Net income</p>
-              <p className="mt-1 text-3xl font-semibold text-gray-900">{formatRs(report.net)}</p>
+              <p className="text-sm text-gray-500">Left after expenses</p>
+              <p className={`mt-1 text-3xl font-semibold ${report.net < report.expenses ? 'text-red-600' : 'text-gray-900'}`}>{formatRs(report.net - report.expenses)}</p>
+              <p className="mt-1 text-xs text-gray-500">Collected, less refunds and expenses</p>
             </article>
             <article className={card}>
               <p className="text-sm text-gray-500">Collected</p>
@@ -167,6 +168,10 @@ const Reports = () => {
             <article className={card}>
               <p className="text-sm text-gray-500">Refunded</p>
               <p className="mt-1 text-3xl font-semibold text-gray-900">{formatRs(report.refunded)}</p>
+            </article>
+            <article className={card}>
+              <p className="text-sm text-gray-500">Expenses</p>
+              <p className="mt-1 text-3xl font-semibold text-gray-900">{formatRs(report.expenses)}</p>
             </article>
           </div>
 
@@ -193,7 +198,7 @@ const Reports = () => {
             )}
           </section>
 
-          <div className="mt-5 grid gap-5 lg:grid-cols-3">
+          <div className="mt-5 grid gap-5 lg:grid-cols-2 xl:grid-cols-4">
             <section className={card}>
               <h2 className="font-semibold text-gray-800">By payment method</h2>
               {report.byMethod.length === 0 && <p className="mt-4 text-sm text-gray-500">Nothing yet.</p>}
@@ -214,6 +219,15 @@ const Reports = () => {
               <ul className="mt-3 divide-y text-sm">
                 {report.byDoctor.map((row) => (
                   <li key={row.docId} className="flex justify-between gap-3 py-2 text-gray-700"><span>{row.name}</span><span className="whitespace-nowrap font-medium">{formatRs(row.net)}</span></li>
+                ))}
+              </ul>
+            </section>
+            <section className={card}>
+              <h2 className="font-semibold text-gray-800">Expenses</h2>
+              {report.byExpense.length === 0 && <p className="mt-4 text-sm text-gray-500">Nothing yet.</p>}
+              <ul className="mt-3 divide-y text-sm">
+                {report.byExpense.map((row) => (
+                  <li key={row.category} className="flex justify-between gap-3 py-2 text-gray-700"><span>{EXPENSE_LABELS[row.category]}</span><span className="whitespace-nowrap font-medium">{formatRs(row.amount)}</span></li>
                 ))}
               </ul>
             </section>

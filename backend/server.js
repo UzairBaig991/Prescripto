@@ -11,6 +11,7 @@ import userRouter from './routes/userRoute.js';
 import financeRouter from './routes/financeRoute.js';
 import frontDeskRouter from './routes/frontDeskRoute.js';
 import labRouter from './routes/labRoute.js';
+import pharmacyRouter from './routes/pharmacyRoute.js';
 import securityRouter from './routes/securityRoute.js';
 import paymentRouter from './routes/paymentRoute.js';
 import { stripeWebhook } from './controllers/patientPaymentController.js';
@@ -118,6 +119,7 @@ app.use('/api/payments', paymentRouter);
 app.use('/api/finance', financeRouter);
 app.use('/api/frontdesk', frontDeskRouter);
 app.use('/api/lab', labRouter);
+app.use('/api/pharmacy', pharmacyRouter);
 app.use('/api/security', securityRouter);
 
 // Public document verification (rate-limited so booking refs cannot be brute-forced)

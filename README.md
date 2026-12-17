@@ -17,6 +17,17 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 - **Follow-up reminders**: patients are told 3 days before the follow-up date on their prescription
 - **Clinic Performance** (`/performance`): waiting times, missed visits, busy hours and results by doctor
 
+- **Readings at check-in**: a nurse records blood pressure, temperature, oxygen, weight and more. The doctor sees them, with a warning when they need attention now
+
+### Prescribing & Letters
+- **Allergy check**: a warning when a medicine may clash with the patient's allergies, for the doctor and again for the pharmacist. It knows common drug families only, so it supports their judgement and does not replace it
+- **Prescription templates**: doctors save the prescriptions they write often
+- **Letters**: sick leave, fitness and referral letters that patients can print. Anyone can check one at `/verify`, and the doctor can withdraw it
+
+### Pharmacy
+- **Pharmacy** (`/pharmacy`): prescriptions waiting to be given out. What is given joins the patient's bill and leaves the stock in one step, and can be undone until it is paid
+- **Medicine Stock** (`/medicine-stock`): batches and expiry dates, with lists of what is running low, expiring or expired. The batch that expires first is used first, and expired stock is never given out
+
 ### Lab
 - Doctors order tests from **Today**; the lab (`/lab`) records the sample, then enters a result or attaches a report
 - The price joins the patient's bill when the sample is taken
@@ -33,8 +44,9 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 - **Pay from home**: patients pay by card (Stripe Checkout) or report an Easypaisa / JazzCash / bank transfer with an optional screenshot, which staff approve or reject
 - **Billing page** (`/billing`): what the patient owes, payment history and printable receipts
 - **Refunds, discounts and voids**: each needs a reason. Card refunds go back through Stripe, and paid visits that are cancelled appear under **Refunds due**
-- **Income Report** (`/income`): collected, refunded and net money by day, method and doctor, money still owed, drawer history and CSV export
-- **Staff accounts**: *Cashier* (collect and run a drawer), *Receptionist* (also book and check in), *Manager* (also approve, refund, discount, report) and *Lab technician* (lab orders and results only). Only the lab technician and the admin can open lab reports; no staff account can open the rest of a patient's file
+- **Expenses** (`/expenses`): rent, salaries, supplies and other spending
+- **Income Report** (`/income`): collected, refunded, spent and what is left, by day, method and doctor, money still owed, drawer history and CSV export
+- **Staff accounts**: *Cashier* (collect and run a drawer), *Receptionist* (also book and check in), *Nurse* (book, check in and record readings, no money), *Pharmacist* (prescriptions and stock), *Lab technician* (lab orders and results) and *Manager* (desk work, plus approve, refund, discount, expenses and reports). Each sees only what their work needs; no staff account can open a patient's full file
 - **Activity Log**: who took, refunded, voided or changed what
 - **Doctor earnings** (`/doctor-earnings`) by month
 
@@ -145,11 +157,13 @@ Stripe accounts are not available to businesses in every country (Pakistan is no
 
 Payment screenshots and patients' medical records are stored in `backend/private/`, which is never served publicly. Include it in your backups, and use a host with a permanent disk: on a host that wipes its disk on each deploy these files are lost.
 
-## Set Up the Lab and Two-Step Sign-In
+## Set Up the Lab, Pharmacy and Two-Step Sign-In
 
 1. Open **Price List** and add your lab tests and services. Doctors can only order tests that are on the list.
-2. Create a **Lab technician** sign-in under **Staff Accounts**.
-3. Turn on two-step sign-in under **Sign-in Security** (doctors: **My Profile**), and keep the recovery codes somewhere safe.
+2. Open **Medicine Stock**, add your medicines and receive their first batches.
+3. Create **Lab technician**, **Pharmacist** and **Nurse** sign-ins under **Staff Accounts**. The admin can do all three jobs too.
+4. Set `PATIENT_APP_URL` in `backend/.env` to your real website address. It is printed on letters so others can check them.
+5. Turn on two-step sign-in under **Sign-in Security** (doctors: **My Profile**), and keep the recovery codes somewhere safe.
 
 If staff or a doctor lose their phone and codes, the admin can reset them in **Staff Accounts** or **Doctors List**. If the admin is locked out, run this on the server:
 

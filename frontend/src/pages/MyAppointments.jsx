@@ -11,6 +11,7 @@ import {
 } from '../utils/whatsapp';
 import { buildGoogleCalendarUrl, downloadAppointmentIcs } from '../utils/calendar';
 import WhatsAppConfirmationReceipt from '../components/WhatsAppConfirmationReceipt';
+import vitalsText from '../utils/vitalsText';
 import DigitalPrescriptionLetter from '../components/DigitalPrescriptionLetter';
 import PaymentDialog from '../components/PaymentDialog';
 import { describeBill } from '../utils/billing';
@@ -478,6 +479,7 @@ const MyAppointments = () => {
                   <p className="mt-2 font-medium text-gray-800">
                     {formatAppointmentDate(appointment.slotDate)} at {appointment.slotTime}
                   </p>
+                  {vitalsText(appointment.vitals) && <p className="text-gray-500">Measured at the clinic: {vitalsText(appointment.vitals)}</p>}
                   {appointment.visitTiming?.doctorStartTime && (
                     <p className="text-xs text-gray-500">
                       Dual-Phase Timing: Intake {appointment.visitTiming.intakeStartTime} ({appointment.visitTiming.intakeMinutes}m) → Doctor {appointment.visitTiming.doctorStartTime} ({appointment.visitTiming.doctorMinutes}m)

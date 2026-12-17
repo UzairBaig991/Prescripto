@@ -12,6 +12,8 @@ const AREAS = [
   ['charge', 'Extras on bills'],
   ['visit', 'Front desk'],
   ['lab', 'Lab'],
+  ['pharmacy', 'Pharmacy'],
+  ['expense', 'Expenses'],
   ['staff', 'Staff accounts'],
   ['security', 'Sign-in security'],
   ['settings', 'Prices and payment methods'],

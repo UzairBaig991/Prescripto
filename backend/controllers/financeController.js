@@ -10,6 +10,7 @@ import { summarizePerformance } from '../utils/performance.js';
 import auditLogModel from '../models/auditLogModel.js';
 import { route, sendServerError } from '../utils/httpErrors.js';
 import { logAudit } from '../utils/auditLog.js';
+import { spendingBetween } from './expenseController.js';
 import { can, ROLE_PERMISSIONS } from '../middlewares/authStaff.js';
 import { isStripeConfigured } from '../utils/stripeClient.js';
 import { localDateKey } from '../utils/reminderScheduler.js';
@@ -455,7 +456,9 @@ export const getReport = route(async (req, res) => {
   if (from >= end) throw new PaymentError('The start date must be before the end date', 400);
   if ((end - from) / 86400000 > MAX_REPORT_DAYS + 1) throw new PaymentError('Please choose a range of one year or less', 400);
 
-  const [rows, owing, refundDue, pendingTransfers] = await Promise.all([
+  const firstDay = localDateKey(from);
+  const lastDay = localDateKey(new Date(end.getFullYear(), end.getMonth(), end.getDate() - 1));
+  const [rows, owing, refundDue, pendingTransfers, spending] = await Promise.all([
     paymentModel
       .find({ status: 'confirmed', confirmedAt: { $gte: from, $lt: end } })
       .select('kind method amount confirmedAt docId doctorName')
@@ -472,6 +475,7 @@ export const getReport = route(async (req, res) => {
       .find({ channel: 'transfer', status: 'pending' })
       .select('amount')
       .lean(),
+    spendingBetween(firstDay, lastDay),
   ]);
 
   const days = new Map();
@@ -513,12 +517,14 @@ export const getReport = route(async (req, res) => {
   res.json({
     success: true,
     report: {
-      from: localDateKey(from),
-      to: localDateKey(new Date(end.getFullYear(), end.getMonth(), end.getDate() - 1)),
+      from: firstDay,
+      to: lastDay,
       collected: round2(collected),
       refunded: round2(refunded),
       net: round2(collected - refunded),
       receipts,
+      expenses: sum(spending.map((row) => row.amount)),
+      byExpense: spending,
       // These three describe the clinic right now, not the chosen dates.
       outstanding: { total: sum(owingTotals), count: owingTotals.length },
       refundsDue: { total: sum(refundTotals), count: refundTotals.length },
@@ -620,7 +626,7 @@ export const updatePaymentSettings = route(async (req, res) => {
 export const getAuditLog = route(async (req, res) => {
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   const pageSize = 40;
-  const filter = ['payment', 'drawer', 'discount', 'charge', 'visit', 'lab', 'staff', 'security', 'settings'].includes(req.query.area)
+  const filter = ['payment', 'drawer', 'discount', 'charge', 'visit', 'lab', 'pharmacy', 'expense', 'staff', 'security', 'settings'].includes(req.query.area)
     ? { action: { $regex: `^${req.query.area}\\.` } }
     : {};
   const [entries, total] = await Promise.all([
