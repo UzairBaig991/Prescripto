@@ -18,6 +18,7 @@ const createApi = (baseUrl, headers) => {
     post: (path, data = {}) => request('post', path, data),
     put: (path, data) => request('put', path, data),
     patch: (path, data) => request('patch', path, data),
+    remove: (path) => request('delete', path),
     blob: (path) => request('get', path, undefined, { responseType: 'blob' }),
   };
 };
@@ -31,6 +32,13 @@ export const useStaffApi = (area) => {
 export const useDoctorApi = () => {
   const { dToken, backendUrl } = useContext(DoctorContext);
   return useMemo(() => createApi(`${backendUrl}/api/doctor`, { dtoken: dToken }), [backendUrl, dToken]);
+};
+
+/** Sign-in security works for every portal, so it uses whichever session is open. */
+export const useSecurityApi = () => {
+  const { aToken, backendUrl } = useContext(AdminContext);
+  const { dToken } = useContext(DoctorContext);
+  return useMemo(() => createApi(`${backendUrl}/api/security`, aToken ? { atoken: aToken } : { dtoken: dToken }), [aToken, backendUrl, dToken]);
 };
 
 const useFinanceApi = () => useStaffApi('finance');

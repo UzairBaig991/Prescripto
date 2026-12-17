@@ -1,5 +1,13 @@
 import bcrypt from 'bcrypt';
 import validator from 'validator';
+import familyMemberModel from '../models/familyMemberModel.js';
+import appointmentModel from '../models/appointmentModel.js';
+import medicalRecordModel from '../models/medicalRecordModel.js';
+import labOrderModel from '../models/labOrderModel.js';
+import vitalModel from '../models/vitalModel.js';
+import medicationModel from '../models/medicationModel.js';
+import paymentModel from '../models/paymentModel.js';
+import reviewModel from '../models/reviewModel.js';
 import userModel from '../models/userModel.js';
 import notificationModel from '../models/notificationModel.js';
 import { signRoleToken } from '../utils/tokens.js';
@@ -130,4 +138,50 @@ const logoutAllDevices = async (req, res) => {
   }
 };
 
-export { forgotPassword, resetPassword, logoutAllDevices };
+/** Everything the clinic keeps about the signed-in patient and their family, as one file. */
+const exportMyData = async (req, res) => {
+  try {
+    const mine = { userId: req.userId };
+    const [profile, family, appointments, records, labResults, vitals, medications, payments, reviews] = await Promise.all([
+      userModel.findById(req.userId).select('-password -tokenVersion -__v').lean(),
+      familyMemberModel.find(mine).select('-userId -__v').lean(),
+      appointmentModel.find(mine).sort({ date: -1 }),
+      medicalRecordModel.find(mine).select('-userId -file -__v').lean(),
+      labOrderModel.find({ ...mine, open: true }).select('-userId -docId -serviceId -open -__v').lean(),
+      vitalModel.find(mine).select('-userId -__v').lean(),
+      medicationModel.find(mine).select('-userId -__v').lean(),
+      paymentModel
+        .find({ ...mine, status: { $ne: 'expired' } })
+        .select('kind method status amount receiptNo bookingRef doctorName reference confirmedAt createdAt')
+        .lean(),
+      reviewModel.find(mine).select('-userId -__v').lean(),
+    ]);
+    const visits = appointments.map((appointment) => {
+      const visit = appointment.toJSON();
+      return {
+        bookingRef: visit.bookingRef,
+        patient: visit.userData?.name,
+        doctor: visit.docData?.name,
+        speciality: visit.docData?.speciality,
+        date: visit.slotDate,
+        time: visit.slotTime,
+        status: visit.noShow ? 'missed' : visit.cancelled ? 'cancelled' : visit.isCompleted ? 'completed' : 'upcoming',
+        type: visit.consultationType,
+        reason: visit.reason,
+        prescription: visit.prescription,
+        charges: visit.charges,
+        billing: visit.billing,
+        messages: visit.followUpMessages,
+      };
+    });
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Content-Disposition', 'attachment; filename="prescripto-my-data.json"');
+    res
+      .type('application/json')
+      .send(JSON.stringify({ exportedAt: new Date(), profile, family, visits, records, labResults, vitals, medications, payments, reviews }, null, 2));
+  } catch (error) {
+    sendServerError(res, error);
+  }
+};
+
+export { exportMyData, forgotPassword, resetPassword, logoutAllDevices };

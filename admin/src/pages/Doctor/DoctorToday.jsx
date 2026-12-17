@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
+import LabOrderDialog from '../../components/doctor/LabOrderDialog';
 import PatientFile from '../../components/doctor/PatientFile';
 import PrescriptionDialog from '../../components/doctor/PrescriptionDialog';
 import { PageHeader, Pill, primaryButton, quietButton } from '../../components/finance/ui';
@@ -14,6 +15,7 @@ const DoctorToday = () => {
   const [failed, setFailed] = useState('');
   const [busy, setBusy] = useState(false);
   const [fileId, setFileId] = useState('');
+  const [ordering, setOrdering] = useState(null);
   const [finishing, setFinishing] = useState(null);
 
   const load = useCallback(
@@ -78,6 +80,7 @@ const DoctorToday = () => {
             </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" className={quietButton} onClick={() => setFileId(visit._id)}>Patient file</button>
+              <button type="button" className={quietButton} onClick={() => setOrdering(visit)}>Order tests</button>
               <button type="button" className={primaryButton} onClick={() => setFinishing(visit)}>Prescribe and finish</button>
             </div>
           </div>
@@ -120,6 +123,7 @@ const DoctorToday = () => {
       </section>
 
       {fileId && <PatientFile appointmentId={fileId} onClose={() => setFileId('')} />}
+      {ordering && <LabOrderDialog appointment={ordering} onClose={() => setOrdering(null)} />}
       {finishing && (
         <PrescriptionDialog
           appointment={finishing}

@@ -22,6 +22,7 @@ const BookingDialog = ({ api, doctors, onClose, onBooked }) => {
   const [phone, setPhone] = useState('');
   const [reason, setReason] = useState('');
   const [account, setAccount] = useState(null);
+  const [memberId, setMemberId] = useState('');
   const [matches, setMatches] = useState([]);
   const [busy, setBusy] = useState(false);
 
@@ -76,7 +77,7 @@ const BookingDialog = ({ api, doctors, onClose, onBooked }) => {
         source,
         reason,
         checkIn: source === 'walk_in' && date === today,
-        ...(account ? { patientId: account._id } : { name, phone }),
+        ...(account ? { patientId: account._id, memberId } : { name, phone }),
       });
       toast.success(data.message);
       onBooked();
@@ -105,12 +106,18 @@ const BookingDialog = ({ api, doctors, onClose, onBooked }) => {
         </div>
 
         {account ? (
-          <div className="flex items-center justify-between gap-3 rounded-lg border bg-gray-50 px-4 py-3 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-gray-50 px-4 py-3 text-sm">
             <div>
               <p className="font-medium text-gray-900">{account.name}</p>
               <p className="text-gray-500">{account.phone || account.email} · has an account</p>
             </div>
-            <button type="button" className={quietButton} onClick={() => setAccount(null)}>Change</button>
+            {account.family?.length > 0 && (
+              <select aria-label="Who is the visit for?" className={`${inputClass} !w-auto`} value={memberId} onChange={(event) => setMemberId(event.target.value)}>
+                <option value="">For {account.name}</option>
+                {account.family.map((member) => <option key={member._id} value={member._id}>For {member.name} ({member.relation})</option>)}
+              </select>
+            )}
+            <button type="button" className={quietButton} onClick={() => { setAccount(null); setMemberId(''); }}>Change</button>
           </div>
         ) : (
           <div>
@@ -230,7 +237,10 @@ const FrontDesk = () => {
   return (
     <main className="m-5 w-full max-w-6xl">
       <PageHeader title="Front Desk" subtitle="Today's patients: book, check in and call the next one.">
-        <button type="button" className={primaryButton} onClick={() => setBooking(true)} disabled={!doctors.some((doctor) => doctor.available)}>New visit</button>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/waiting-room" className={quietButton}>Waiting-room screen</Link>
+          <button type="button" className={primaryButton} onClick={() => setBooking(true)} disabled={!doctors.some((doctor) => doctor.available)}>New visit</button>
+        </div>
       </PageHeader>
 
       <dl className="mb-5 grid grid-cols-2 gap-4 sm:grid-cols-4">

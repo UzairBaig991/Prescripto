@@ -27,12 +27,14 @@ import {
   addUserFollowUpMessage,
 } from '../controllers/userController.js';
 import { joinWaitlist, getMyWaitlist, leaveWaitlist } from '../controllers/careController.js';
-import { forgotPassword, resetPassword, logoutAllDevices } from '../controllers/accountController.js';
+import { exportMyData, forgotPassword, resetPassword, logoutAllDevices } from '../controllers/accountController.js';
 import authUser from '../middlewares/userAuth.js';
 import upload from '../middlewares/multer.js';
 import uploadRecord from '../middlewares/medicalRecordUpload.js';
 import verifyFile from '../middlewares/verifyFile.js';
 import { addMyRecord, deleteMyRecord, listMyRecords, openMyRecord } from '../controllers/recordsController.js';
+import { addFamilyMember, listFamily, removeFamilyMember, updateFamilyMember } from '../controllers/familyController.js';
+import { listMyLab } from '../controllers/labController.js';
 import createRateLimiter from '../middlewares/rateLimit.js';
 
 const userRouter = express.Router();
@@ -48,6 +50,12 @@ userRouter.post('/contact', contactLimiter, submitContactMessage);
 userRouter.post('/forgot-password', resetLimiter, forgotPassword);
 userRouter.post('/reset-password', resetLimiter, resetPassword);
 userRouter.post('/logout-all', authUser, logoutAllDevices);
+userRouter.get('/export', authUser, exportMyData);
+userRouter.get('/family', authUser, listFamily);
+userRouter.post('/family', authUser, addFamilyMember);
+userRouter.patch('/family/:id', authUser, updateFamilyMember);
+userRouter.delete('/family/:id', authUser, removeFamilyMember);
+userRouter.get('/lab-orders', authUser, listMyLab);
 userRouter.get('/get-profile', authUser, getProfile);
 userRouter.post('/update-profile', authUser, upload.single('image'), verifyFile, updateProfile);
 userRouter.post('/change-password', authUser, changeUserPassword);

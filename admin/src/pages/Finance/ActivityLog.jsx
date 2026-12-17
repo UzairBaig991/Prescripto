@@ -9,9 +9,12 @@ const AREAS = [
   ['payment', 'Payments and refunds'],
   ['discount', 'Discounts'],
   ['drawer', 'Cash drawers'],
+  ['charge', 'Extras on bills'],
   ['visit', 'Front desk'],
+  ['lab', 'Lab'],
   ['staff', 'Staff accounts'],
-  ['settings', 'Payment methods'],
+  ['security', 'Sign-in security'],
+  ['settings', 'Prices and payment methods'],
 ];
 
 const ActivityLog = () => {

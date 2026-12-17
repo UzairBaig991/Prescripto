@@ -1,7 +1,9 @@
 import express from 'express';
 import authStaff from '../middlewares/authStaff.js';
+import { createService, listServices, updateService } from '../controllers/serviceController.js';
 import {
   addCashMovement,
+  addVisitCharge,
   approvePayment,
   closeShift,
   collectPayment,
@@ -10,6 +12,8 @@ import {
   getDeskVisits,
   getPaymentProof,
   getPaymentSettings,
+  getPerformance,
+  removeVisitCharge,
   getReport,
   getSession,
   getVisitBilling,
@@ -36,6 +40,8 @@ financeRouter.get('/session', desk, getSession);
 financeRouter.get('/visits', desk, getDeskVisits);
 financeRouter.get('/visits/:id', desk, getVisitBilling);
 financeRouter.post('/visits/:id/collect', desk, collectPayment);
+financeRouter.post('/visits/:id/charges', desk, addVisitCharge);
+financeRouter.delete('/visits/:id/charges/:chargeId', desk, removeVisitCharge);
 financeRouter.post('/visits/:id/discount', finance, setDiscount);
 financeRouter.post('/visits/:id/refund', finance, refundPayment);
 
@@ -54,6 +60,12 @@ financeRouter.post('/payments/:id/reject', finance, rejectPayment);
 financeRouter.post('/payments/:id/void', finance, voidRecordedPayment);
 financeRouter.post('/payments/:id/retry-refund', finance, retryCardRefund);
 financeRouter.get('/report', finance, getReport);
+financeRouter.get('/performance', finance, getPerformance);
+
+// Price list
+financeRouter.get('/services', desk, listServices);
+financeRouter.post('/services', finance, createService);
+financeRouter.patch('/services/:id', finance, updateService);
 
 // Owner
 financeRouter.get('/settings', owner, getPaymentSettings);

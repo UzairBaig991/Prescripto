@@ -7,13 +7,15 @@ import { isAdminToken, verifyRoleToken } from '../utils/tokens.js';
  * - reception: book visits, check patients in and run the waiting line
  * - desk: take payments and run their own cash drawer
  * - finance: approve transfers, refund, discount, void and see clinic-wide reports
+ * - lab: take samples and enter test results
  * - owner: payment accounts, staff accounts and the activity log
  */
 export const ROLE_PERMISSIONS = {
-  admin: ['reception', 'desk', 'finance', 'owner'],
+  admin: ['reception', 'desk', 'finance', 'lab', 'owner'],
   manager: ['reception', 'desk', 'finance'],
   receptionist: ['reception', 'desk'],
   cashier: ['desk'],
+  lab: ['lab'],
 };
 
 export const can = (actor, permission) =>
@@ -32,14 +34,14 @@ export const resolveActor = async (token, { loadStaff = findStaff } = {}) => {
   return { id: String(decoded.id), name: staff.name, role: staff.role };
 };
 
-/** Allow signed-in staff (or the admin) who hold the given permission. */
+/** Allow signed-in staff (or the admin) with the given permission, or any of them when none is named. */
 const authStaff = (permission) => async (req, res, next) => {
   try {
     const actor = req.headers.atoken ? await resolveActor(req.headers.atoken) : null;
     if (!actor) {
       return res.status(401).json({ success: false, message: 'Your session has ended. Please sign in again.' });
     }
-    if (!can(actor, permission)) {
+    if (permission && !can(actor, permission)) {
       return res.status(403).json({ success: false, message: 'Your account does not have access to this' });
     }
     req.actor = actor;

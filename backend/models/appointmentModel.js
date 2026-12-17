@@ -5,6 +5,8 @@ import { billingSummary } from "../utils/billing.js";
 const appointmentSchema = new mongoose.Schema({
   bookingRef: { type: String, default: "", index: true },
   userId: { type: String, required: true, index: true },
+  // Set when the visit is for a family member rather than the account holder.
+  memberId: { type: String, default: "" },
   docId: { type: String, required: true, index: true },
   slotDate: { type: String, required: true },
   slotTime: { type: String, required: true },
@@ -16,6 +18,16 @@ const appointmentSchema = new mongoose.Schema({
   // True once the bill is settled. The totals below are only changed through
   // utils/paymentService.js, alongside a row in the payment ledger.
   payment: { type: Boolean, default: false },
+  // Services and lab tests added to the bill. `amount` is the fee plus all of these.
+  charges: [
+    {
+      kind: { type: String, enum: ["service", "lab"], required: true },
+      label: { type: String, required: true },
+      amount: { type: Number, required: true },
+      addedByName: { type: String, default: "" },
+      addedAt: { type: Date, default: Date.now },
+    },
+  ],
   amountPaid: { type: Number, default: 0 },
   amountRefunded: { type: Number, default: 0 },
   discountAmount: { type: Number, default: 0 },
@@ -31,6 +43,7 @@ const appointmentSchema = new mongoose.Schema({
   tokenNo: { type: Number, default: null },
   checkedInAt: { type: Date, default: null },
   calledAt: { type: Date, default: null },
+  completedAt: { type: Date, default: null },
   consultationType: { type: String, enum: ["in-person", "video"], default: "in-person" },
   meetingLink: { type: String, default: "" },
   // Set when the automatic 24-hour reminder is claimed/sent (reset on reschedule).
@@ -76,6 +89,7 @@ const appointmentSchema = new mongoose.Schema({
     followUpDate: { type: String, default: "" },
     issuedAt: { type: Date, default: null },
   },
+  followUpRemindedAt: { type: Date, default: null },
 });
 
 appointmentSchema.index({ date: -1 });

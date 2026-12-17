@@ -11,6 +11,10 @@ const linkClass = ({ isActive }) =>
 
 const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' };
 const icons = {
+  lab: <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9" />,
+  speed: <path d="M4 18a9 9 0 1 1 16 0M12 14l4-5" />,
+  tag: <path d="M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01" />,
+  lock: <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" />,
   queue: <path d="M4 20V9l8-5 8 5v11M9 20v-6h6v6M4 20h16" />,
   cash: <path d="M3 7h18v10H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 10v4M18 10v4" />,
   receipt: <path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" />,
@@ -36,7 +40,7 @@ const Heading = ({ children }) => (
 );
 
 const Sidebar = () => {
-  const { aToken, isOwner, canManageMoney, canReceive } = useContext(AdminContext);
+  const { aToken, isOwner, canManageMoney, canReceive, canRunLab, canUseDesk } = useContext(AdminContext);
   const { dToken } = useContext(DoctorContext);
 
   return (
@@ -57,9 +61,16 @@ const Sidebar = () => {
             </>
           )}
           {!isOwner && canReceive && <Item to="/front-desk" label="Front Desk" icon="queue" />}
-          <Heading>Billing</Heading>
-          <Item to="/cash-desk" label="Cash Desk" icon="cash" />
-          <Item to="/payments" label="Payments" icon="receipt" />
+          {canRunLab && <Item to="/lab" label="Lab" icon="lab" />}
+          {canManageMoney && <Item to="/performance" label="Performance" icon="speed" />}
+          {canUseDesk && (
+            <>
+              <Heading>Billing</Heading>
+              <Item to="/cash-desk" label="Cash Desk" icon="cash" />
+              <Item to="/payments" label="Payments" icon="receipt" />
+            </>
+          )}
+          {canManageMoney && <Item to="/price-list" label="Price List" icon="tag" />}
           {canManageMoney && <Item to="/income" label="Income Report" icon="chart" />}
           {isOwner && (
             <>
@@ -68,6 +79,7 @@ const Sidebar = () => {
               <Item to="/activity" label="Activity Log" icon="log" />
             </>
           )}
+          <Item to="/security" label="Sign-in Security" icon="lock" />
         </ul>
       )}
 
@@ -75,6 +87,7 @@ const Sidebar = () => {
         <ul className="mt-5 text-[#515151]">
           <Item to="/doctor-dashboard" label="Dashboard" image={assets.home_icon} />
           <Item to="/today" label="Today" icon="queue" />
+          <Item to="/lab-results" label="Lab Results" icon="lab" />
           <Item to="/doctor-appointments" label="My Appointments" image={assets.appointment_icon} />
           <Item to="/doctor-earnings" label="My Earnings" icon="cash" />
           <Item to="/doctor-profile" label="My Profile" image={assets.people_icon} />

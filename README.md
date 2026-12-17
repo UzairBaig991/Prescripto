@@ -12,15 +12,29 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 - **Medical records** (`/records`): patients upload lab reports and scans (PDF or photo, up to 10 MB)
 - **Doctor leave**: set by the doctor or the admin. Those days can't be booked, and visits already booked on them are counted so staff can move them
 - **Missed visits** have their own status, separate from cancelled
+- **Family members** (`/family`): one account books for children or parents, and each person keeps their own details and history
+- **Waiting-room screen** (`/waiting-room`): token numbers for a TV, with optional voice. It never shows patient names
+- **Follow-up reminders**: patients are told 3 days before the follow-up date on their prescription
+- **Clinic Performance** (`/performance`): waiting times, missed visits, busy hours and results by doctor
+
+### Lab
+- Doctors order tests from **Today**; the lab (`/lab`) records the sample, then enters a result or attaches a report
+- The price joins the patient's bill when the sample is taken
+- Patients see results under **Medical records**, and the doctor marks each one as reviewed in **Lab Results** (`/lab-results`)
+
+### Security & Privacy
+- **Two-step sign-in** for the admin, staff and doctors, using an authenticator app and 8 one-time recovery codes
+- **Download my data**: patients can save their profile, family, visits, prescriptions, lab results and payments as one file from **My Profile**
 
 ### Payments & Billing
 - **Cash Desk** (`/cash-desk`): find a visit, take cash, card-machine, Easypaisa, JazzCash, bank or insurance payments, see the change to give, accept part payments and print a numbered receipt
+- **Itemised bills** and a **Price List** (`/price-list`): add services such as a dressing or an injection to a visit
 - **Cash drawer shifts**: each person opens a drawer with a float, records cash in/out, and closes it with a count. The difference is saved
 - **Pay from home**: patients pay by card (Stripe Checkout) or report an Easypaisa / JazzCash / bank transfer with an optional screenshot, which staff approve or reject
 - **Billing page** (`/billing`): what the patient owes, payment history and printable receipts
 - **Refunds, discounts and voids**: each needs a reason. Card refunds go back through Stripe, and paid visits that are cancelled appear under **Refunds due**
 - **Income Report** (`/income`): collected, refunded and net money by day, method and doctor, money still owed, drawer history and CSV export
-- **Staff accounts**: *Cashier* (collect and run a drawer), *Receptionist* (also book and check in) and *Manager* (also approve, refund, discount, report). None of them can open medical files
+- **Staff accounts**: *Cashier* (collect and run a drawer), *Receptionist* (also book and check in), *Manager* (also approve, refund, discount, report) and *Lab technician* (lab orders and results only). Only the lab technician and the admin can open lab reports; no staff account can open the rest of a patient's file
 - **Activity Log**: who took, refunded, voided or changed what
 - **Doctor earnings** (`/doctor-earnings`) by month
 
@@ -130,6 +144,21 @@ GitHub Actions (`.github/workflows/ci.yml`) runs every test, lint and build on e
 Stripe accounts are not available to businesses in every country (Pakistan is not on its list), so check this before relying on online cards. Everything else works without Stripe.
 
 Payment screenshots and patients' medical records are stored in `backend/private/`, which is never served publicly. Include it in your backups, and use a host with a permanent disk: on a host that wipes its disk on each deploy these files are lost.
+
+## Set Up the Lab and Two-Step Sign-In
+
+1. Open **Price List** and add your lab tests and services. Doctors can only order tests that are on the list.
+2. Create a **Lab technician** sign-in under **Staff Accounts**.
+3. Turn on two-step sign-in under **Sign-in Security** (doctors: **My Profile**), and keep the recovery codes somewhere safe.
+
+If staff or a doctor lose their phone and codes, the admin can reset them in **Staff Accounts** or **Doctors List**. If the admin is locked out, run this on the server:
+
+```powershell
+cd backend
+npm run reset-two-factor
+```
+
+Changing `JWT_SECRET` makes saved authenticator setups unreadable, so everyone who uses two-step sign-in must be reset and set it up again.
 
 ## Configure & Run the API
 

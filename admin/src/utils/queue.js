@@ -49,3 +49,17 @@ export const appointmentStatus = (appointment) => {
   if (appointment.cancelled) return 'Cancelled';
   return appointment.isCompleted ? 'Completed' : 'Upcoming';
 };
+
+/** For the waiting-room screen: per doctor, the tokens inside and the next few in line. */
+export const waitingBoard = (visits, shown = 5) => {
+  const doctors = new Map();
+  for (const visit of visits) {
+    if (!visit.tokenNo || visit.isCompleted || visit.cancelled || !visit.queueStatus) continue;
+    const row = doctors.get(visit.docId) || { docId: visit.docId, doctorName: visit.doctorName, serving: [], next: [] };
+    (visit.queueStatus === 'with_doctor' ? row.serving : row.next).push(visit.tokenNo);
+    doctors.set(visit.docId, row);
+  }
+  return [...doctors.values()]
+    .map((row) => ({ ...row, serving: row.serving.sort((a, b) => a - b), next: row.next.sort((a, b) => a - b).slice(0, shown) }))
+    .sort((a, b) => a.doctorName.localeCompare(b.doctorName));
+};

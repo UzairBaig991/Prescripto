@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { toast } from 'react-toastify';
-import { Modal } from '../finance/ui';
+import { Modal, Pill } from '../finance/ui';
+import openFile from '../../utils/openFile';
+import { LAB_STATUS } from '../../utils/lab';
 import { useDoctorApi } from '../../utils/useFinanceApi';
 import { formatMoment, formatVisitDate } from '../../utils/finance';
 
@@ -45,23 +46,11 @@ const PatientFile = ({ appointmentId, onClose }) => {
     };
   }, [api, appointmentId]);
 
-  const openRecord = async (record) => {
-    // Opened before the download starts, or the browser treats it as a pop-up.
-    const tab = window.open('', '_blank');
-    try {
-      const url = URL.createObjectURL(await api.blob(`/appointments/${appointmentId}/records/${record._id}/file`));
-      if (tab) tab.location = url;
-      else window.location.assign(url);
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-    } catch {
-      tab?.close();
-      toast.error('This file could not be opened.');
-    }
-  };
+  const openRecord = (record) => openFile(() => api.blob(`/appointments/${appointmentId}/records/${record._id}/file`));
 
   const patient = file?.patient;
   const bookedForSomeoneElse =
-    patient?.accountName && patient.accountName.trim().toLowerCase() !== patient.name.trim().toLowerCase();
+    patient?.accountName && !patient.isMember && patient.accountName.trim().toLowerCase() !== patient.name.trim().toLowerCase();
 
   return (
     <Modal title={patient ? patient.name : 'Patient file'} onClose={onClose} wide>
@@ -76,6 +65,7 @@ const PatientFile = ({ appointmentId, onClose }) => {
               Booked from {patient.accountName}&apos;s account. The details below may belong to {patient.accountName}, not {patient.name}. Please confirm with the patient.
             </p>
           )}
+          {patient.isMember && <p className="text-gray-500">Family member of {patient.accountName}</p>}
           <p className={`rounded-lg px-3 py-2 font-medium ${patient.allergies ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-700'}`}>
             {patient.allergies ? `Allergies: ${patient.allergies}` : 'No allergies on file'}
           </p>
@@ -112,7 +102,21 @@ const PatientFile = ({ appointmentId, onClose }) => {
               ))}
             </ul>
           </Section>
-          <Section title="Reports and scans" empty={!file.records.length && 'The patient has not added any.'}>
+          <Section title="Lab tests" empty={!file.labOrders.length && 'None ordered.'}>
+            <ul className="divide-y rounded-lg border">
+              {file.labOrders.map((order) => (
+                <li key={order._id} className="px-3 py-2">
+                  <span className="flex items-center justify-between gap-3">
+                    <span className="font-medium text-gray-900">{order.testName}</span>
+                    {order.status === 'ready' && order.abnormal ? <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700">Abnormal</span> : <Pill status={order.status} map={LAB_STATUS} />}
+                  </span>
+                  <span className="block text-gray-500">{formatMoment(order.readyAt || order.createdAt)} · {order.doctorName}</span>
+                  {order.resultText && <span className="mt-1 block whitespace-pre-line">{order.resultText}</span>}
+                </li>
+              ))}
+            </ul>
+          </Section>
+          <Section title="Reports and scans" empty={!file.records.length && 'None yet.'}>
             <ul className="divide-y rounded-lg border">
               {file.records.map((record) => (
                 <li key={record._id} className="flex items-center justify-between gap-3 px-3 py-2">

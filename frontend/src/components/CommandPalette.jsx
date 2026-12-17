@@ -9,6 +9,7 @@ const staticPages = [
   { label: 'Find Doctors', hint: 'Browse, filter & compare specialists', path: '/doctors' },
   { label: 'My Appointments', hint: 'Manage bookings, calendar & prescriptions', path: '/my-appointment' },
   { label: 'Medical Records', hint: 'Keep lab reports and scans for your doctor', path: '/records' },
+  { label: 'Family', hint: 'Book for your children or parents', path: '/family' },
   { label: 'Billing & Receipts', hint: 'Pay for visits and print receipts', path: '/billing' },
   { label: 'Health Tools & Vitals', hint: 'BMI, Hydration & Vitals Trend Chart', path: '/health-tools' },
   { label: 'Saved Doctors', hint: 'Your bookmarked specialists', path: '/saved-doctors' },

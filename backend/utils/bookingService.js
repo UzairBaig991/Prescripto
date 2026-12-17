@@ -9,10 +9,11 @@ const SAME_TIME_MESSAGE = 'You already have an appointment at this date and time
 export const HELD_MESSAGE =
   'Another patient is currently completing a booking for this slot. Please choose another time.';
 
-/** A patient can't be in two consultations at once. */
-export const assertNoVisitAtSameTime = async (userId, slotDate, slotTime, { excludeId = null, message = SAME_TIME_MESSAGE } = {}) => {
+/** One person can't be in two consultations at once, though two members of a family can. */
+export const assertNoVisitAtSameTime = async (userId, slotDate, slotTime, { excludeId = null, memberId = '', message = SAME_TIME_MESSAGE } = {}) => {
   const clash = await appointmentModel.exists({
     userId: String(userId),
+    memberId: memberId ? String(memberId) : { $in: ['', null] },
     slotDate,
     slotTime,
     cancelled: false,
@@ -65,7 +66,7 @@ export const createVisit = async ({ docId, slotDate, slotTime, userId, patient, 
     throw new RequestError('Please select a valid appointment slot', 400);
   }
   if (isSlotLockedByOther(docId, slotDate, slotTime, userId)) throw new RequestError(HELD_MESSAGE, 409);
-  await assertNoVisitAtSameTime(userId, slotDate, slotTime, { message: clashMessage });
+  await assertNoVisitAtSameTime(userId, slotDate, slotTime, { memberId: visit.memberId, message: clashMessage });
 
   const slotField = `slots_booked.${slotDate}`;
   const claimed = await doctorModel

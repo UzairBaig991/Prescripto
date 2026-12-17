@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appointmentStatus, countStates, minutesSince, sortQueue, visitState } from '../queue.js';
+import { appointmentStatus, countStates, minutesSince, sortQueue, visitState, waitingBoard } from '../queue.js';
 
 const now = new Date(2026, 2, 9, 10, 0);
 const visit = (slotTime, fields = {}) => ({ slotDate: '2026-03-09', slotTime, queueStatus: '', ...fields });
@@ -30,4 +30,13 @@ test('missed is reported before cancelled', () => {
   assert.equal(appointmentStatus({ cancelled: true, noShow: true }), 'Missed');
   assert.equal(appointmentStatus({ cancelled: true }), 'Cancelled');
   assert.equal(minutesSince(new Date(2026, 2, 9, 9, 48), now), 12);
+});
+
+test('the waiting-room screen shows tokens by doctor and nobody who is done', () => {
+  const row = (docId, tokenNo, queueStatus, fields = {}) => ({ docId, doctorName: docId, tokenNo, queueStatus, patientName: 'Private', ...fields });
+  const board = waitingBoard([row('B', 2, 'waiting'), row('A', 10, 'waiting'), row('A', 9, 'waiting'), row('A', 3, 'with_doctor'), row('A', 1, 'with_doctor', { isCompleted: true }), row('C', null, '')]);
+  assert.deepEqual(board, [
+    { docId: 'A', doctorName: 'A', serving: [3], next: [9, 10] },
+    { docId: 'B', doctorName: 'B', serving: [], next: [2] },
+  ]);
 });

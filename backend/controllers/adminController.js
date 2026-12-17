@@ -10,7 +10,8 @@ import { escapeRegex, readPaging, searchAppointments } from '../utils/appointmen
 import { nextToken } from '../utils/queueService.js';
 import { countVisitsDuringLeave } from './doctorController.js';
 import { expireOpenCheckout } from '../utils/paymentService.js';
-import { signInStaff } from './staffController.js';
+import { passSecondStep } from '../utils/twoFactor.js';
+import { signInStaff, staffSignedIn } from './staffController.js';
 import waitlistModel from '../models/waitlistModel.js';
 import fs from 'fs';
 import path from 'path';
@@ -145,13 +146,16 @@ const loginAdmin = async (req, res) => {
     const passwordMatches = Boolean(process.env.ADMIN_PASSWORD) && safeEqual(password, process.env.ADMIN_PASSWORD);
 
     if (emailMatches && passwordMatches) {
+      if (!(await passSecondStep(req, res, 'admin'))) return undefined;
       const token = signAdminToken(configuredAdminEmail);
       return res.json({ success: true, token, role: 'admin', name: 'Administrator' });
     }
     // Cashiers and managers use the same form with their own account.
     const staff = emailMatches ? null : await signInStaff(normalizedInputEmail, password);
     if (staff) {
-      res.json({ success: true, ...staff });
+      if (!(await passSecondStep(req, res, `staff:${staff.id}`))) return undefined;
+      await staffSignedIn(staff.id);
+      res.json({ success: true, token: staff.token, role: staff.role, name: staff.name });
     } else {
       res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
@@ -457,7 +461,7 @@ const markAppointmentCompleted = async (req, res) => {
     // One step, so a visit cancelled at this very moment can't end up completed too.
     const appointment = await appointmentModel.findOneAndUpdate(
       { _id: req.params.id, cancelled: false, isCompleted: false },
-      { isCompleted: true },
+      { isCompleted: true, completedAt: new Date() },
       { returnDocument: 'after' }
     );
     if (!appointment) {

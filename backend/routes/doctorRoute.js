@@ -23,11 +23,13 @@ import {
 } from '../controllers/doctorController.js';
 import { getWaitlistDemand } from '../controllers/careController.js';
 import { getPatientFile, openPatientRecord } from '../controllers/recordsController.js';
+import { cancelDoctorLab, listDoctorLab, openDoctorLabFile, orderLabTests, reviewLabResult } from '../controllers/labController.js';
+import { listLabTests } from '../controllers/serviceController.js';
 import authDoctor from '../middlewares/authDoctor.js';
 import authUser from '../middlewares/userAuth.js';
 import createRateLimiter from '../middlewares/rateLimit.js';
 
-const loginLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10, message: 'Too many sign-in attempts. Please wait 15 minutes and try again.' });
+const loginLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 20, message: 'Too many sign-in attempts. Please wait 15 minutes and try again.' });
 
 const doctorRouter = express.Router();
 
@@ -50,6 +52,12 @@ doctorRouter.get('/queue', authDoctor, getDoctorQueue);
 doctorRouter.post('/appointments/:id/call', authDoctor, callPatient);
 doctorRouter.get('/appointments/:id/patient', authDoctor, getPatientFile);
 doctorRouter.get('/appointments/:id/records/:recordId/file', authDoctor, openPatientRecord);
+doctorRouter.get('/lab-tests', authDoctor, listLabTests);
+doctorRouter.post('/appointments/:id/lab-orders', authDoctor, orderLabTests);
+doctorRouter.get('/lab-orders', authDoctor, listDoctorLab);
+doctorRouter.post('/lab-orders/:id/review', authDoctor, reviewLabResult);
+doctorRouter.post('/lab-orders/:id/cancel', authDoctor, cancelDoctorLab);
+doctorRouter.get('/lab-orders/:id/file', authDoctor, openDoctorLabFile);
 doctorRouter.patch('/appointments/:id/complete', authDoctor, completeDoctorAppointment);
 doctorRouter.patch('/appointments/:id/cancel', authDoctor, cancelDoctorAppointment);
 doctorRouter.post('/appointments/:id/remind-email', authDoctor, sendDoctorAppointmentReminder);

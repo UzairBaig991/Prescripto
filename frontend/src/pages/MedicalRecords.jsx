@@ -3,6 +3,9 @@ import axios from 'axios';
 import { Navigate, useLocation } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { AppContext } from '../Context/AppContext';
+import LabTests from '../components/LabTests';
+import openFile from '../utils/openFile';
+import useFamily from '../utils/useFamily';
 import { formatDateKey } from '../utils/slots';
 
 const CATEGORIES = {
@@ -14,7 +17,7 @@ const CATEGORIES = {
   other: 'Other',
 };
 const MAX_BYTES = 10 * 1024 * 1024;
-const BLANK = { title: '', category: 'lab_report', recordDate: '' };
+const BLANK = { title: '', category: 'lab_report', recordDate: '', memberId: '' };
 const inputClass = 'mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm';
 
 const formatSize = (bytes) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
@@ -25,6 +28,8 @@ const MedicalRecords = () => {
   const { backendUrl, token } = useContext(AppContext);
   const location = useLocation();
   const [records, setRecords] = useState(null);
+  const { family } = useFamily();
+  const [labOrders, setLabOrders] = useState([]);
   const [failed, setFailed] = useState('');
   const [form, setForm] = useState(BLANK);
   const [file, setFile] = useState(null);
@@ -39,13 +44,17 @@ const MedicalRecords = () => {
   );
 
   const load = useCallback(() => {
+    axios
+      .get(`${backendUrl}/api/user/lab-orders`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(({ data }) => setLabOrders(data.orders))
+      .catch(() => {});
     request('get')
       .then(({ data }) => {
         setRecords(data.records);
         setFailed('');
       })
       .catch((error) => setFailed(error.response?.data?.message || 'Your records could not be loaded.'));
-  }, [request]);
+  }, [backendUrl, request, token]);
 
   useEffect(() => {
     if (token) load();
@@ -87,20 +96,10 @@ const MedicalRecords = () => {
     }
   };
 
-  const open = async (record) => {
-    // Opened before the download starts, or the browser treats it as a pop-up.
-    const tab = window.open('', '_blank');
-    try {
-      const { data } = await request('get', `/${record._id}/file`, { responseType: 'blob' });
-      const url = URL.createObjectURL(data);
-      if (tab) tab.location = url;
-      else window.location.assign(url);
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-    } catch {
-      tab?.close();
-      toast.error('This file could not be opened.');
-    }
-  };
+  const open = (id) => openFile(() => request('get', `/${id}/file`, { responseType: 'blob' }).then(({ data }) => data));
+  // Someone removed from the family list keeps their records.
+  const nameOf = (id) =>
+    family?.find((member) => member._id === id)?.name || labOrders.find((order) => order.memberId === id)?.patientName || 'Family member';
 
   const remove = async (id) => {
     try {
@@ -144,6 +143,15 @@ const MedicalRecords = () => {
               <input type="date" max={formatDateKey(new Date())} value={form.recordDate} onChange={(event) => setForm({ ...form, recordDate: event.target.value })} className={inputClass} />
             </label>
           </div>
+          {family?.length > 0 && (
+            <label className="block">
+              Whose record is it?
+              <select value={form.memberId} onChange={(event) => setForm({ ...form, memberId: event.target.value })} className={inputClass}>
+                <option value="">Mine</option>
+                {family.map((member) => <option key={member._id} value={member._id}>{member.name}</option>)}
+              </select>
+            </label>
+          )}
           <button disabled={saving} className="w-full rounded-full bg-primary px-5 py-2.5 font-medium text-white disabled:opacity-60">
             {saving ? 'Saving…' : 'Save record'}
           </button>
@@ -164,7 +172,7 @@ const MedicalRecords = () => {
                 <div className="min-w-0">
                   <p className="break-words font-medium text-gray-900">{record.title}</p>
                   <p className="text-sm text-gray-500">
-                    {CATEGORIES[record.category]} · {formatDay(record.recordDate || record.createdAt)} · {formatSize(record.size)}
+                    {record.memberId && `${nameOf(record.memberId)} · `}{CATEGORIES[record.category]} · {formatDay(record.recordDate || record.createdAt)} · {formatSize(record.size)}
                   </p>
                 </div>
                 <div className="flex items-center gap-4 text-sm font-medium">
@@ -175,8 +183,8 @@ const MedicalRecords = () => {
                     </>
                   ) : (
                     <>
-                      <button type="button" onClick={() => open(record)} className="text-primary hover:underline">Open</button>
-                      <button type="button" onClick={() => setConfirmId(record._id)} aria-label={`Delete ${record.title}`} className="text-gray-500 hover:text-red-600">Delete</button>
+                      <button type="button" onClick={() => open(record._id)} className="text-primary hover:underline">Open</button>
+                      {record.fromClinic ? <span className="font-normal text-gray-500">From the clinic</span> : <button type="button" onClick={() => setConfirmId(record._id)} aria-label={`Delete ${record.title}`} className="text-gray-500 hover:text-red-600">Delete</button>}
                     </>
                   )}
                 </div>
@@ -185,6 +193,7 @@ const MedicalRecords = () => {
           </ul>
         )}
       </div>
+      {labOrders.length > 0 && <LabTests orders={labOrders} onOpen={open} />}
     </section>
   );
 };

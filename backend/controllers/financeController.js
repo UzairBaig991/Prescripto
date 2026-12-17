@@ -4,6 +4,9 @@ import appointmentModel from '../models/appointmentModel.js';
 import paymentModel, { PAYMENT_METHODS } from '../models/paymentModel.js';
 import cashShiftModel from '../models/cashShiftModel.js';
 import paymentSettingsModel from '../models/paymentSettingsModel.js';
+import serviceModel from '../models/serviceModel.js';
+import { addCharge, removeCharge } from '../utils/chargeService.js';
+import { summarizePerformance } from '../utils/performance.js';
 import auditLogModel from '../models/auditLogModel.js';
 import { route, sendServerError } from '../utils/httpErrors.js';
 import { logAudit } from '../utils/auditLog.js';
@@ -66,10 +69,11 @@ const deskVisit = (appointment) => ({
   discountReason: appointment.discountReason || '',
   paymentPreference: appointment.preVisitIntake?.preferredPaymentMethod || 'clinic_pay',
   insuranceProvider: appointment.preVisitIntake?.insuranceProvider || '',
+  charges: (appointment.charges || []).map(({ _id, kind, label, amount }) => ({ _id, kind, label, amount })),
   billing: billingSummary(appointment),
 });
 const DESK_FIELDS =
-  'bookingRef userData.name userData.phone docData.name docData.speciality slotDate slotTime amount amountPaid amountRefunded discountAmount discountReason payment cancelled noShow isCompleted preVisitIntake';
+  'bookingRef userData.name userData.phone docData.name docData.speciality slotDate slotTime amount charges amountPaid amountRefunded discountAmount discountReason payment cancelled noShow isCompleted preVisitIntake';
 
 export const getSession = route(async (req, res) => {
   res.json({ success: true, actor: req.actor, permissions: ROLE_PERMISSIONS[req.actor.role] });
@@ -230,6 +234,27 @@ export const refundPayment = route(async (req, res) => {
     payment,
     visit: deskVisit(appointment),
   });
+});
+
+export const addVisitCharge = route(async (req, res) => {
+  const service = await serviceModel.findOne({ _id: requireId(req.body?.serviceId), kind: 'service', active: true });
+  if (!service) throw new PaymentError('This service is no longer on the price list', 404);
+  const appointment = await addCharge({
+    appointmentId: req.params.id,
+    kind: 'service',
+    label: service.name,
+    amount: service.price,
+    actor: req.actor,
+    key: requestIdFrom(req.body),
+  });
+  await logAudit(req.actor, 'charge.added', `Added ${service.name} (${formatRs(service.price)}) to ${appointment.bookingRef}`, appointment._id);
+  res.status(201).json({ success: true, message: `${service.name} added to the bill`, visit: deskVisit(appointment) });
+});
+
+export const removeVisitCharge = route(async (req, res) => {
+  const { appointment, charge } = await removeCharge({ appointmentId: req.params.id, chargeId: req.params.chargeId });
+  await logAudit(req.actor, 'charge.removed', `Removed ${charge.label} (${formatRs(charge.amount)}) from ${appointment.bookingRef}`, appointment._id);
+  res.json({ success: true, message: `${charge.label} removed`, visit: deskVisit(appointment) });
 });
 
 // ---------- Ledger ----------
@@ -505,6 +530,42 @@ export const getReport = route(async (req, res) => {
   });
 });
 
+/** Waiting times, missed visits and busy hours for visits in the chosen dates. */
+export const getPerformance = route(async (req, res) => {
+  const today = new Date();
+  const range = parseRange(req.query);
+  const from = range.from || new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29);
+  const end = range.end || new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  if (from >= end) throw new PaymentError('The start date must be before the end date', 400);
+  if ((end - from) / 86400000 > MAX_REPORT_DAYS + 1) throw new PaymentError('Please choose a range of one year or less', 400);
+  const firstDay = localDateKey(from);
+  const lastDay = localDateKey(new Date(end.getFullYear(), end.getMonth(), end.getDate() - 1));
+  const [visits, people] = await Promise.all([
+    appointmentModel
+      .find({ slotDate: { $gte: firstDay, $lte: lastDay } })
+      .select('docId docData.name slotDate slotTime source cancelled noShow isCompleted checkedInAt calledAt completedAt')
+      .lean(),
+    // A patient is new when their first visit ever falls inside the range.
+    appointmentModel.aggregate([
+      { $match: { cancelled: false, slotDate: { $lte: lastDay } } },
+      {
+        $group: {
+          _id: { user: '$userId', member: { $ifNull: ['$memberId', ''] } },
+          first: { $min: '$slotDate' },
+          last: { $max: '$slotDate' },
+        },
+      },
+      { $match: { last: { $gte: firstDay } } },
+      { $group: { _id: null, all: { $sum: 1 }, fresh: { $sum: { $cond: [{ $gte: ['$first', firstDay] }, 1, 0] } } } },
+    ]),
+  ]);
+  const { all = 0, fresh = 0 } = people[0] || {};
+  res.json({
+    success: true,
+    report: { from: firstDay, to: lastDay, ...summarizePerformance(visits), patients: { new: fresh, returning: all - fresh } },
+  });
+});
+
 // ---------- Owner only ----------
 
 const settingsView = (settings) =>
@@ -559,7 +620,7 @@ export const updatePaymentSettings = route(async (req, res) => {
 export const getAuditLog = route(async (req, res) => {
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   const pageSize = 40;
-  const filter = ['payment', 'drawer', 'discount', 'visit', 'staff', 'settings'].includes(req.query.area)
+  const filter = ['payment', 'drawer', 'discount', 'charge', 'visit', 'lab', 'staff', 'security', 'settings'].includes(req.query.area)
     ? { action: { $regex: `^${req.query.area}\\.` } }
     : {};
   const [entries, total] = await Promise.all([

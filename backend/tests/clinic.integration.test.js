@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { codeAt, stepNow } from '../utils/twoFactor.js';
 import mongoose from 'mongoose';
 
 const baseUri = process.env.TEST_MONGODB_URI;
@@ -96,7 +97,7 @@ before(async () => {
   tokens.admin = (await call('POST', '/admin/login', { body: { email: 'owner@example.com', password: 'owner-password' } })).token;
   tokens.doctor = (await call('POST', '/doctor/login', { body: { email: 'one@example.com', password: 'Doct0rPass1' } })).token;
   tokens.otherDoctor = (await call('POST', '/doctor/login', { body: { email: 'two@example.com', password: 'Doct0rPass1' } })).token;
-  for (const role of ['cashier', 'receptionist']) {
+  for (const role of ['cashier', 'receptionist', 'lab', 'manager']) {
     const account = { name: `Test ${role}`, email: `${role}@example.com`, role, password: 'Cl1nicDesk77' };
     assert.equal((await call('POST', '/finance/staff', { ...asStaff('admin'), body: account })).status, 201);
     tokens[role] = (await call('POST', '/admin/login', { body: account })).token;
@@ -152,7 +153,7 @@ test('the desk books guests and registered patients', { skip }, async () => {
   assert.equal((await post({ patientId: '507f1f77bcf86cd799439011' })).status, 404);
 
   const { patients } = await call('GET', '/frontdesk/patients?q=ayesha', asStaff('receptionist'));
-  assert.deepEqual(Object.keys(patients[0]).sort(), ['_id', 'email', 'name', 'phone']);
+  assert.deepEqual(Object.keys(patients[0]).sort(), ['_id', 'email', 'family', 'name', 'phone']);
   assert.equal((await post({ patientId: patients[0]._id, source: 'phone' })).status, 201);
   const mine = await call('GET', '/user/my-appointments', asPatient());
   assert.ok(mine.appointments.some((visit) => visit.source === 'phone'), 'the patient sees the visit in their app');
@@ -303,4 +304,173 @@ test('odd input gets a clear answer instead of a server error', { skip }, async 
   assert.equal((await call('POST', '/user/vitals', { ...asPatient(), body: { heartRate: 'abc', weightKg: 60 } })).status, 400);
   assert.match((await call('POST', '/user/vitals', { ...asPatient(), body: { heartRate: 900 } })).message, /outside the possible range/);
   assert.equal((await call('DELETE', '/admin/delete-doctor/nope', asStaff('admin'))).status, 400);
+});
+
+const addService = (kind, name, price) => call('POST', '/finance/services', { ...asStaff('manager'), body: { kind, name, price } });
+
+test('family members have their own visits, details and file', { skip }, async () => {
+  const add = (body, person) => call('POST', '/user/family', { ...asPatient(person), body });
+  const child = await add({ name: 'Zara Khan', relation: 'child', dob: '2019-04-01', allergies: 'Peanuts', bloodGroup: 'O+' });
+  assert.equal(child.status, 201, child.message);
+  const memberId = child.member._id;
+  assert.equal((await add({ name: 'X' })).status, 400);
+  assert.equal((await add({ name: 'Future Child', dob: dateIn(9) })).status, 400);
+
+  const slot = { slotDate: dateIn(6), slotTime: '13:00' };
+  const own = await book(slot);
+  assert.equal(own.status, 201, own.message);
+  // Parent and child at the same time with different doctors is possible; the child twice is not.
+  const visit = await book({ ...slot, docId: otherDocId, memberId });
+  assert.equal(visit.status, 201, visit.message);
+  assert.deepEqual([visit.appointment.userData.name, visit.appointment.userData.allergies, visit.appointment.userData.phone], ['Zara Khan', 'Peanuts', '']);
+  assert.equal((await book({ slotDate: dateIn(6), slotTime: '14:00', memberId }, stranger)).status, 404, "someone else's child");
+  assert.equal((await call('DELETE', `/user/family/${memberId}`, asPatient())).status, 409, 'an upcoming visit keeps them');
+
+  const file = await call('GET', `/doctor/appointments/${visit.appointment._id}/patient`, asDoctor('otherDoctor'));
+  assert.equal(file.status, 200, file.message);
+  assert.deepEqual([file.patient.name, file.patient.allergies, file.patient.isMember], ['Zara Khan', 'Peanuts', true]);
+  assert.equal(file.history.length, 0, "the parent's visits are not the child's");
+  assert.ok((await call('GET', `/doctor/appointments/${own.appointment._id}/patient`, asDoctor())).history.length > 0);
+
+  const { patients } = await call('GET', '/frontdesk/patients?q=ayesha', asStaff('receptionist'));
+  assert.deepEqual(patients[0].family.map((member) => member.name), ['Zara Khan']);
+  const desk = await call('POST', '/frontdesk/bookings', { ...asStaff('receptionist'), body: { docId, slotDate: dateIn(6), slotTime: '15:00', patientId: patient.id, memberId } });
+  assert.equal(desk.visit?.patientName, 'Zara Khan', desk.message);
+
+  await Promise.all([visit.appointment._id, desk.visit._id].map((id) => call('POST', '/user/cancel-appointment', { ...asPatient(), body: { appointmentId: id } })));
+  assert.equal((await call('DELETE', `/user/family/${memberId}`, asPatient())).status, 200);
+  assert.equal((await call('GET', '/user/family', asPatient())).family.length, 0);
+});
+
+test('extras join the bill once, reopen a paid visit, and cannot undo a payment', { skip }, async () => {
+  assert.equal((await call('POST', '/finance/services', { ...asStaff('cashier'), body: { kind: 'service', name: 'Free money', price: 1 } })).status, 403);
+  const service = (await addService('service', 'Dressing', 500)).service;
+  assert.equal((await addService('service', 'dressing', 900)).status, 409, 'names are unique whatever the case');
+  const id = await seedVisit({ payment: true });
+  const add = (requestId) => call('POST', `/finance/visits/${id}/charges`, { ...asStaff('cashier'), body: { serviceId: service._id, requestId } });
+  const twice = await Promise.all([add('request-one'), add('request-one'), add('request-one')]);
+  assert.ok(twice.every((r) => r.status === 201), JSON.stringify(twice));
+  let { visit } = await call('GET', `/finance/visits/${id}`, asStaff('cashier'));
+  assert.equal(visit.charges.length, 1);
+  assert.deepEqual([visit.billing.fee, visit.billing.consultation, visit.billing.paid, visit.billing.balance, visit.billing.status], [2500, 2000, 2000, 500, 'partial']);
+
+  const pay = await call('POST', `/finance/visits/${id}/collect`, { ...asStaff('cashier'), body: { method: 'card_terminal', amount: 200, reference: 'SLIP1' } });
+  assert.equal(pay.status, 201, pay.message);
+  const remove = () => call('DELETE', `/finance/visits/${id}/charges/${visit.charges[0]._id}`, asStaff('cashier'));
+  assert.equal((await remove()).status, 409, 'part of it is paid');
+  await add('request-two');
+  ({ visit } = await call('GET', `/finance/visits/${id}`, asStaff('cashier')));
+  assert.equal(visit.billing.balance, 800);
+  const removed = await remove();
+  assert.equal(removed.status, 200, removed.message);
+  assert.deepEqual([removed.visit.billing.fee, removed.visit.billing.balance], [2500, 300]);
+
+  const cancelled = await seedVisit({ cancelled: true });
+  assert.equal((await call('POST', `/finance/visits/${cancelled}/charges`, { ...asStaff('cashier'), body: { serviceId: service._id } })).status, 409);
+});
+
+test('lab tests: ordered, billed on collection, then shared with the right people only', { skip }, async () => {
+  const cbc = (await addService('lab', 'Complete blood count', 900)).service;
+  const free = (await addService('lab', 'Blood pressure check', 0)).service;
+  const id = await seedVisit();
+  const order = (testIds, who = 'doctor') => call('POST', `/doctor/appointments/${id}/lab-orders`, { ...asDoctor(who), body: { testIds, note: 'Fasting' } });
+  assert.equal((await order([cbc._id], 'otherDoctor')).status, 404);
+  assert.equal((await order([])).status, 400);
+  const race = await Promise.all([order([cbc._id, free._id]), order([cbc._id, free._id])]);
+  assert.equal(race.flatMap((r) => r.orders || []).length, 2, 'a double click orders each test once');
+
+  assert.equal((await call('GET', '/lab/orders', asStaff('receptionist'))).status, 403);
+  assert.equal((await call('GET', '/finance/visits', asStaff('lab'))).status, 403);
+  const { orders } = await call('GET', '/lab/orders', asStaff('lab'));
+  const test_ = orders.find((row) => row.testName === 'Complete blood count');
+  const send = (blob, fields = {}) => {
+    const form = new FormData();
+    Object.entries(fields).forEach(([key, value]) => form.append(key, value));
+    if (blob) form.append('file', blob, 'r.pdf');
+    return call('POST', `/lab/orders/${test_._id}/result`, { ...asStaff('lab'), form });
+  };
+  assert.equal((await send(PDF)).status, 409, 'no result before a sample');
+  const taken = await Promise.all([1, 2, 3].map(() => call('POST', `/lab/orders/${test_._id}/collect`, asStaff('lab'))));
+  assert.deepEqual(taken.map((r) => r.status).sort(), [200, 409, 409]);
+  const { visit } = await call('GET', `/finance/visits/${id}`, asStaff('cashier'));
+  assert.deepEqual([visit.billing.fee, visit.charges.length], [2900, 1]);
+  assert.equal((await call('POST', `/doctor/lab-orders/${test_._id}/cancel`, asDoctor())).status, 409);
+
+  assert.equal((await send(null)).status, 400);
+  const first = await send(PDF, { resultText: 'Hb 9.1', abnormal: 'true' });
+  assert.equal(first.status, 200, first.message);
+  const second = await send(PDF, { resultText: 'Hb 9.4', abnormal: 'true' });
+  assert.notEqual(second.order.recordId, first.order.recordId);
+  assert.equal(await db.collection('medicalrecords').countDocuments({ fromClinic: true }), 1, 'the replaced file is gone');
+
+  const review = (readyAt) => call('POST', `/doctor/lab-orders/${test_._id}/review`, { ...asDoctor(), body: { readyAt } });
+  assert.equal((await review(first.order.readyAt)).status, 409, 'the corrected result has not been seen');
+  assert.equal((await call('GET', '/doctor/lab-orders', asDoctor())).toReview, 1);
+  assert.equal((await review(second.order.readyAt)).status, 200);
+  assert.equal((await call('GET', '/doctor/lab-orders', asDoctor())).toReview, 0);
+  assert.equal((await call('GET', `/doctor/lab-orders/${test_._id}/file`, { ...asDoctor(), raw: true })).status, 200);
+  assert.equal((await call('GET', `/doctor/lab-orders/${test_._id}/file`, { ...asDoctor('otherDoctor'), raw: true })).status, 404);
+
+  const { orders: mine } = await call('GET', '/user/lab-orders', asPatient());
+  assert.ok(mine.some((row) => row.resultText === 'Hb 9.4'));
+  assert.equal((await call('GET', '/user/lab-orders', asPatient(stranger))).orders.length, 0);
+  assert.equal((await call('GET', `/user/records/${second.order.recordId}/file`, { ...asPatient(), raw: true })).status, 200);
+  assert.equal((await call('DELETE', `/user/records/${second.order.recordId}`, asPatient())).status, 403, 'clinic results stay');
+
+  // A cancelled visit can't be billed, so its sample isn't taken either.
+  const second_ = orders.find((row) => row.testName === 'Blood pressure check');
+  await db.collection('laborders').updateOne({ _id: new mongoose.Types.ObjectId(second_._id) }, { $set: { price: 100 } });
+  await call('PATCH', `/admin/appointments/${id}/cancel`, asStaff('admin'));
+  assert.equal((await call('POST', `/lab/orders/${second_._id}/collect`, asStaff('lab'))).status, 409);
+  assert.equal((await call('POST', `/lab/orders/${second_._id}/cancel`, asStaff('lab'))).status, 200);
+});
+
+test('two-step sign-in', { skip }, async () => {
+  const account = { email: 'cashier@example.com', password: 'Cl1nicDesk77' };
+  const login = (code) => call('POST', '/admin/login', { body: { ...account, code } });
+  const security = (path, body) => call('POST', `/security/two-factor/${path}`, { ...asStaff('cashier'), body });
+  assert.equal((await security('setup', { password: 'wrong' })).status, 400);
+  const { key, uri } = await security('setup', { password: account.password });
+  assert.match(uri, /^otpauth:\/\/totp\/Prescripto:cashier%40example\.com\?secret=/);
+  const bits = [...key].map((char) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(char).toString(2).padStart(5, '0')).join('');
+  const secret = Buffer.from(bits.match(/.{8}/g).map((byte) => parseInt(byte, 2)));
+  const codeIn = (steps) => codeAt(secret, stepNow() + steps);
+  assert.equal((await login()).status, 200, 'not needed until it is confirmed');
+
+  const enabled = await security('enable', { code: codeIn(-1) });
+  assert.equal(enabled.recoveryCodes?.length, 8, enabled.message);
+  const asked = await login();
+  assert.deepEqual([asked.status, asked.needsCode, asked.token], [401, true, undefined]);
+  assert.equal((await call('POST', '/admin/login', { body: { ...account, password: 'wrong', code: codeIn(0) } })).needsCode, undefined);
+  const code = codeIn(0);
+  const replay = await Promise.all([login(code), login(code)]);
+  assert.deepEqual(replay.map((r) => r.status).sort(), [200, 400], 'one code, one sign-in');
+  const recovery = enabled.recoveryCodes[0].toLowerCase();
+  assert.equal((await login(recovery)).status, 200);
+  assert.equal((await login(recovery)).status, 400);
+  assert.ok(!JSON.stringify(await db.collection('twofactors').find().toArray()).includes(key), 'the key is not stored in the clear');
+
+  for (let i = 0; i < 4; i += 1) await login('000000');
+  assert.match((await login(enabled.recoveryCodes[1])).message, /wrong codes/, 'locked after five wrong codes');
+  const staff = await db.collection('staffs').findOne({ email: account.email });
+  assert.equal((await call('POST', `/security/two-factor/reset/staff/${staff._id}`, asStaff('manager'))).status, 403);
+  assert.equal((await call('POST', `/security/two-factor/reset/staff/${staff._id}`, asStaff('admin'))).status, 200);
+  assert.equal(await db.collection('twofactors').countDocuments(), 0);
+});
+
+test('clinic performance and the patient data download', { skip }, async () => {
+  const range = `from=${dateIn(-1)}&to=${dateIn(6)}`;
+  assert.equal((await call('GET', `/finance/performance?${range}`, asStaff('cashier'))).status, 403);
+  const { report } = await call('GET', `/finance/performance?${range}`, asStaff('manager'));
+  assert.equal(report.missed, 1);
+  assert.ok(report.completed > 0 && report.averageWait === 0 && report.averageConsult === 0);
+  assert.ok(report.patients.new > 0 && report.byDoctor.length === 2);
+
+  const raw = await call('GET', '/user/export', { ...asPatient(), raw: true });
+  assert.match(raw.headers.get('content-disposition'), /attachment/);
+  const text = await raw.text();
+  const data = JSON.parse(text);
+  assert.equal(data.profile.email, 'ayesha@example.com');
+  assert.ok(data.visits.length > 3 && data.labResults.length === 1);
+  assert.doesNotMatch(text, /password|tokenVersion|\$2b\$|omar@example/i);
 });

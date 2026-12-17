@@ -19,6 +19,7 @@ import { fileURLToPath } from 'url';
 import { isSlotValidForSchedule } from '../utils/scheduleHelper.js';
 import { isSlotLockedByOther } from '../utils/slotLockManager.js';
 import { assertNoVisitAtSameTime, createVisit, HELD_MESSAGE, newMeetingLink, visitTimingFor } from '../utils/bookingService.js';
+import { memberSnapshot, requireMember } from './familyController.js';
 import { queuePosition } from '../utils/queueService.js';
 import { expireOpenCheckout } from '../utils/paymentService.js';
 import {
@@ -240,12 +241,9 @@ const bookAppointment = async (req, res) => {
     const effectiveEmail = confirmationEmail || userData.email;
     const effectivePhone = String(whatsappNumber || '').trim() || userData.phone || '';
 
-    const patientSnapshot = {
-      ...userData.toObject(),
-      name: effectiveName,
-      email: effectiveEmail,
-      phone: effectivePhone,
-    };
+    const member = req.body.memberId ? await requireMember(req.body.memberId, req.userId) : null;
+    const contact = { ...userData.toObject(), email: effectiveEmail, phone: effectivePhone };
+    const patientSnapshot = member ? memberSnapshot(contact, member) : { ...contact, name: effectiveName };
 
     delete patientSnapshot.tokenVersion;
     delete patientSnapshot.favorites;
@@ -273,6 +271,7 @@ const bookAppointment = async (req, res) => {
       userId: req.userId,
       patient: patientSnapshot,
       visit: {
+        memberId: member ? String(member._id) : '',
         consultationType: normalizedType,
         triageScore: safeScore,
         priorityLevel: safePriority,
@@ -368,7 +367,7 @@ const rescheduleAppointment = async (req, res) => {
     if (isSlotLockedByOther(appointment.docId, slotDate, slotTime, req.userId)) {
       return res.status(409).json({ success: false, message: HELD_MESSAGE });
     }
-    await assertNoVisitAtSameTime(req.userId, slotDate, slotTime, { excludeId: appointment._id });
+    await assertNoVisitAtSameTime(req.userId, slotDate, slotTime, { excludeId: appointment._id, memberId: appointment.memberId });
 
     const newSlotField = `slots_booked.${slotDate}`;
     const reserved = await doctorModel.findOneAndUpdate(

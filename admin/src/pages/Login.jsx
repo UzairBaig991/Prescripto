@@ -9,10 +9,20 @@ const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [needsCode, setNeedsCode] = useState(false);
+  const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
 
   const { signIn, backendUrl } = useContext(AdminContext);
   const { setDToken } = useContext(DoctorContext);
+
+  // Other details may belong to an account without two-step sign-in.
+  const edit = (setter) => (value) => {
+    setter(value);
+    setNeedsCode(false);
+    setCode('');
+  };
+  const chooseRole = edit(setRole);
 
   const onSubmitHandler = async (event) => {
     event.preventDefault();
@@ -20,14 +30,14 @@ const Login = () => {
 
     try {
       if (role === 'Admin') {
-        const { data } = await axios.post(`${backendUrl}/api/admin/login`, { email, password });
+        const { data } = await axios.post(`${backendUrl}/api/admin/login`, { email, password, code });
         if (data.success) {
           signIn(data);
         } else {
           toast.error(data.message || 'Unable to sign in.');
         }
       } else {
-        const { data } = await axios.post(`${backendUrl}/api/doctor/login`, { email, password });
+        const { data } = await axios.post(`${backendUrl}/api/doctor/login`, { email, password, code });
         if (data.success) {
           localStorage.setItem('dToken', data.token);
           setDToken(data.token);
@@ -36,6 +46,11 @@ const Login = () => {
         }
       }
     } catch (error) {
+      if (error.response?.data?.needsCode) {
+        setNeedsCode(true);
+        return;
+      }
+      setCode('');
       toast.error(error.response?.data?.message || 'Unable to sign in. Please try again.');
     } finally {
       setLoading(false);
@@ -50,7 +65,7 @@ const Login = () => {
             <button
               key={tab}
               type="button"
-              onClick={() => setRole(tab)}
+              onClick={() => chooseRole(tab)}
               className={`flex-1 rounded-md py-2 text-sm font-medium transition ${
                 role === tab ? 'bg-white text-primary shadow-sm' : 'text-gray-600 hover:text-gray-800'
               }`}
@@ -68,7 +83,7 @@ const Login = () => {
           <label className="block text-gray-700" htmlFor="portal-email">Email</label>
           <input
             id="portal-email"
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => edit(setEmail)(e.target.value)}
             value={email}
             className="border border-[#DADADA] rounded-lg w-full p-2.5 mt-1 focus:border-primary focus:outline-none"
             type="email"
@@ -90,7 +105,7 @@ const Login = () => {
           </div>
           <input
             id="portal-password"
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={(e) => edit(setPassword)(e.target.value)}
             value={password}
             className="border border-[#DADADA] rounded-lg w-full p-2.5 mt-1 focus:border-primary focus:outline-none"
             type={showPassword ? 'text' : 'password'}
@@ -98,6 +113,22 @@ const Login = () => {
             required
           />
         </div>
+
+        {needsCode && (
+          <div className="w-full">
+            <label className="block text-gray-700" htmlFor="portal-code">Code from your authenticator app</label>
+            <input
+              id="portal-code"
+              autoFocus
+              onChange={(e) => setCode(e.target.value)}
+              value={code}
+              className="border border-[#DADADA] rounded-lg w-full p-2.5 mt-1 focus:border-primary focus:outline-none"
+              autoComplete="one-time-code"
+              required
+            />
+            <p className="mt-1 text-xs">Lost your phone? Enter a recovery code instead.</p>
+          </div>
+        )}
 
         <button
           disabled={loading}
@@ -109,15 +140,15 @@ const Login = () => {
         <p className="w-full text-center text-xs text-gray-500">
           {role === 'Admin' ? (
             <>
-              Cashiers and managers sign in here too. Are you a doctor?{' '}
-              <button type="button" onClick={() => setRole('Doctor')} className="text-primary underline">
+              All clinic staff sign in here. Are you a doctor?{' '}
+              <button type="button" onClick={() => chooseRole('Doctor')} className="text-primary underline">
                 Switch to Doctor login
               </button>
             </>
           ) : (
             <>
               Are you an administrator?{' '}
-              <button type="button" onClick={() => setRole('Admin')} className="text-primary underline">
+              <button type="button" onClick={() => chooseRole('Admin')} className="text-primary underline">
                 Switch to Admin login
               </button>
             </>

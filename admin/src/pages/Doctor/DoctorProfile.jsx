@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from 'react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { DoctorContext } from '../../context/DoctorContext';
+import TwoStepSignIn from '../../components/TwoStepSignIn';
 import TimeOffEditor from '../../components/TimeOffEditor';
 import getAssetUrl from '../../utils/imageUrl';
 
@@ -339,6 +340,8 @@ const DoctorProfile = () => {
         <p className="mb-4 text-sm text-gray-500">Patients can&apos;t book you on these days.</p>
         <TimeOffEditor timeOff={profile.schedule?.timeOff} onSave={saveLeave} />
       </section>
+
+      <div className="mt-6"><TwoStepSignIn /></div>
 
       <form onSubmit={handlePasswordChange} className="mt-6 rounded-xl border bg-white p-6 shadow-sm space-y-4">
         <div>

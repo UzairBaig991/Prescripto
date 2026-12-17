@@ -29,7 +29,7 @@ import verifyFile from '../middlewares/verifyFile.js';
 import authAdmin from '../middlewares/authAdmin.js';
 import createRateLimiter from '../middlewares/rateLimit.js';
 
-const loginLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10, message: 'Too many sign-in attempts. Please wait 15 minutes and try again.' });
+const loginLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 20, message: 'Too many sign-in attempts. Please wait 15 minutes and try again.' });
 
 const adminRouter = express.Router();
 

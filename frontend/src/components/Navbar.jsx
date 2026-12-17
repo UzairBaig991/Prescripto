@@ -330,6 +330,16 @@ const Navbar = () => {
                 <button
                   type="button"
                   onClick={() => {
+                    navigate('/family');
+                    setShowProfileMenu(false);
+                  }}
+                  className="text-left hover:text-primary"
+                >
+                  Family
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     navigate('/billing');
                     setShowProfileMenu(false);
                   }}
@@ -422,6 +432,9 @@ const Navbar = () => {
               </NavLink>
               <NavLink onClick={() => setShowMenu(false)} to="/records">
                 <p className="px-4 py-2 rounded inline-block">MEDICAL RECORDS</p>
+              </NavLink>
+              <NavLink onClick={() => setShowMenu(false)} to="/family">
+                <p className="px-4 py-2 rounded inline-block">FAMILY</p>
               </NavLink>
               <NavLink onClick={() => setShowMenu(false)} to="/billing">
                 <p className="px-4 py-2 rounded inline-block">BILLING</p>

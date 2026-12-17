@@ -6,6 +6,9 @@ export const RECORD_CATEGORIES = ['lab_report', 'scan', 'prescription', 'dischar
 const medicalRecordSchema = new mongoose.Schema(
   {
     userId: { type: String, required: true, index: true },
+    memberId: { type: String, default: '' },
+    // Added by the clinic's lab, so the patient can't delete it.
+    fromClinic: { type: Boolean, default: false },
     title: { type: String, required: true, trim: true, maxlength: 120 },
     category: { type: String, enum: RECORD_CATEGORIES, default: 'other' },
     recordDate: { type: String, default: '' },

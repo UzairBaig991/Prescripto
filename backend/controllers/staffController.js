@@ -7,21 +7,22 @@ import { signRoleToken } from '../utils/tokens.js';
 import { validateNewPassword } from '../utils/passwordReset.js';
 import { logAudit } from '../utils/auditLog.js';
 
-const ROLES = ['cashier', 'receptionist', 'manager'];
+const ROLES = ['cashier', 'receptionist', 'lab', 'manager'];
 const bad = (res, message, status = 400) => res.status(status).json({ success: false, message });
 
 /** Sign in a staff member. Returns null when the details don't match. */
 export const signInStaff = async (email, password) => {
   const staff = await staffModel.findOne({ email: String(email || '').trim().toLowerCase() }).select('+password');
   if (!staff || !(await bcrypt.compare(String(password || ''), staff.password)) || !staff.active) return null;
-  staff.lastLoginAt = new Date();
-  await staff.save();
   return {
+    id: String(staff._id),
     token: signRoleToken({ id: String(staff._id), tv: staff.tokenVersion || 0 }, 'staff'),
     role: staff.role,
     name: staff.name,
   };
 };
+
+export const staffSignedIn = (id) => staffModel.updateOne({ _id: id }, { lastLoginAt: new Date() });
 
 export const listStaff = async (req, res) => {
   try {

@@ -223,6 +223,50 @@ const DiscountDialog = ({ visit, onClose, onDone }) => {
   );
 };
 
+const ChargeDialog = ({ visit, onClose, onDone }) => {
+  const api = useFinanceApi();
+  const [services, setServices] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [requestId] = useState(newRequestId);
+  useEffect(() => {
+    api.get('/services', { kind: 'service', active: 1 }).then((data) => setServices(data.services)).catch((error) => {
+      setServices([]);
+      toast.error(error.message);
+    });
+  }, [api]);
+  const add = async (service) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const data = await api.post(`/visits/${visit._id}/charges`, { serviceId: service._id, requestId: `${requestId.slice(0, 30)}-${service._id}` });
+      toast.success(data.message);
+      onDone(data);
+    } catch (error) {
+      toast.error(error.message);
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal title="Add to bill" onClose={onClose}>
+      {!services ? (
+        <p className="text-sm text-gray-500">Loading…</p>
+      ) : services.length === 0 ? (
+        <p className="text-sm text-gray-600">No services yet. A manager can add them under Price List.</p>
+      ) : (
+        <ul className="max-h-80 divide-y overflow-y-auto rounded-lg border text-sm">
+          {services.map((service) => (
+            <li key={service._id}>
+              <button type="button" disabled={busy} onClick={() => add(service)} className="flex w-full justify-between gap-3 px-3 py-2.5 text-left hover:bg-gray-50 disabled:opacity-50">
+                <span className="text-gray-900">{service.name}</span><span className="text-gray-600">{formatRs(service.price)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Modal>
+  );
+};
+
 /** One visit's bill: what is owed, a form to collect it, and its payment history. */
 const VisitBill = ({ visitId, drawerOpen, onChanged }) => {
   const api = useFinanceApi();
@@ -256,6 +300,17 @@ const VisitBill = ({ visitId, drawerOpen, onChanged }) => {
     onChanged();
   };
 
+  const removeCharge = async (charge) => {
+    try {
+      const data = await api.remove(`/visits/${visit._id}/charges/${charge._id}`);
+      toast.success(data.message);
+      finish(data);
+    } catch (problem) {
+      toast.error(problem.message);
+      load();
+    }
+  };
+
   if (error) return <p className="rounded-xl border bg-white p-6 text-sm text-red-600">{error}</p>;
   if (!visit) return <p className="rounded-xl border bg-white p-6 text-sm text-gray-500">Loading bill…</p>;
 
@@ -276,7 +331,18 @@ const VisitBill = ({ visitId, drawerOpen, onChanged }) => {
       </div>
 
       <dl className="my-4 space-y-1.5 border-b border-t py-4 text-sm text-gray-600">
-        <div className="flex justify-between"><dt>Consultation fee</dt><dd>{formatRs(billing.fee)}</dd></div>
+        <div className="flex justify-between"><dt>Consultation fee</dt><dd>{formatRs(billing.consultation)}</dd></div>
+        {visit.charges.map((charge) => (
+          <div key={charge._id} className="flex justify-between gap-3">
+            <dt className="min-w-0 break-words">{charge.label}</dt>
+            <dd className="flex shrink-0 gap-3">
+              {charge.kind === 'service' && !visit.cancelled && billing.balance >= charge.amount && (
+                <button type="button" aria-label={`Remove ${charge.label}`} onClick={() => removeCharge(charge)} className="text-xs text-red-600 hover:underline">Remove</button>
+              )}
+              {formatRs(charge.amount)}
+            </dd>
+          </div>
+        ))}
         {billing.discount > 0 && (
           <div className="flex justify-between"><dt>Discount{visit.discountReason && ` (${visit.discountReason})`}</dt><dd>− {formatRs(billing.discount)}</dd></div>
         )}
@@ -287,6 +353,9 @@ const VisitBill = ({ visitId, drawerOpen, onChanged }) => {
           <dd className="text-2xl">{formatRs(billing.status === 'refund_due' ? billing.held : billing.balance)}</dd>
         </div>
       </dl>
+      {!visit.cancelled && billing.refunded === 0 && (
+        <button type="button" onClick={() => setDialog('charge')} className="mb-4 text-sm font-medium text-primary hover:underline">+ Add a service</button>
+      )}
 
       {billing.overpaid > 0 && (
         <p className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-700">
@@ -345,6 +414,7 @@ const VisitBill = ({ visitId, drawerOpen, onChanged }) => {
       )}
 
       {dialog === 'refund' && <RefundDialog visit={visit} payments={payments} drawerOpen={drawerOpen} onClose={() => setDialog('')} onDone={finish} />}
+      {dialog === 'charge' && <ChargeDialog visit={visit} onClose={() => setDialog('')} onDone={finish} />}
       {dialog === 'discount' && <DiscountDialog visit={visit} onClose={() => setDialog('')} onDone={finish} />}
       {slip && <PaymentSlip payment={slip.payment} balance={slip.balance} onClose={() => setSlip(null)} />}
     </section>

@@ -1,3 +1,4 @@
+import { passSecondStep } from '../utils/twoFactor.js';
 import bcrypt from 'bcrypt';
 import { signRoleToken } from '../utils/tokens.js';
 import { sendServerError } from '../utils/httpErrors.js';
@@ -144,6 +145,7 @@ const loginDoctor = async (req, res) => {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
+    if (!(await passSecondStep(req, res, `doctor:${doctor._id}`))) return undefined;
     const token = signRoleToken({ id: String(doctor._id), tv: doctor.tokenVersion || 0 }, 'doctor');
 
     res.json({ success: true, token });
@@ -295,8 +297,11 @@ const completeDoctorAppointment = async (req, res) => {
         followUpDate: followUpDate.trim(),
         issuedAt: new Date(),
       };
+      update.followUpRemindedAt = null;
     }
 
+    // Only the first time: editing a prescription later must not change when the visit ended.
+    await appointmentModel.updateOne({ _id: id, docId: req.docId, cancelled: false, isCompleted: false }, { completedAt: new Date() });
     // One step, so a visit cancelled at this very moment can't end up completed too.
     const appointment = await appointmentModel.findOneAndUpdate(
       { _id: id, docId: req.docId, cancelled: false },

@@ -1,11 +1,12 @@
 import appointmentModel from '../models/appointmentModel.js';
 import notificationModel from '../models/notificationModel.js';
-import { sendAppointmentReminderEmail } from './emailConfig.js';
+import { escapeHtml, sendAppointmentReminderEmail, sendEmail } from './emailConfig.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 export const REMINDER_LEAD_MS = 24 * HOUR_MS;
 // A visit booked very recently already got a confirmation; don't follow it with a reminder.
 export const MIN_BOOKING_AGE_MS = 2 * HOUR_MS;
+const FOLLOW_UP_LEAD_DAYS = 3;
 const DEFAULT_INTERVAL_MS = 15 * 60 * 1000;
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -86,6 +87,58 @@ export const runReminderPass = async (now = new Date()) => {
   return sent;
 };
 
+/** Tell patients when the return visit their doctor asked for is close and not booked yet. */
+export const runFollowUpPass = async (now = new Date()) => {
+  const soon = new Date(now);
+  soon.setDate(soon.getDate() + FOLLOW_UP_LEAD_DAYS);
+  const due = await appointmentModel
+    .find({
+      isCompleted: true,
+      cancelled: false,
+      followUpRemindedAt: null,
+      'prescription.followUpDate': { $gte: localDateKey(now), $lte: localDateKey(soon) },
+    })
+    .limit(200);
+
+  let sent = 0;
+  for (const candidate of due) {
+    const visit = await appointmentModel.findOneAndUpdate(
+      { _id: candidate._id, followUpRemindedAt: null },
+      { followUpRemindedAt: now },
+      { returnDocument: 'after' }
+    );
+    if (!visit) continue;
+    const alreadyBooked = await appointmentModel.exists({
+      userId: visit.userId,
+      memberId: visit.memberId || { $in: ['', null] },
+      docId: visit.docId,
+      cancelled: false,
+      isCompleted: false,
+      slotDate: { $gte: localDateKey(now) },
+    });
+    if (alreadyBooked) continue;
+    const name = visit.userData?.name || 'you';
+    const doctor = visit.docData?.name || 'Your doctor';
+    const date = visit.prescription.followUpDate;
+    await notificationModel
+      .create({
+        userId: String(visit.userId),
+        title: 'Time for a follow-up visit',
+        message: `${doctor} asked to see ${name} again around ${date}. No visit is booked yet.`,
+        type: 'reminder',
+      })
+      .catch(() => {});
+    await sendEmail({
+      to: visit.userData?.email,
+      subject: `Follow-up visit with ${doctor}`,
+      title: 'Time for a follow-up visit',
+      bodyHtml: `<p>${escapeHtml(doctor)} asked to see ${escapeHtml(name)} again around <strong>${escapeHtml(date)}</strong>, and no visit is booked yet. Sign in to choose a time.</p>`,
+    }).catch(() => {});
+    sent += 1;
+  }
+  return sent;
+};
+
 /** Start the background scheduler. Disable with REMINDERS_ENABLED=false. */
 export const startReminderScheduler = ({ intervalMs = DEFAULT_INTERVAL_MS } = {}) => {
   if (String(process.env.REMINDERS_ENABLED || 'true').toLowerCase() === 'false') {
@@ -98,7 +151,7 @@ export const startReminderScheduler = ({ intervalMs = DEFAULT_INTERVAL_MS } = {}
     if (running) return;
     running = true;
     try {
-      const sent = await runReminderPass();
+      const sent = (await runReminderPass()) + (await runFollowUpPass());
       if (sent > 0) console.log(`Sent ${sent} automatic appointment reminder(s).`);
     } catch (error) {
       console.error('Reminder pass failed:', error.message);

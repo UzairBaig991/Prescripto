@@ -73,3 +73,9 @@ export const downloadCsv = (name, rows) => {
 
 export const dateKey = (date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+export const daysAgo = (count) => {
+  const date = new Date();
+  date.setDate(date.getDate() - count);
+  return dateKey(date);
+};

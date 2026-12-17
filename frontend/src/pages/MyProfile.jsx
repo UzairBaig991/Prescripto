@@ -25,6 +25,7 @@ const MyProfile = () => {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [changingPassword, setChangingPassword] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [signingOutAll, setSigningOutAll] = useState(false);
 
   const hydrateForm = (profile) => ({
@@ -39,6 +40,23 @@ const MyProfile = () => {
     emergencyContact: profile.emergencyContact || emptyEmergency,
     image: null,
   });
+
+  const downloadMyData = async () => {
+    setExporting(true);
+    try {
+      const { data } = await axios.get(`${backendUrl}/api/user/export`, { headers: { Authorization: `Bearer ${token}` }, responseType: 'blob' });
+      const url = URL.createObjectURL(data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'prescripto-my-data.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      toast.error('Your data could not be downloaded. Please try again.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const loadProfile = useCallback(async () => {
     if (!token) {
@@ -503,6 +521,16 @@ const MyProfile = () => {
           )}
         </div>
       </form>
+
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-white p-5 text-sm">
+        <div>
+          <h2 className="font-semibold text-gray-800">Download my data</h2>
+          <p className="mt-1 max-w-md text-gray-500">One file with your profile, family, visits, prescriptions, lab results and payments. Keep it somewhere private.</p>
+        </div>
+        <button type="button" disabled={exporting} onClick={downloadMyData} className="rounded-full border border-primary px-5 py-2 font-medium text-primary hover:bg-indigo-50 disabled:opacity-60">
+          {exporting ? 'Preparing…' : 'Download'}
+        </button>
+      </section>
 
       {/* Change Password */}
       <form onSubmit={handlePasswordChange} className="rounded-xl border bg-white p-5 space-y-4">

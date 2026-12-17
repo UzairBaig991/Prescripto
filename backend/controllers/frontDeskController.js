@@ -9,6 +9,8 @@ import { escapeRegex } from '../utils/appointmentSearch.js';
 import { createVisit } from '../utils/bookingService.js';
 import { sendAppointmentConfirmationEmail } from '../utils/emailConfig.js';
 import { sendAppointmentConfirmationWhatsApp } from '../utils/whatsappConfig.js';
+import familyMemberModel from '../models/familyMemberModel.js';
+import { memberSnapshot, requireMember } from './familyController.js';
 import { RequestError, route } from '../utils/httpErrors.js';
 import { callIn, checkIn, markNoShow } from '../utils/queueService.js';
 import { localDateKey } from '../utils/reminderScheduler.js';
@@ -76,8 +78,21 @@ export const findPatients = route(async (req, res) => {
     .find({ $or: [{ name: pattern }, { phone: pattern }, { email: pattern }] })
     .select('name phone email')
     .sort({ name: 1 })
-    .limit(8);
-  return res.json({ success: true, patients });
+    .limit(8)
+    .lean();
+  const family = await familyMemberModel
+    .find({ userId: { $in: patients.map((person) => String(person._id)) }, active: true })
+    .select('userId name relation')
+    .lean();
+  return res.json({
+    success: true,
+    patients: patients.map((person) => ({
+      ...person,
+      family: family
+        .filter((member) => member.userId === String(person._id))
+        .map(({ _id, name, relation }) => ({ _id, name, relation })),
+    })),
+  });
 });
 
 /**
@@ -95,6 +110,7 @@ export const createDeskBooking = route(async (req, res) => {
   requireId(docId);
   let userId;
   let patient;
+  let memberId = '';
   if (patientId) {
     const account = await userModel
       .findById(requireId(patientId))
@@ -103,6 +119,11 @@ export const createDeskBooking = route(async (req, res) => {
     if (!account) throw new RequestError('Patient not found', 404);
     userId = String(account._id);
     patient = account;
+    if (req.body.memberId) {
+      const member = await requireMember(req.body.memberId, userId);
+      memberId = String(member._id);
+      patient = memberSnapshot(account, member);
+    }
   } else {
     const name = String(req.body?.name || '').trim().replace(/\s+/g, ' ').slice(0, 100);
     const phone = String(req.body?.phone || '').trim().slice(0, 30);
@@ -125,6 +146,7 @@ export const createDeskBooking = route(async (req, res) => {
     graceMinutes: graceFor(doctor?.schedule),
     clashMessage: 'This patient already has a visit at that time',
     visit: {
+      memberId,
       source,
       bookedByName: req.actor.name,
       reason: String(req.body?.reason || '').trim().slice(0, 500),

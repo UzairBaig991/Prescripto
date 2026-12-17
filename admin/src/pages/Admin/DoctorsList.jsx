@@ -2,6 +2,7 @@ import { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { AdminContext } from '../../context/AdminContext';
+import { useSecurityApi } from '../../utils/useFinanceApi';
 import TimeOffEditor from '../../components/TimeOffEditor';
 import { Modal } from '../../components/finance/ui';
 import getAssetUrl from '../../utils/imageUrl';
@@ -33,6 +34,7 @@ const DoctorsList = () => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [coverageDoctor, setCoverageDoctor] = useState(null);
+  const security = useSecurityApi();
   const [leaveDoctorId, setLeaveDoctorId] = useState('');
   const [coverageMode, setCoverageMode] = useState('auto_reassign');
   const [coverageReason, setCoverageReason] = useState('Covering hospital rounds');
@@ -93,6 +95,11 @@ const DoctorsList = () => {
   };
 
   const leaveDoctor = doctors.find((doctor) => doctor._id === leaveDoctorId);
+  const resetTwoStep = (doctor) =>
+    security
+      .post(`/two-factor/reset/doctor/${doctor._id}`)
+      .then((data) => toast.success(data.message))
+      .catch((error) => toast.info(error.message));
   const saveLeave = async (timeOff) => {
     const { data } = await axios.put(
       `${backendUrl}/api/admin/doctors/${leaveDoctorId}/time-off`,
@@ -282,6 +289,14 @@ const DoctorsList = () => {
                     className="text-primary hover:underline text-xs font-medium"
                   >
                     Leave
+                  </button>
+                  <button
+                    type="button"
+                    title="For a doctor who lost their phone"
+                    onClick={() => resetTwoStep(doctor)}
+                    className="text-gray-600 hover:underline text-xs font-medium"
+                  >
+                    Reset two-step
                   </button>
                   <button
                     type="button"

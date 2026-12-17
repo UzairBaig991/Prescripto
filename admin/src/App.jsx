@@ -1,4 +1,4 @@
-import { useContext, useEffect } from 'react';
+import { lazy, Suspense, useContext, useEffect } from 'react';
 import axios from 'axios';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ToastContainer, toast } from 'react-toastify';
@@ -9,29 +9,37 @@ import { startSpotlight } from './utils/spotlight';
 import Login from './pages/Login';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
-import Dashboard from './pages/Admin/Dashboard';
-import AllAppointments from './pages/Admin/AllAppointments';
-import AddDoctor from './pages/Admin/AddDoctor';
-import DoctorsList from './pages/Admin/DoctorsList';
-import PatientsList from './pages/Admin/PatientsList';
-import Messages from './pages/Admin/Messages';
-import Settings from './pages/Admin/Settings';
-import Announcements from './pages/Admin/Announcements';
-import FrontDesk from './pages/FrontDesk';
-import DoctorToday from './pages/Doctor/DoctorToday';
-import CashDesk from './pages/Finance/CashDesk';
-import Payments from './pages/Finance/Payments';
-import Reports from './pages/Finance/Reports';
-import PaymentAccounts from './pages/Finance/PaymentAccounts';
-import Staff from './pages/Finance/Staff';
-import ActivityLog from './pages/Finance/ActivityLog';
-import DoctorEarnings from './pages/Doctor/DoctorEarnings';
-import DoctorDashboard from './pages/Doctor/DoctorDashboard';
-import DoctorAppointments from './pages/Doctor/DoctorAppointments';
-import DoctorProfile from './pages/Doctor/DoctorProfile';
+
+// Each page loads when it is first opened.
+const Dashboard = lazy(() => import('./pages/Admin/Dashboard'));
+const AllAppointments = lazy(() => import('./pages/Admin/AllAppointments'));
+const AddDoctor = lazy(() => import('./pages/Admin/AddDoctor'));
+const DoctorsList = lazy(() => import('./pages/Admin/DoctorsList'));
+const PatientsList = lazy(() => import('./pages/Admin/PatientsList'));
+const Messages = lazy(() => import('./pages/Admin/Messages'));
+const Settings = lazy(() => import('./pages/Admin/Settings'));
+const Announcements = lazy(() => import('./pages/Admin/Announcements'));
+const Lab = lazy(() => import('./pages/Lab'));
+const Security = lazy(() => import('./pages/Security'));
+const WaitingRoom = lazy(() => import('./pages/WaitingRoom'));
+const PriceList = lazy(() => import('./pages/Finance/PriceList'));
+const Performance = lazy(() => import('./pages/Finance/Performance'));
+const DoctorLab = lazy(() => import('./pages/Doctor/DoctorLab'));
+const FrontDesk = lazy(() => import('./pages/FrontDesk'));
+const DoctorToday = lazy(() => import('./pages/Doctor/DoctorToday'));
+const CashDesk = lazy(() => import('./pages/Finance/CashDesk'));
+const Payments = lazy(() => import('./pages/Finance/Payments'));
+const Reports = lazy(() => import('./pages/Finance/Reports'));
+const PaymentAccounts = lazy(() => import('./pages/Finance/PaymentAccounts'));
+const Staff = lazy(() => import('./pages/Finance/Staff'));
+const ActivityLog = lazy(() => import('./pages/Finance/ActivityLog'));
+const DoctorEarnings = lazy(() => import('./pages/Doctor/DoctorEarnings'));
+const DoctorDashboard = lazy(() => import('./pages/Doctor/DoctorDashboard'));
+const DoctorAppointments = lazy(() => import('./pages/Doctor/DoctorAppointments'));
+const DoctorProfile = lazy(() => import('./pages/Doctor/DoctorProfile'));
 
 const App = () => {
-  const { aToken, setAToken, isOwner, canManageMoney, canReceive, homePath } = useContext(AdminContext);
+  const { aToken, setAToken, isOwner, canManageMoney, canReceive, canRunLab, canUseDesk, homePath } = useContext(AdminContext);
   const { dToken, setDToken } = useContext(DoctorContext);
   const { pathname } = useLocation();
 
@@ -85,11 +93,17 @@ const App = () => {
       <div className="flex items-start">
         <Sidebar />
         <div key={pathname} className="fx-page flex min-w-0 flex-1 items-start [&>*]:min-w-0">
+        <Suspense fallback={<p role="status" className="m-10 text-sm text-gray-500">Loading…</p>}>
         <Routes>
           {aToken && !isOwner ? (
             <>
-              <Route path="/cash-desk" element={<CashDesk />} />
-              <Route path="/payments" element={<Payments />} />
+              <Route path="/security" element={<Security />} />
+              {canRunLab && <Route path="/lab" element={<Lab />} />}
+              {canUseDesk && <Route path="/cash-desk" element={<CashDesk />} />}
+              {canUseDesk && <Route path="/payments" element={<Payments />} />}
+              {canManageMoney && <Route path="/performance" element={<Performance />} />}
+              {canManageMoney && <Route path="/price-list" element={<PriceList />} />}
+              {canReceive && <Route path="/waiting-room" element={<WaitingRoom />} />}
               {canManageMoney && <Route path="/income" element={<Reports />} />}
               {canReceive && <Route path="/front-desk" element={<FrontDesk />} />}
               <Route path="*" element={<Navigate to={homePath} replace />} />
@@ -100,6 +114,11 @@ const App = () => {
               <Route path="/admin-dashboard" element={<Dashboard />} />
               <Route path="/all-appointments" element={<AllAppointments />} />
               <Route path="/front-desk" element={<FrontDesk />} />
+              <Route path="/waiting-room" element={<WaitingRoom />} />
+              <Route path="/lab" element={<Lab />} />
+              <Route path="/performance" element={<Performance />} />
+              <Route path="/price-list" element={<PriceList />} />
+              <Route path="/security" element={<Security />} />
               <Route path="/add-doctor" element={<AddDoctor />} />
               <Route path="/doctor-list" element={<DoctorsList />} />
               <Route path="/patients" element={<PatientsList />} />
@@ -119,6 +138,7 @@ const App = () => {
               <Route path="/" element={<Navigate to="/doctor-dashboard" replace />} />
               <Route path="/doctor-dashboard" element={<DoctorDashboard />} />
               <Route path="/today" element={<DoctorToday />} />
+              <Route path="/lab-results" element={<DoctorLab />} />
               <Route path="/doctor-appointments" element={<DoctorAppointments />} />
               <Route path="/doctor-earnings" element={<DoctorEarnings />} />
               <Route path="/doctor-profile" element={<DoctorProfile />} />
@@ -126,6 +146,7 @@ const App = () => {
             </>
           )}
         </Routes>
+        </Suspense>
         </div>
       </div>
     </div>

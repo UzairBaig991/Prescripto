@@ -109,6 +109,9 @@ const Billing = () => {
                   <div>
                     <p className="font-medium text-gray-900">{visit.docData?.name}</p>
                     <p className="text-sm text-gray-500">{visit.slotDate}, {visit.slotTime} · {visit.bookingRef}</p>
+                    {visit.charges?.length > 0 && (
+                      <p className="text-sm text-gray-500">Consultation {formatRs(visit.billing.consultation)}{visit.charges.map((charge) => `, ${charge.label} ${formatRs(charge.amount)}`).join('')}</p>
+                    )}
                   </div>
                   <div className="flex items-center gap-4">
                     <span className="font-semibold text-gray-900">{formatRs(visit.billing.balance)}</span>

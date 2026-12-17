@@ -474,6 +474,7 @@ const MyAppointments = () => {
                     )}
                   </div>
                   <p>{doctor.speciality || 'Medical professional'}</p>
+                  {appointment.memberId && <p className="font-medium text-primary">For {appointment.userData?.name}</p>}
                   <p className="mt-2 font-medium text-gray-800">
                     {formatAppointmentDate(appointment.slotDate)} at {appointment.slotTime}
                   </p>
@@ -486,7 +487,7 @@ const MyAppointments = () => {
                     <p className="mt-1 text-xs text-gray-500">Reason: {appointment.reason}</p>
                   )}
                   <p className="mt-2">
-                    Fee:{' '}
+                    {appointment.charges?.length ? 'Total' : 'Fee'}:{' '}
                     <span className="font-medium text-gray-800">
                       {currencySymbol} {appointment.billing?.net ?? appointment.amount}
                     </span>{' '}
@@ -494,6 +495,9 @@ const MyAppointments = () => {
                       {describeBill(appointment.billing, reviewing.has(appointment._id)).text}
                     </span>
                   </p>
+                  {appointment.charges?.length > 0 && (
+                    <p className="text-xs text-gray-500">Includes {appointment.charges.map((charge) => `${charge.label} (${currencySymbol} ${charge.amount})`).join(', ')}</p>
+                  )}
                   {status === 'Upcoming' && appointment.slotDate === todayKey && appointment.consultationType !== 'video' && (
                     <QueueStatus appointmentId={appointment._id} />
                   )}

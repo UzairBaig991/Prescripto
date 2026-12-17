@@ -41,6 +41,7 @@ export const billingSummary = (appointment) => {
   const fee = round2(appointment?.amount);
   const discount = Math.min(fee, round2(appointment?.discountAmount));
   const net = round2(fee - discount);
+  const extras = round2((appointment?.charges || []).reduce((sum, charge) => sum + charge.amount, 0));
   const refunded = round2(appointment?.amountRefunded);
   let paid = round2(appointment?.amountPaid);
   // Visits marked paid before the ledger existed only carry the flag.
@@ -59,7 +60,10 @@ export const billingSummary = (appointment) => {
   else status = refunded > 0 && held <= 0 ? 'refunded' : 'paid';
 
   return {
+    // Everything on the bill: the consultation plus any extras.
     fee,
+    consultation: round2(fee - extras),
+    extras,
     discount,
     net,
     paid,
@@ -165,6 +169,51 @@ export const discountFilter = (appointmentId, discount) => ({
     ],
   },
 });
+
+const chargesExpr = { $ifNull: ['$charges', []] };
+
+/** Extras can join any live bill that hasn't been refunded, even one already paid. */
+export const addChargeFilter = (appointmentId, chargeId) => ({
+  _id: appointmentId,
+  cancelled: false,
+  amountRefunded: { $in: [0, null] },
+  'charges._id': { $ne: chargeId },
+});
+export const addChargeUpdate = (charge) => [
+  {
+    $set: {
+      amount: { $round: [{ $add: ['$amount', charge.amount] }, 2] },
+      charges: { $concatArrays: [chargesExpr, [{ $literal: charge }]] },
+      amountPaid: paidExpr,
+      amountRefunded: refundedExpr,
+    },
+  },
+  refreshPaidFlag,
+];
+
+/** Taking one off may not leave the patient having paid more than the bill. */
+export const removeChargeFilter = (appointmentId, charge) => ({
+  _id: appointmentId,
+  cancelled: false,
+  'charges._id': charge._id,
+  $expr: {
+    $and: [
+      { $eq: [refundedExpr, 0] },
+      { $gte: [{ $round: [{ $subtract: [netExpr, charge.amount] }, 2] }, paidExpr] },
+    ],
+  },
+});
+export const removeChargeUpdate = (charge) => [
+  {
+    $set: {
+      amount: { $round: [{ $subtract: ['$amount', charge.amount] }, 2] },
+      charges: { $filter: { input: chargesExpr, cond: { $ne: ['$$this._id', charge._id] } } },
+      amountPaid: paidExpr,
+      amountRefunded: refundedExpr,
+    },
+  },
+  refreshPaidFlag,
+];
 
 /** Give a pre-ledger "paid" visit a real total so it can be refunded. */
 export const legacyPaidFilter = (appointmentId) => ({

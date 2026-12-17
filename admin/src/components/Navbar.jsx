@@ -45,7 +45,7 @@ const Navbar = () => {
           alt="Prescripto"
         />
         <p className="hidden sm:block border px-2.5 py-0.5 rounded-full border-gray-500 text-gray-600 font-medium">
-          {!aToken ? 'Doctor' : isOwner ? 'Admin' : `${aName} · ${aRole.charAt(0).toUpperCase()}${aRole.slice(1)}`}
+          {!aToken ? 'Doctor' : isOwner ? 'Admin' : `${aName} · ${aRole === 'lab' ? 'Lab technician' : aRole.charAt(0).toUpperCase() + aRole.slice(1)}`}
         </p>
       </div>
       <div className="flex items-center gap-3">

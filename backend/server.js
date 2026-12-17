@@ -10,6 +10,8 @@ import doctorRouter from './routes/doctorRoute.js';
 import userRouter from './routes/userRoute.js';
 import financeRouter from './routes/financeRoute.js';
 import frontDeskRouter from './routes/frontDeskRoute.js';
+import labRouter from './routes/labRoute.js';
+import securityRouter from './routes/securityRoute.js';
 import paymentRouter from './routes/paymentRoute.js';
 import { stripeWebhook } from './controllers/patientPaymentController.js';
 import sanitizeRequest from './middlewares/sanitize.js';
@@ -115,6 +117,8 @@ app.use('/api/user', userRouter);
 app.use('/api/payments', paymentRouter);
 app.use('/api/finance', financeRouter);
 app.use('/api/frontdesk', frontDeskRouter);
+app.use('/api/lab', labRouter);
+app.use('/api/security', securityRouter);
 
 // Public document verification (rate-limited so booking refs cannot be brute-forced)
 const verifyLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 40, message: 'Too many verification attempts. Please try again later.' });
@@ -167,7 +171,7 @@ app.use((err, req, res, next) => {
     return res.status(400).json({ success: false, message: 'Malformed JSON body' });
   }
   if (err.name === 'MulterError' || err.message?.includes('Only images') || (err.status === 400 && err.message?.includes('choose a PDF'))) {
-    const limit = req.path.endsWith('/records') ? 10 : 5;
+    const limit = /\/(records|result)$/.test(req.path) ? 10 : 5;
     const message = err.code === 'LIMIT_FILE_SIZE' ? `The file must be ${limit} MB or smaller` : err.message;
     return res.status(400).json({ success: false, message });
   }

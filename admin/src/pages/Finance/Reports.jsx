@@ -3,20 +3,9 @@ import { toast } from 'react-toastify';
 import DailyChart from '../../components/finance/DailyChart';
 import { Field, inputClass, Modal, PageHeader, primaryButton, quietButton } from '../../components/finance/ui';
 import useFinanceApi from '../../utils/useFinanceApi';
-import { dateKey, downloadCsv, formatMoment, formatRs, formatVisitDate } from '../../utils/finance';
+import DateRange from '../../components/DateRange';
+import { daysAgo, downloadCsv, formatMoment, formatRs, formatVisitDate } from '../../utils/finance';
 
-const daysAgo = (count) => {
-  const date = new Date();
-  date.setDate(date.getDate() - count);
-  return dateKey(date);
-};
-const monthStart = () => dateKey(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
-const PRESETS = [
-  ['Today', () => daysAgo(0)],
-  ['7 days', () => daysAgo(6)],
-  ['30 days', () => daysAgo(29)],
-  ['This month', monthStart],
-];
 const card = 'rounded-xl border bg-white p-5 shadow-sm';
 
 const Shifts = () => {
@@ -158,25 +147,7 @@ const Reports = () => {
         {report && <button type="button" className={quietButton} onClick={exportCsv}>Export CSV</button>}
       </PageHeader>
 
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        {PRESETS.map(([label, from]) => {
-          const selected = range.from === from() && range.to === daysAgo(0);
-          return (
-            <button
-              key={label}
-              type="button"
-              aria-pressed={selected}
-              onClick={() => setRange({ from: from(), to: daysAgo(0) })}
-              className={`rounded-full px-4 py-1.5 text-sm font-medium ${selected ? 'bg-primary text-white' : 'border border-gray-300 text-gray-600 hover:bg-gray-50'}`}
-            >
-              {label}
-            </button>
-          );
-        })}
-        <input type="date" aria-label="From date" className={`${inputClass} !w-auto`} value={range.from} max={range.to} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} />
-        <span className="text-sm text-gray-500">to</span>
-        <input type="date" aria-label="To date" className={`${inputClass} !w-auto`} value={range.to} min={range.from} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} />
-      </div>
+      <DateRange range={range} onChange={setRange} />
 
       {failed && <p className="mb-5 rounded-xl border bg-white p-5 text-sm text-red-600">{failed}</p>}
       {!report ? (

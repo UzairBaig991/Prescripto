@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import WaitlistCard from '../components/WaitlistCard';
 import SlotHoldTimer from '../components/SlotHoldTimer';
 import { toast } from 'react-toastify';
@@ -9,6 +9,7 @@ import getAssetUrl from '../utils/imageUrl';
 import { buildWhatsAppUrl, formatAppointmentSummaryText, normalizeWhatsAppPhone } from '../utils/whatsapp';
 import RelatedDoctor from '../components/RelatedDoctor';
 import WhatsAppConfirmationReceipt from '../components/WhatsAppConfirmationReceipt';
+import useFamily from '../utils/useFamily';
 import { bookableDays, DEFAULT_SCHEDULE, formatDateKey, freeTimes, isDayOpen } from '../utils/slots';
 import { assets } from '../assets/assets_frontend/assets';
 
@@ -28,6 +29,8 @@ const Appointment = () => {
   const [currentMedications, setCurrentMedications] = useState('');
   const [preferredPaymentMethod, setPreferredPaymentMethod] = useState('clinic_pay');
   const [insuranceProvider, setInsuranceProvider] = useState('');
+  const { family } = useFamily();
+  const [memberId, setMemberId] = useState('');
   const [patientName, setPatientName] = useState('');
   const [patientEmail, setPatientEmail] = useState('');
   const [whatsappNumber, setWhatsappNumber] = useState('');
@@ -192,6 +195,7 @@ const Appointment = () => {
           slotTime: selectedTime,
           reason,
           patientName,
+          memberId,
           patientEmail,
           whatsappNumber,
           consultationType,
@@ -488,8 +492,20 @@ const Appointment = () => {
         )}
 
         <div className="mt-6 max-w-2xl space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          {token && (
             <div>
+              <label htmlFor="booking-for" className="block text-sm font-medium text-gray-700">Who is this visit for?</label>
+              <div className="mt-1.5 flex flex-wrap items-center gap-3">
+                <select id="booking-for" value={memberId} onChange={(e) => setMemberId(e.target.value)} className="min-w-48 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-primary focus:outline-none">
+                  <option value="">Me</option>
+                  {(family || []).map((member) => <option key={member._id} value={member._id}>{member.name}</option>)}
+                </select>
+                <Link to="/family" className="text-sm text-primary hover:underline">{family?.length ? 'Manage family' : 'Book for a child or parent'}</Link>
+              </div>
+            </div>
+          )}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className={memberId ? 'hidden' : undefined}>
               <label htmlFor="booking-name" className="block text-sm font-medium text-gray-700">
                 Patient Name
               </label>
