@@ -11,7 +11,7 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const { setAToken, backendUrl } = useContext(AdminContext);
+  const { signIn, backendUrl } = useContext(AdminContext);
   const { setDToken } = useContext(DoctorContext);
 
   const onSubmitHandler = async (event) => {
@@ -22,8 +22,7 @@ const Login = () => {
       if (role === 'Admin') {
         const { data } = await axios.post(`${backendUrl}/api/admin/login`, { email, password });
         if (data.success) {
-          localStorage.setItem('aToken', data.token);
-          setAToken(data.token);
+          signIn(data);
         } else {
           toast.error(data.message || 'Unable to sign in.');
         }
@@ -110,7 +109,7 @@ const Login = () => {
         <p className="w-full text-center text-xs text-gray-500">
           {role === 'Admin' ? (
             <>
-              Are you a doctor?{' '}
+              Cashiers and managers sign in here too. Are you a doctor?{' '}
               <button type="button" onClick={() => setRole('Doctor')} className="text-primary underline">
                 Switch to Doctor login
               </button>

@@ -61,7 +61,7 @@ const Dashboard = () => {
         {
           label: 'Total Revenue',
           value: <>Rs. <CountUp value={dashboardData.revenue || 0} /></>,
-          sub: 'Completed & paid visits',
+          sub: `Rs. ${(dashboardData.collected || 0).toLocaleString('en-US')} received · Rs. ${(dashboardData.outstanding || 0).toLocaleString('en-US')} owed`,
         },
         {
           label: 'Doctors',
@@ -130,6 +130,9 @@ const Dashboard = () => {
                   }`}
                 >
                   Email SMTP: {health.channels?.emailConfigured ? 'Active' : 'Not Configured'}
+                </span>
+                <span className={`rounded-full px-2.5 py-0.5 font-medium ${health.channels?.cardPayments ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'}`}>
+                  Online cards: {health.channels?.cardPayments ? 'Active' : 'Off'}
                 </span>
                 <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-indigo-700 font-medium">
                   WhatsApp: {health.channels?.whatsappMode || 'direct_link'}

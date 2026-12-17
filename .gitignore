@@ -13,6 +13,9 @@ build/
 # Local uploaded images
 backend/uploads/
 
+# Payment screenshots sent by patients
+backend/private/
+
 # Logs & OS files
 *.log
 .DS_Store

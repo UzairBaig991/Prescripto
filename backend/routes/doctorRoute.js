@@ -10,6 +10,7 @@ import {
   loginDoctor,
   getDoctorDashboard,
   getDoctorAppointments,
+  getDoctorEarnings,
   completeDoctorAppointment,
   cancelDoctorAppointment,
   getDoctorProfile,
@@ -41,6 +42,7 @@ doctorRouter.get('/:id/waitlist-count', getWaitlistDemand);
 doctorRouter.post('/login', loginLimiter, loginDoctor);
 doctorRouter.get('/dashboard', authDoctor, getDoctorDashboard);
 doctorRouter.get('/appointments', authDoctor, getDoctorAppointments);
+doctorRouter.get('/earnings', authDoctor, getDoctorEarnings);
 doctorRouter.patch('/appointments/:id/complete', authDoctor, completeDoctorAppointment);
 doctorRouter.patch('/appointments/:id/cancel', authDoctor, cancelDoctorAppointment);
 doctorRouter.post('/appointments/:id/remind-email', authDoctor, sendDoctorAppointmentReminder);

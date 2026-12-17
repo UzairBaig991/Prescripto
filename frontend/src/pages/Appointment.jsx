@@ -633,6 +633,7 @@ const Appointment = () => {
                   className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs"
                 >
                   <option value="clinic_pay">Pay at Clinic Reception</option>
+                  <option value="pay_online">Pay Online Now (card or mobile transfer)</option>
                   <option value="upfront_express">Express Check-In (details ready, pay on arrival)</option>
                   <option value="insurance">Health Insurance Coverage</option>
                 </select>
@@ -668,7 +669,7 @@ const Appointment = () => {
               <span>Doctor: <strong className="text-gray-900">{docInfo.name}</strong></span>
               <span>
                 Fee: <strong className="text-gray-900">{currencySymbol} {docInfo.fees}</strong>{' '}
-                ({preferredPaymentMethod === 'upfront_express' ? 'Express, on arrival' : preferredPaymentMethod === 'insurance' ? 'Insurance' : 'At clinic'})
+                ({preferredPaymentMethod === 'pay_online' ? 'Pay online after booking' : preferredPaymentMethod === 'upfront_express' ? 'Express, on arrival' : preferredPaymentMethod === 'insurance' ? 'Insurance' : 'At clinic'})
               </span>
               <span>
                 Date:{' '}
@@ -794,10 +795,11 @@ const Appointment = () => {
           whatsappAutoSent={confirmedBooking.autoSent}
           whatsappPhone={confirmedBooking.whatsappPhone}
           whatsappUrl={confirmedBooking.whatsappUrl}
-          primaryActionLabel="Go to My Appointments"
+          primaryActionLabel={preferredPaymentMethod === 'pay_online' ? 'Continue to Payment' : 'Go to My Appointments'}
           onPrimaryAction={() => {
+            const payNow = preferredPaymentMethod === 'pay_online' && confirmedBooking.appointment?._id;
             setConfirmedBooking(null);
-            navigate('/my-appointment');
+            navigate(payNow ? `/my-appointment?pay=${payNow}` : '/my-appointment');
           }}
           onClose={() => setConfirmedBooking(null)}
         />

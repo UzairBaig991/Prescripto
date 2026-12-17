@@ -1,22 +1,35 @@
-import {createContext, useState} from "react";
+import { createContext, useCallback, useState } from 'react';
 
-export const AdminContext = createContext()
+export const AdminContext = createContext();
 
 const AdminContextProvider = (props) => {
-    
-    const [aToken,setAToken] = useState(localStorage.getItem('aToken')?localStorage.getItem('aToken'):'')
-    const backendUrl = (import.meta.env.VITE_BACKEND_URL || 'http://localhost:4000').replace(/\/+$/, '')
+  const [aToken, setAToken] = useState(localStorage.getItem('aToken') || '');
+  // Decides which pages are shown. The server checks permissions on every request.
+  const [aRole, setARole] = useState(localStorage.getItem('aRole') || 'admin');
+  const [aName, setAName] = useState(localStorage.getItem('aName') || 'Administrator');
+  const backendUrl = (import.meta.env.VITE_BACKEND_URL || 'http://localhost:4000').replace(/\/+$/, '');
 
-    const value = {
-       aToken,setAToken, 
-       backendUrl,
-    }
+  const signIn = useCallback(({ token, role = 'admin', name = 'Administrator' }) => {
+    localStorage.setItem('aToken', token);
+    localStorage.setItem('aRole', role);
+    localStorage.setItem('aName', name);
+    setARole(role);
+    setAName(name);
+    setAToken(token);
+  }, []);
 
-    return (
-        <AdminContext.Provider value={value}>
-            {props.children}
-        </AdminContext.Provider>
-    )
-}
+  const value = {
+    aToken,
+    setAToken,
+    signIn,
+    aRole,
+    aName,
+    isOwner: aRole === 'admin',
+    canManageMoney: aRole === 'admin' || aRole === 'manager',
+    backendUrl,
+  };
 
-export default AdminContextProvider
+  return <AdminContext.Provider value={value}>{props.children}</AdminContext.Provider>;
+};
+
+export default AdminContextProvider;

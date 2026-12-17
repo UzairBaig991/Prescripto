@@ -50,6 +50,8 @@ export const formatAppointmentConfirmationLetter = (appointment) => {
   const isVideo = appointment?.consultationType === 'video';
   const paymentLabel = appointment?.payment
     ? 'Paid'
+    : appointment?.preVisitIntake?.preferredPaymentMethod === 'pay_online'
+      ? 'Online (not paid yet)'
     : appointment?.preVisitIntake?.preferredPaymentMethod === 'upfront_express'
       ? 'Express check-in (pay on arrival)'
       : appointment?.preVisitIntake?.preferredPaymentMethod === 'insurance'

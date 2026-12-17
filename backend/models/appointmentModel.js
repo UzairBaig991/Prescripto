@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { computeVerificationCode } from "../utils/verification.js";
+import { billingSummary } from "../utils/billing.js";
 
 const appointmentSchema = new mongoose.Schema({
   bookingRef: { type: String, default: "", index: true },
@@ -12,7 +13,14 @@ const appointmentSchema = new mongoose.Schema({
   amount: { type: Number, required: true },
   date: { type: Number, required: true },
   cancelled: { type: Boolean, default: false },
+  // True once the bill is settled. The totals below are only changed through
+  // utils/paymentService.js, alongside a row in the payment ledger.
   payment: { type: Boolean, default: false },
+  amountPaid: { type: Number, default: 0 },
+  amountRefunded: { type: Number, default: 0 },
+  discountAmount: { type: Number, default: 0 },
+  discountReason: { type: String, default: "", maxlength: 200 },
+  appliedPayments: { type: [String], default: [], select: false },
   isCompleted: { type: Boolean, default: false },
   consultationType: { type: String, enum: ["in-person", "video"], default: "in-person" },
   meetingLink: { type: String, default: "" },
@@ -38,7 +46,7 @@ const appointmentSchema = new mongoose.Schema({
     currentMedications: { type: String, default: "", maxlength: 400 },
     preferredPaymentMethod: {
       type: String,
-      enum: ["clinic_pay", "upfront_express", "insurance"],
+      enum: ["clinic_pay", "pay_online", "upfront_express", "insurance"],
       default: "clinic_pay",
     },
     insuranceProvider: { type: String, default: "", maxlength: 120 },
@@ -64,6 +72,10 @@ const appointmentSchema = new mongoose.Schema({
 // Tamper-proof code printed on receipts and prescriptions; checked by /api/verify.
 appointmentSchema.virtual("verificationCode").get(function getVerificationCode() {
   return this.bookingRef ? computeVerificationCode(this._id, this.bookingRef) : "";
+});
+// Fee, paid, refunded and balance, worked out the same way everywhere.
+appointmentSchema.virtual("billing").get(function getBilling() {
+  return billingSummary(this);
 });
 appointmentSchema.set("toJSON", { virtuals: true, id: false });
 

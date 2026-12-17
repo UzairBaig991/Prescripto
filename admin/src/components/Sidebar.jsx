@@ -5,70 +5,78 @@ import { DoctorContext } from '../context/DoctorContext';
 import { assets } from '../assets/assets';
 
 const linkClass = ({ isActive }) =>
-  `flex items-center gap-3 py-3.5 px-3 md:px-9 md:min-w-72 cursor-pointer transition ${
+  `flex items-center gap-3 py-3 px-3 md:px-9 md:min-w-72 cursor-pointer transition ${
     isActive ? 'bg-[#F2F3FF] border-r-4 border-primary font-medium text-gray-900' : 'hover:bg-gray-50'
   }`;
 
+const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' };
+const icons = {
+  cash: <path d="M3 7h18v10H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 10v4M18 10v4" />,
+  receipt: <path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" />,
+  chart: <path d="M4 20h16M7 16v-5M12 16V6M17 16v-8" />,
+  wallet: <path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 7a2 2 0 0 1 2-2h10v2M16 13.5h.01" />,
+  staff: <path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5a6.5 6.5 0 0 1 3.5 5.5" />,
+  log: <path d="M12 8v4l3 2M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5M3.5 4v4.5H8" />,
+};
+
+const Item = ({ to, label, image, icon, color }) => (
+  <NavLink className={linkClass} to={to} title={label}>
+    {icon ? (
+      <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0" aria-hidden="true" {...stroke}>{icons[icon]}</svg>
+    ) : (
+      <img src={image} alt="" className={color ? 'h-6 w-6 rounded-md' : undefined} data-color-icon={color || undefined} />
+    )}
+    <span className="sr-only md:not-sr-only">{label}</span>
+  </NavLink>
+);
+
+const Heading = ({ children }) => (
+  <li className="hidden px-9 pb-1 pt-5 text-xs font-semibold text-gray-500 md:block">{children}</li>
+);
+
 const Sidebar = () => {
-  const { aToken } = useContext(AdminContext);
+  const { aToken, isOwner, canManageMoney } = useContext(AdminContext);
   const { dToken } = useContext(DoctorContext);
 
   return (
-    <div className="fx-nav sticky top-[61px] min-h-[calc(100vh-61px)] self-stretch border-r shrink-0">
+    <nav aria-label="Main" className="fx-nav sticky top-[61px] min-h-[calc(100vh-61px)] self-stretch border-r shrink-0">
       {aToken && (
-        <ul className="text-[#515151] mt-5">
-          <NavLink className={linkClass} to="/admin-dashboard">
-            <img src={assets.home_icon} alt="" />
-            <p className="hidden md:block">Dashboard</p>
-          </NavLink>
-          <NavLink className={linkClass} to="/all-appointments">
-            <img src={assets.appointment_icon} alt="" />
-            <p className="hidden md:block">Appointments</p>
-          </NavLink>
-          <NavLink className={linkClass} to="/add-doctor">
-            <img src={assets.add_icon} alt="" />
-            <p className="hidden md:block">Add Doctor</p>
-          </NavLink>
-          <NavLink className={linkClass} to="/doctor-list">
-            <img src={assets.people_icon} alt="" />
-            <p className="hidden md:block">Doctors List</p>
-          </NavLink>
-          <NavLink className={linkClass} to="/patients">
-            <img src={assets.patients_icon || assets.people_icon} alt="" className="w-6 h-6 rounded-md" data-color-icon />
-            <p className="hidden md:block">Patients</p>
-          </NavLink>
-          <NavLink className={linkClass} to="/messages">
-            <img src={assets.appointment_icon} alt="" />
-            <p className="hidden md:block">Messages</p>
-          </NavLink>
-          <NavLink className={linkClass} to="/communications">
-            <img src={assets.home_icon} alt="" />
-            <p className="hidden md:block">Email &amp; WhatsApp</p>
-          </NavLink>
-          <NavLink className={linkClass} to="/announcements">
-            <img src={assets.add_icon} alt="" />
-            <p className="hidden md:block">Announcements</p>
-          </NavLink>
+        <ul className="mb-8 mt-5 text-[#515151]">
+          {isOwner && (
+            <>
+              <Item to="/admin-dashboard" label="Dashboard" image={assets.home_icon} />
+              <Item to="/all-appointments" label="Appointments" image={assets.appointment_icon} />
+              <Item to="/add-doctor" label="Add Doctor" image={assets.add_icon} />
+              <Item to="/doctor-list" label="Doctors List" image={assets.people_icon} />
+              <Item to="/patients" label="Patients" image={assets.patients_icon || assets.people_icon} color />
+              <Item to="/messages" label="Messages" image={assets.appointment_icon} />
+              <Item to="/communications" label="Email & WhatsApp" image={assets.home_icon} />
+              <Item to="/announcements" label="Announcements" image={assets.add_icon} />
+            </>
+          )}
+          <Heading>Billing</Heading>
+          <Item to="/cash-desk" label="Cash Desk" icon="cash" />
+          <Item to="/payments" label="Payments" icon="receipt" />
+          {canManageMoney && <Item to="/income" label="Income Report" icon="chart" />}
+          {isOwner && (
+            <>
+              <Item to="/payment-methods" label="Payment Methods" icon="wallet" />
+              <Item to="/staff" label="Staff Accounts" icon="staff" />
+              <Item to="/activity" label="Activity Log" icon="log" />
+            </>
+          )}
         </ul>
       )}
 
       {dToken && !aToken && (
-        <ul className="text-[#515151] mt-5">
-          <NavLink className={linkClass} to="/doctor-dashboard">
-            <img src={assets.home_icon} alt="" />
-            <p className="hidden md:block">Dashboard</p>
-          </NavLink>
-          <NavLink className={linkClass} to="/doctor-appointments">
-            <img src={assets.appointment_icon} alt="" />
-            <p className="hidden md:block">My Appointments</p>
-          </NavLink>
-          <NavLink className={linkClass} to="/doctor-profile">
-            <img src={assets.people_icon} alt="" />
-            <p className="hidden md:block">My Profile</p>
-          </NavLink>
+        <ul className="mt-5 text-[#515151]">
+          <Item to="/doctor-dashboard" label="Dashboard" image={assets.home_icon} />
+          <Item to="/doctor-appointments" label="My Appointments" image={assets.appointment_icon} />
+          <Item to="/doctor-earnings" label="My Earnings" icon="cash" />
+          <Item to="/doctor-profile" label="My Profile" image={assets.people_icon} />
         </ul>
       )}
-    </div>
+    </nav>
   );
 };
 

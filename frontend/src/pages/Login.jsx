@@ -52,7 +52,8 @@ const Login = () => {
 
   useEffect(() => {
     if (token) {
-      navigate(location.state?.from?.pathname || '/', { replace: true });
+      const from = location.state?.from;
+      navigate(from?.pathname ? `${from.pathname}${from.search || ''}` : '/', { replace: true });
     }
   }, [token, navigate, location.state]);
 

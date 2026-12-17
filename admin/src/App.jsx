@@ -17,12 +17,19 @@ import PatientsList from './pages/Admin/PatientsList';
 import Messages from './pages/Admin/Messages';
 import Settings from './pages/Admin/Settings';
 import Announcements from './pages/Admin/Announcements';
+import CashDesk from './pages/Finance/CashDesk';
+import Payments from './pages/Finance/Payments';
+import Reports from './pages/Finance/Reports';
+import PaymentAccounts from './pages/Finance/PaymentAccounts';
+import Staff from './pages/Finance/Staff';
+import ActivityLog from './pages/Finance/ActivityLog';
+import DoctorEarnings from './pages/Doctor/DoctorEarnings';
 import DoctorDashboard from './pages/Doctor/DoctorDashboard';
 import DoctorAppointments from './pages/Doctor/DoctorAppointments';
 import DoctorProfile from './pages/Doctor/DoctorProfile';
 
 const App = () => {
-  const { aToken, setAToken } = useContext(AdminContext);
+  const { aToken, setAToken, isOwner, canManageMoney } = useContext(AdminContext);
   const { dToken, setDToken } = useContext(DoctorContext);
   const { pathname } = useLocation();
 
@@ -77,7 +84,14 @@ const App = () => {
         <Sidebar />
         <div key={pathname} className="fx-page flex min-w-0 flex-1 items-start [&>*]:min-w-0">
         <Routes>
-          {aToken ? (
+          {aToken && !isOwner ? (
+            <>
+              <Route path="/cash-desk" element={<CashDesk />} />
+              <Route path="/payments" element={<Payments />} />
+              {canManageMoney && <Route path="/income" element={<Reports />} />}
+              <Route path="*" element={<Navigate to="/cash-desk" replace />} />
+            </>
+          ) : aToken ? (
             <>
               <Route path="/" element={<Navigate to="/admin-dashboard" replace />} />
               <Route path="/admin-dashboard" element={<Dashboard />} />
@@ -88,6 +102,12 @@ const App = () => {
               <Route path="/messages" element={<Messages />} />
               <Route path="/communications" element={<Settings />} />
               <Route path="/announcements" element={<Announcements />} />
+              <Route path="/cash-desk" element={<CashDesk />} />
+              <Route path="/payments" element={<Payments />} />
+              <Route path="/income" element={<Reports />} />
+              <Route path="/payment-methods" element={<PaymentAccounts />} />
+              <Route path="/staff" element={<Staff />} />
+              <Route path="/activity" element={<ActivityLog />} />
               <Route path="*" element={<Navigate to="/admin-dashboard" replace />} />
             </>
           ) : (
@@ -95,6 +115,7 @@ const App = () => {
               <Route path="/" element={<Navigate to="/doctor-dashboard" replace />} />
               <Route path="/doctor-dashboard" element={<DoctorDashboard />} />
               <Route path="/doctor-appointments" element={<DoctorAppointments />} />
+              <Route path="/doctor-earnings" element={<DoctorEarnings />} />
               <Route path="/doctor-profile" element={<DoctorProfile />} />
               <Route path="*" element={<Navigate to="/doctor-dashboard" replace />} />
             </>

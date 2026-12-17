@@ -24,7 +24,6 @@ import {
   deleteUserMedication,
   switchAppointmentMode,
   addUserFollowUpMessage,
-  payAppointment,
 } from '../controllers/userController.js';
 import { joinWaitlist, getMyWaitlist, leaveWaitlist } from '../controllers/careController.js';
 import { forgotPassword, resetPassword, logoutAllDevices } from '../controllers/accountController.js';
@@ -64,7 +63,6 @@ userRouter.get('/medications', authUser, getUserMedications);
 userRouter.post('/medications', authUser, addUserMedication);
 userRouter.patch('/medications/:id/toggle-today', authUser, toggleMedicationTakenToday);
 userRouter.delete('/medications/:id', authUser, deleteUserMedication);
-userRouter.post('/pay-appointment', authUser, payAppointment);
 userRouter.get('/waitlist', authUser, getMyWaitlist);
 userRouter.post('/waitlist', authUser, joinWaitlist);
 userRouter.delete('/waitlist/:id', authUser, leaveWaitlist);

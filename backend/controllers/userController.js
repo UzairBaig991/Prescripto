@@ -19,6 +19,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { isSlotValidForSchedule, computeDualPhaseTiming, normalizeSchedule } from '../utils/scheduleHelper.js';
 import { isSlotLockedByOther, releaseSlot } from '../utils/slotLockManager.js';
+import { expireOpenCheckout } from '../utils/paymentService.js';
 import {
   sendPatientWelcomeEmail,
   sendAppointmentConfirmationEmail,
@@ -337,7 +338,7 @@ const bookAppointment = async (req, res) => {
 
     const visitTiming = visitTimingFor(slotTime, doctorRecord.schedule);
 
-    const allowedPayments = ['clinic_pay', 'upfront_express', 'insurance'];
+    const allowedPayments = ['clinic_pay', 'pay_online', 'upfront_express', 'insurance'];
     const preferredPaymentMethod = allowedPayments.includes(preVisitIntake?.preferredPaymentMethod)
       ? preVisitIntake.preferredPaymentMethod
       : 'clinic_pay';
@@ -364,7 +365,7 @@ const bookAppointment = async (req, res) => {
         userData: patientSnapshot,
         docData: doctorSnapshot,
         amount: docData.fees,
-        // A payment *preference* is not a payment: the clinic marks it paid on receipt.
+        // A payment *preference* is not a payment: the ledger marks it paid on receipt.
         payment: false,
         slotTime,
         slotDate,
@@ -587,6 +588,7 @@ const cancelAppointment = async (req, res) => {
       docName: appointment.docData?.name,
       excludeUserId: req.userId,
     });
+    expireOpenCheckout(appointment._id);
     sendAppointmentCancelledEmail(appointment, 'cancelled by you').catch(() => {});
     sendAppointmentCancelledWhatsApp(appointment, 'cancelled by you').catch(() => {});
     createNotification(
@@ -596,7 +598,7 @@ const cancelAppointment = async (req, res) => {
       'cancel'
     );
 
-    res.json({ success: true, message: 'Appointment cancelled successfully' });
+    res.json({ success: true, message: 'Appointment cancelled successfully', appointment });
   } catch (error) {
     console.error('Error in cancelAppointment:', error.message);
     sendServerError(res, error);
@@ -1049,14 +1051,6 @@ const getAppointmentReceiptByRef = async (req, res) => {
   }
 };
 
-// Online payments are unavailable until a payment provider is configured.
-const payAppointment = async (req, res) => {
-  res.status(501).json({
-    success: false,
-    message: 'Online payment is not available yet. Please pay at your appointment.',
-  });
-};
-
 export {
   registerUser,
   loginUser,
@@ -1082,5 +1076,4 @@ export {
   deleteUserMedication,
   switchAppointmentMode,
   addUserFollowUpMessage,
-  payAppointment,
 };

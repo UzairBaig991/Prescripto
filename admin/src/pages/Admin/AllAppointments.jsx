@@ -1,7 +1,10 @@
 import { useContext, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
+import { Link } from 'react-router-dom';
 import { AdminContext } from '../../context/AdminContext';
+import { Pill } from '../../components/finance/ui';
+import { BILL_STATUS, formatRs } from '../../utils/finance';
 import { getPatientReminderWhatsAppInfo } from '../../utils/whatsapp';
 
 const formatDate = (date) => {
@@ -69,7 +72,7 @@ const AllAppointments = () => {
       }
       setAppointments((current) =>
         current.map((appointment) =>
-          appointment._id === appointmentId ? updater(appointment) : appointment
+          appointment._id === appointmentId ? data.appointment || updater(appointment) : appointment
         )
       );
       toast.success(data.message);
@@ -148,7 +151,7 @@ const AllAppointments = () => {
       a.slotDate || '',
       a.slotTime || '',
       a.amount ?? 0,
-      a.payment ? 'Paid' : 'At clinic',
+      BILL_STATUS[a.billing.status].label,
       getStatus(a),
     ]);
     const csv = [headers, ...rows].map((row) => row.map(escapeCell).join(',')).join('\n');
@@ -308,15 +311,7 @@ const AllAppointments = () => {
                       </td>
                       <td className="px-5 py-4">Rs. {appointment.amount}</td>
                       <td className="px-5 py-4">
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                            appointment.payment
-                              ? 'bg-emerald-50 text-emerald-700'
-                              : 'bg-gray-100 text-gray-600'
-                          }`}
-                        >
-                          {appointment.payment ? 'Paid' : 'At clinic'}
-                        </span>
+                        <Pill status={appointment.billing.status} map={BILL_STATUS} />
                       </td>
                       <td className="px-5 py-4">
                         <span
@@ -407,17 +402,13 @@ const AllAppointments = () => {
                           >
                             Receipt
                           </button>
-                          {!appointment.cancelled && !appointment.payment && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                runAction(appointment._id, 'pay', (a) => ({ ...a, payment: true }))
-                              }
-                              disabled={isBusy}
-                              className="whitespace-nowrap rounded border border-emerald-200 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
+                          {(appointment.billing.balance > 0 || appointment.billing.status === 'refund_due') && (
+                            <Link
+                              to={`/cash-desk?visit=${appointment._id}`}
+                              className="whitespace-nowrap rounded border border-emerald-200 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
                             >
-                              Mark Paid
-                            </button>
+                              {appointment.billing.status === 'refund_due' ? 'Refund' : 'Take Payment'}
+                            </Link>
                           )}
                         </div>
                       </td>
@@ -433,7 +424,7 @@ const AllAppointments = () => {
       {/* Front-Desk White-Paper Confirmation Receipt Modal */}
       {receiptTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="paper-receipt-sheet w-full max-w-lg rounded-xl overflow-hidden shadow-2xl border border-slate-300" style={{ backgroundColor: '#ffffff', color: '#0f172a' }}>
+          <div className="paper-receipt-sheet paper-receipt-print-area w-full max-w-lg rounded-xl overflow-hidden shadow-2xl border border-slate-300" style={{ backgroundColor: '#ffffff', color: '#0f172a' }}>
             <div className="h-2 bg-slate-900" />
             <div className="h-1 bg-emerald-600" />
             <div className="p-6">
@@ -487,12 +478,13 @@ const AllAppointments = () => {
                 <div className="grid grid-cols-3 px-3.5 py-2" style={{ backgroundColor: '#f8fafc' }}>
                   <dt className="font-semibold" style={{ color: '#64748b' }}>Fee &amp; Payment</dt>
                   <dd className="col-span-2 font-bold" style={{ color: '#0f172a' }}>
-                    Rs. {receiptTarget.amount ?? 0} ({receiptTarget.payment ? 'PAID' : 'Pay at clinic'})
+                    {formatRs(receiptTarget.billing.net)} ({BILL_STATUS[receiptTarget.billing.status].label}
+                    {receiptTarget.billing.status === 'partial' && `, ${formatRs(receiptTarget.billing.balance)} due`})
                   </dd>
                 </div>
               </dl>
 
-              <div className="mt-5 flex justify-end gap-2">
+              <div className="no-print mt-5 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => window.print()}

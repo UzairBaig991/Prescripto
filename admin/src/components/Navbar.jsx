@@ -6,7 +6,7 @@ import { DoctorContext } from '../context/DoctorContext';
 import { runThemeTransition } from '../utils/theme';
 
 const Navbar = () => {
-  const { aToken, setAToken } = useContext(AdminContext);
+  const { aToken, setAToken, aRole, aName, isOwner } = useContext(AdminContext);
   const { dToken, setDToken } = useContext(DoctorContext);
   const navigate = useNavigate();
   // index.html applies the saved or system theme before React mounts; start from that.
@@ -39,13 +39,13 @@ const Navbar = () => {
     <div className="sticky top-0 z-30 flex justify-between items-center px-4 sm:px-10 py-3 border-b fx-nav">
       <div className="flex items-center gap-2 text-xs">
         <img
-          onClick={() => navigate(aToken ? '/admin-dashboard' : '/doctor-dashboard')}
+          onClick={() => navigate(aToken ? (isOwner ? '/admin-dashboard' : '/cash-desk') : '/doctor-dashboard')}
           className="w-36 sm:w-40 cursor-pointer"
           src={assets.admin_logo}
           alt="Prescripto"
         />
         <p className="hidden sm:block border px-2.5 py-0.5 rounded-full border-gray-500 text-gray-600 font-medium">
-          {aToken ? 'Admin' : 'Doctor'}
+          {!aToken ? 'Doctor' : isOwner ? 'Admin' : `${aName} · ${aRole === 'manager' ? 'Manager' : 'Cashier'}`}
         </p>
       </div>
       <div className="flex items-center gap-3">

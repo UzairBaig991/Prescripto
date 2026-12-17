@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import MyWaitlistPanel from '../components/MyWaitlistPanel';
 import axios from 'axios';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { AppContext } from '../Context/AppContext';
 import getAssetUrl from '../utils/imageUrl';
@@ -12,6 +12,8 @@ import {
 import { buildGoogleCalendarUrl, downloadAppointmentIcs } from '../utils/calendar';
 import WhatsAppConfirmationReceipt from '../components/WhatsAppConfirmationReceipt';
 import DigitalPrescriptionLetter from '../components/DigitalPrescriptionLetter';
+import PaymentDialog from '../components/PaymentDialog';
+import { describeBill } from '../utils/billing';
 import { assets } from '../assets/assets_frontend/assets';
 
 const formatAppointmentDate = (date) => {
@@ -42,6 +44,9 @@ const MyAppointments = () => {
   const navigate = useNavigate();
 
   const [appointments, setAppointments] = useState([]);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [payTarget, setPayTarget] = useState(null);
+  const [reviewing, setReviewing] = useState(() => new Set());
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('Upcoming');
   const [searchQuery, setSearchQuery] = useState('');
@@ -155,6 +160,30 @@ const MyAppointments = () => {
     loadAppointments();
   }, [loadAppointments]);
 
+  // Visits whose transfer the clinic is still checking can't be paid again.
+  useEffect(() => {
+    if (!token) return undefined;
+    let active = true;
+    axios
+      .get(`${backendUrl}/api/payments/mine`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(({ data }) => {
+        if (active) setReviewing(new Set(data.payments.filter((row) => row.status === 'pending').map((row) => row.appointmentId)));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [appointments, backendUrl, token]);
+
+  // Arriving from a booking with "Pay online" opens the payment straight away.
+  const payId = searchParams.get('pay');
+  useEffect(() => {
+    if (!payId || appointments.length === 0) return;
+    const target = appointments.find((item) => item._id === payId && item.billing?.balance > 0);
+    if (target) setPayTarget(target);
+    setSearchParams({}, { replace: true });
+  }, [appointments, payId, setSearchParams]);
+
   const counts = useMemo(() => {
     const summary = { All: appointments.length, Upcoming: 0, Completed: 0, Cancelled: 0, Prescriptions: 0 };
     for (const appt of appointments) {
@@ -215,7 +244,7 @@ const MyAppointments = () => {
       toast.success('Appointment cancelled.');
       setAppointments((current) =>
         current.map((appointment) =>
-          appointment._id === appointmentId ? { ...appointment, cancelled: true } : appointment
+          appointment._id === appointmentId ? data.appointment || { ...appointment, cancelled: true } : appointment
         )
       );
       setCancelTarget(null);
@@ -479,15 +508,24 @@ const MyAppointments = () => {
                   <p className="mt-2">
                     Fee:{' '}
                     <span className="font-medium text-gray-800">
-                      {currencySymbol} {appointment.amount}
+                      {currencySymbol} {appointment.billing?.net ?? appointment.amount}
                     </span>{' '}
-                    · <span className={appointment.payment ? 'text-green-700' : 'text-gray-500'}>
-                      {appointment.payment ? 'Paid' : 'Pay at clinic'}
+                    · <span className={describeBill(appointment.billing, reviewing.has(appointment._id)).tone}>
+                      {describeBill(appointment.billing, reviewing.has(appointment._id)).text}
                     </span>
                   </p>
                 </div>
 
                 <div className="flex flex-col gap-2 sm:min-w-52">
+                  {appointment.billing?.balance > 0 && !reviewing.has(appointment._id) && (
+                    <button
+                      type="button"
+                      onClick={() => setPayTarget(appointment)}
+                      className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90"
+                    >
+                      Pay {currencySymbol} {appointment.billing.balance}
+                    </button>
+                  )}
                   {status === 'Upcoming' && (
                     <>
                       {appointment.consultationType === 'video' && appointment.meetingLink && (
@@ -822,6 +860,17 @@ const MyAppointments = () => {
         />
       )}
 
+      {payTarget && (
+        <PaymentDialog
+          appointment={payTarget}
+          onClose={() => setPayTarget(null)}
+          onSubmitted={() => {
+            setPayTarget(null);
+            loadAppointments();
+          }}
+        />
+      )}
+
       {/* Calm Cancel Confirmation Modal */}
       {cancelTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -831,6 +880,11 @@ const MyAppointments = () => {
               Your slot with <span className="font-medium text-gray-900">{cancelTarget.docData?.name}</span> on{' '}
               {formatAppointmentDate(cancelTarget.slotDate)} at {cancelTarget.slotTime} will be released.
             </p>
+            {cancelTarget.billing?.held > 0 && (
+              <p className="mt-2 text-sm text-gray-600">
+                The clinic will refund the {currencySymbol} {cancelTarget.billing.held} you have paid.
+              </p>
+            )}
             <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"

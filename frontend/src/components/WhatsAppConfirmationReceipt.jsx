@@ -11,6 +11,7 @@ import { buildVerificationUrl, formatVerificationCode } from '../utils/verificat
 const formatPaymentLabel = (appointment) => {
   if (appointment?.payment) return 'PAID';
   const method = appointment?.preVisitIntake?.preferredPaymentMethod;
+  if (method === 'pay_online') return 'Online payment (not paid yet)';
   if (method === 'upfront_express') return 'Express check-in (pay on arrival)';
   if (method === 'insurance') {
     const provider = appointment?.preVisitIntake?.insuranceProvider;
@@ -209,7 +210,7 @@ const drawPaperReceiptToCanvas = (appointment, bookingRef, currencySymbol) => {
   ctx.textAlign = 'right';
   ctx.fillStyle = '#0f172a';
   ctx.font = 'bold 24px sans-serif';
-  ctx.fillText(`${currencySymbol} ${appointment?.amount ?? 0}`, width - 78, y + 60);
+  ctx.fillText(`${currencySymbol} ${appointment?.billing?.net ?? appointment?.amount ?? 0}`, width - 78, y + 60);
   ctx.fillStyle = '#047857';
   ctx.font = 'bold 12px sans-serif';
   ctx.fillText(appointment?.payment ? 'STATUS: PAID' : 'STATUS: CONFIRMED', width - 78, y + 84);
@@ -588,7 +589,7 @@ const WhatsAppConfirmationReceipt = ({
                 </div>
                 <div className="text-right">
                   <p className="text-xl sm:text-2xl font-extrabold text-slate-900 paper-ink leading-none">
-                    {currencySymbol} {appointment.amount ?? 0}
+                    {currencySymbol} {appointment.billing?.net ?? appointment.amount ?? 0}
                   </p>
                   <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700 paper-ink-emerald">
                     {appointment.payment ? '✓ Payment Settled' : '✓ Slot Confirmed'}

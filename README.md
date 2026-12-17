@@ -4,6 +4,19 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 
 ## Features
 
+### Payments & Billing
+- **Cash Desk** (`/cash-desk`): find a visit, take cash, card-machine, Easypaisa, JazzCash, bank or insurance payments, see the change to give, accept part payments and print a numbered receipt
+- **Cash drawer shifts**: each person opens a drawer with a float, records cash in/out, and closes it with a count. The difference is saved
+- **Pay from home**: patients pay by card (Stripe Checkout) or report an Easypaisa / JazzCash / bank transfer with an optional screenshot, which staff approve or reject
+- **Billing page** (`/billing`): what the patient owes, payment history and printable receipts
+- **Refunds, discounts and voids**: each needs a reason. Card refunds go back through Stripe, and paid visits that are cancelled appear under **Refunds due**
+- **Income Report** (`/income`): collected, refunded and net money by day, method and doctor, money still owed, drawer history and CSV export
+- **Staff accounts**: *Cashier* (collect and run a drawer) and *Manager* (also approve, refund, discount, report). Staff only see billing pages, never medical notes
+- **Activity Log**: who took, refunded, voided or changed what
+- **Doctor earnings** (`/doctor-earnings`) by month
+
+How it stays correct: every movement of money is a row in an append-only ledger; balances and drawers change with single atomic updates; repeated clicks and repeated Stripe webhooks are recorded once.
+
 ### Patient Web App (`frontend/`)
 - **Aurora glass interface**: slowly drifting gradient backdrop, translucent cards with a light that follows the pointer, frosted navbar and dialogs, an animated heartbeat hero, scroll reveals and count-up statistics. All motion stops for people who prefer reduced motion
 - **Live slot-hold countdown**: a ring timer shows how long your chosen time is reserved; switching time or leaving the page frees it for others immediately
@@ -49,7 +62,7 @@ Prescripto is a full-stack doctor appointment booking and clinic management plat
 ### Admin & Doctor Portal (`admin/`)
 - Role-based login switching between **Admin Portal** and **Doctor Portal** with sticky frosted-glass navbar and **Midnight Indigo Dark Mode** switch
 - **Admin Analytics Dashboard** with live **System Health & Channel Status Bar** (DB state, uptime, memory, Email SMTP, WhatsApp mode), clinic revenue, speciality demand breakdown, top doctors leaderboard, and recent bookings
-- **Admin Appointment Management** with Booking Ref / phone search, **Consultation Mode filter** (`In-Clinic` / `Video`), status filters, **Front-Desk White-Paper Receipt Slip Modal**, Mark Completed, inline Cancel confirmation, Mark Paid (clinic payments), **WhatsApp & Email Patient Reminders**, and **CSV Export**
+- **Admin Appointment Management** with Booking Ref / phone search, **Consultation Mode filter** (`In-Clinic` / `Video`), status filters, **Front-Desk White-Paper Receipt Slip Modal**, Mark Completed, inline Cancel confirmation, Take Payment / Refund shortcuts to the Cash Desk, **WhatsApp & Email Patient Reminders**, and **CSV Export**
 - **Clinic Broadcast Announcements** (`/announcements`) to publish, pause, or delete live notices, health camps, and alerts to the patient website banner
 - **Email & WhatsApp Communications Panel** (`/communications`) to verify live SMTP status, send a **Test Email**, and test WhatsApp phone normalization & links
 - **Patients Directory** with search, blood group / allergy badges, emergency contacts, and visit counts
@@ -83,9 +96,29 @@ cd admin && npm test
 
 ## Requirements
 
-- Node.js 18 or newer
+- Node.js 20 or newer
 - MongoDB connection string
 - Optional: SMTP credentials (`EMAIL_USER`, `EMAIL_PASS`) for doctor welcome emails
+
+### Payment end-to-end tests
+
+These start the real API against a throwaway database and a local stand-in for Stripe. They need a MongoDB server you can create test databases on:
+
+```powershell
+cd backend
+$env:TEST_MONGODB_URI = "mongodb://127.0.0.1:27017"
+npm run test:integration
+```
+
+## Set Up Payments
+
+1. Sign in as admin, open **Payment Methods**, and enter the clinic's Easypaisa, JazzCash or bank details.
+2. Open **Staff Accounts** and create a sign-in for each cashier or manager. They use the **Admin** tab of the login page.
+3. Optional, for online cards: set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in `backend/.env`. Register `https://<your-api>/api/payments/webhook` in Stripe for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `checkout.session.expired`. For local testing run `stripe listen --forward-to localhost:4000/api/payments/webhook`.
+
+Stripe accounts are not available to businesses in every country (Pakistan is not on its list), so check this before relying on online cards. Everything else works without Stripe.
+
+Payment screenshots are stored in `backend/private/`, which is never served publicly. Include it in your backups.
 
 ## Configure & Run the API
 
@@ -110,6 +143,10 @@ TZ=Asia/Karachi
 # Optional SMTP credentials (supports Gmail or custom SMTP_HOST / SMTP_PORT / SMTP_SECURE)
 EMAIL_USER=
 EMAIL_PASS=
+# Optional online card payments (see Set Up Payments)
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+STRIPE_CURRENCY=pkr
 # SMTP_HOST=smtp.example.com
 # SMTP_PORT=587
 # SMTP_SECURE=false

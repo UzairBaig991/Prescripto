@@ -6,6 +6,8 @@ import { notifyWaitlistForFreedSlot } from '../utils/waitlist.js';
 import { validateNewPassword } from '../utils/passwordReset.js';
 import { localDateKey } from '../utils/reminderScheduler.js';
 import { isWithinWorkingHours } from '../utils/scheduleHelper.js';
+import { expireOpenCheckout } from '../utils/paymentService.js';
+import { signInStaff } from './staffController.js';
 import waitlistModel from '../models/waitlistModel.js';
 import fs from 'fs';
 import path from 'path';
@@ -141,7 +143,12 @@ const loginAdmin = async (req, res) => {
 
     if (emailMatches && passwordMatches) {
       const token = signRoleToken({ email: configuredAdminEmail }, 'admin');
-      res.json({ success: true, token });
+      return res.json({ success: true, token, role: 'admin', name: 'Administrator' });
+    }
+    // Cashiers and managers use the same form with their own account.
+    const staff = emailMatches ? null : await signInStaff(normalizedInputEmail, password);
+    if (staff) {
+      res.json({ success: true, ...staff });
     } else {
       res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
@@ -196,6 +203,7 @@ const deleteDoctor = async (req, res) => {
         )
         .catch(() => {});
       for (const appt of upcoming) {
+        expireOpenCheckout(appt._id);
         sendAppointmentCancelledEmail(appt, 'cancelled by the clinic (doctor no longer available)').catch(() => {});
       }
     }
@@ -322,7 +330,7 @@ const getDashboardData = async (req, res) => {
     ] = await Promise.all([
       doctorModel.find().select('name speciality available rating reviewCount'),
       userModel.countDocuments(),
-      appointmentModel.find().select('docId docData amount payment isCompleted cancelled'),
+      appointmentModel.find().select('docId docData amount amountPaid amountRefunded discountAmount payment isCompleted cancelled'),
       appointmentModel.find().sort({ date: -1 }).limit(6),
     ]);
 
@@ -330,10 +338,14 @@ const getDashboardData = async (req, res) => {
     let cancelledAppointments = 0;
     let upcomingAppointments = 0;
     let revenue = 0;
+    let collected = 0;
+    let outstanding = 0;
     const specialityMap = new Map();
     const doctorBookingsMap = new Map();
 
     for (const appt of allAppointments) {
+      collected += appt.billing.held;
+      if (appt.isCompleted) outstanding += appt.billing.balance;
       if (appt.cancelled) {
         cancelledAppointments += 1;
       } else if (appt.isCompleted) {
@@ -343,7 +355,7 @@ const getDashboardData = async (req, res) => {
       }
 
       if (!appt.cancelled && (appt.payment || appt.isCompleted)) {
-        revenue += Number(appt.amount) || 0;
+        revenue += appt.billing.net - appt.billing.refunded;
       }
 
       const spec = appt.docData?.speciality || 'Other';
@@ -386,6 +398,8 @@ const getDashboardData = async (req, res) => {
         completedAppointments,
         cancelledAppointments,
         revenue,
+        collected,
+        outstanding,
         averageRating,
         specialityBreakdown,
         topDoctors,
@@ -476,6 +490,7 @@ const cancelAppointmentAdmin = async (req, res) => {
       docName: appointment.docData?.name,
       excludeUserId: appointment.userId,
     });
+    expireOpenCheckout(appointment._id);
     sendAppointmentCancelledEmail(appointment, 'cancelled by clinic admin').catch(() => {});
     sendAppointmentCancelledWhatsApp(appointment, 'cancelled by clinic admin').catch(() => {});
     notificationModel
@@ -487,31 +502,9 @@ const cancelAppointmentAdmin = async (req, res) => {
       })
       .catch(() => {});
 
-    res.json({ success: true, message: 'Appointment cancelled' });
+    res.json({ success: true, message: 'Appointment cancelled', appointment });
   } catch (error) {
     console.error('Error in cancelAppointmentAdmin:', error.message);
-    sendServerError(res, error);
-  }
-};
-
-const markAppointmentPaid = async (req, res) => {
-  try {
-    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-      return res.status(400).json({ success: false, message: 'Invalid appointment ID' });
-    }
-    const appointment = await appointmentModel.findById(req.params.id);
-    if (!appointment) {
-      return res.status(404).json({ success: false, message: 'Appointment not found' });
-    }
-    if (appointment.cancelled) {
-      return res.status(409).json({ success: false, message: 'Cancelled appointments cannot be marked paid' });
-    }
-
-    appointment.payment = true;
-    await appointment.save();
-    res.json({ success: true, message: 'Clinic payment recorded' });
-  } catch (error) {
-    console.error('Error in markAppointmentPaid:', error.message);
     sendServerError(res, error);
   }
 };
@@ -877,7 +870,6 @@ export {
   getAppointments,
   markAppointmentCompleted,
   cancelAppointmentAdmin,
-  markAppointmentPaid,
   getPatients,
   getContactMessages,
   updateMessageStatus,

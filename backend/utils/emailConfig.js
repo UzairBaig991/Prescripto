@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import { METHOD_LABELS, formatRs } from './billing.js';
 import 'dotenv/config';
 import { escapeHtml, wrapEmailTemplate } from './emailTemplates.js';
 
@@ -162,7 +163,7 @@ const sendAppointmentConfirmationEmail = async (appointment) => {
         }
         <tr>
           <td style="padding: 9px 12px; color: #4b5563; border-bottom: 1px solid #e5e7eb;">Consultation Fee</td>
-          <td style="padding: 9px 12px; font-weight: bold; border-bottom: 1px solid #e5e7eb;">Rs. ${escapeHtml(fee)} (Pay at clinic)</td>
+          <td style="padding: 9px 12px; font-weight: bold; border-bottom: 1px solid #e5e7eb;">Rs. ${escapeHtml(fee)} (${appointment.payment ? 'Paid' : 'Not paid yet'})</td>
         </tr>
         <tr>
           <td style="padding: 9px 12px; color: #4b5563;">Reason / Symptoms</td>
@@ -290,7 +291,62 @@ const sendContactReceivedEmail = async ({ name, email, subject }) =>
     `,
   });
 
+const paymentRows = (payment, appointment) => `
+  <p><strong>Booking:</strong> ${escapeHtml(payment.bookingRef)}<br/>
+  <strong>Doctor:</strong> ${escapeHtml(payment.doctorName)}<br/>
+  <strong>Visit:</strong> ${escapeHtml(appointment.slotDate)} at ${escapeHtml(appointment.slotTime)}<br/>
+  <strong>Method:</strong> ${escapeHtml(METHOD_LABELS[payment.method] || payment.method)}<br/>
+  <strong>Amount:</strong> ${escapeHtml(formatRs(payment.amount))}</p>`;
+
+const sendPaymentReceiptEmail = async (payment, appointment) =>
+  sendEmail({
+    to: appointment?.userData?.email,
+    subject: `Payment receipt ${payment.receiptNo}`,
+    title: 'Payment Received',
+    bodyHtml: `
+      <p>Hello <strong>${escapeHtml(payment.patientName)}</strong>,</p>
+      <p>We have received your payment. Your receipt number is <strong>${escapeHtml(payment.receiptNo)}</strong>.</p>
+      ${paymentRows(payment, appointment)}
+      ${
+        appointment.cancelled
+          ? '<p>This visit was cancelled, so the clinic will arrange a refund.</p>'
+          : `<p><strong>Remaining balance:</strong> ${escapeHtml(formatRs(appointment.billing?.balance))}</p>`
+      }
+      <p>You can view and print your receipts anytime from <strong>Billing</strong>.</p>
+    `,
+  });
+
+const sendPaymentRejectedEmail = async (payment, appointment) =>
+  sendEmail({
+    to: appointment?.userData?.email,
+    subject: 'We could not verify your payment',
+    title: 'Payment Not Verified',
+    bodyHtml: `
+      <p>Hello <strong>${escapeHtml(payment.patientName)}</strong>,</p>
+      <p>We could not match the payment you reported:</p>
+      ${paymentRows(payment, appointment)}
+      <p><strong>Reason:</strong> ${escapeHtml(payment.rejectionReason)}</p>
+      <p>Your appointment is not affected. You can submit the payment again from <strong>My Appointments</strong> or pay at the clinic.</p>
+    `,
+  });
+
+const sendRefundEmail = async (refund, appointment) =>
+  sendEmail({
+    to: appointment?.userData?.email,
+    subject: `Refund ${refund.receiptNo}`,
+    title: 'Refund Issued',
+    bodyHtml: `
+      <p>Hello <strong>${escapeHtml(refund.patientName)}</strong>,</p>
+      <p>A refund has been issued for your visit:</p>
+      ${paymentRows(refund, appointment)}
+      ${refund.method === 'card_online' ? '<p>Card refunds usually take 5 to 10 days to appear on your statement.</p>' : ''}
+    `,
+  });
+
 export {
+  sendPaymentReceiptEmail,
+  sendPaymentRejectedEmail,
+  sendRefundEmail,
   escapeHtml,
   isEmailConfigured,
   verifyEmailConnection,

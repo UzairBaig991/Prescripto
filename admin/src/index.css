@@ -1094,3 +1094,24 @@ html.dark .theme-switch__thumb {
     transition: none;
   }
 }
+
+/* Print only the open receipt */
+@media print {
+  body * {
+    visibility: hidden;
+    transition: none !important;
+  }
+  .paper-receipt-print-area,
+  .paper-receipt-print-area * {
+    visibility: visible;
+  }
+  .paper-receipt-print-area {
+    position: fixed !important;
+    inset: 0 auto auto 0 !important;
+    max-width: 420px !important;
+    box-shadow: none !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

@@ -10,7 +10,6 @@ import {
   getAppointments,
   markAppointmentCompleted,
   cancelAppointmentAdmin,
-  markAppointmentPaid,
   getPatients,
   getContactMessages,
   updateMessageStatus,
@@ -39,7 +38,6 @@ adminRouter.get('/dashboard', authAdmin, getDashboardData);
 adminRouter.get('/appointments', authAdmin, getAppointments);
 adminRouter.patch('/appointments/:id/complete', authAdmin, markAppointmentCompleted);
 adminRouter.patch('/appointments/:id/cancel', authAdmin, cancelAppointmentAdmin);
-adminRouter.patch('/appointments/:id/pay', authAdmin, markAppointmentPaid);
 adminRouter.post('/appointments/:id/remind-email', authAdmin, sendAdminAppointmentReminder);
 adminRouter.delete('/delete-doctor/:id', authAdmin, deleteDoctor);
 adminRouter.patch('/update-doctor/:id', authAdmin, upload.single('image'), updateDoctor);

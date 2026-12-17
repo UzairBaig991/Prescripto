@@ -11,6 +11,7 @@ import notificationModel from '../models/notificationModel.js';
 import announcementModel from '../models/announcementModel.js';
 import { validateNewPassword } from '../utils/passwordReset.js';
 import { normalizeSchedule, isSlotValidForSchedule } from '../utils/scheduleHelper.js';
+import { expireOpenCheckout } from '../utils/paymentService.js';
 import { holdSlot, releaseSlot, getActiveLocksForDoctor } from '../utils/slotLockManager.js';
 import {
   sendPrescriptionEmail,
@@ -174,10 +175,10 @@ const getDoctorDashboard = async (req, res) => {
         cancelled += 1;
       } else if (appt.isCompleted) {
         completed += 1;
-        earnings += Number(appt.amount) || 0;
+        earnings += appt.billing.net - appt.billing.refunded;
       } else {
         upcoming += 1;
-        if (appt.payment) earnings += Number(appt.amount) || 0;
+        if (appt.payment) earnings += appt.billing.net - appt.billing.refunded;
       }
     }
 
@@ -200,6 +201,51 @@ const getDoctorDashboard = async (req, res) => {
     });
   } catch (error) {
     console.error('Error in getDoctorDashboard:', error.message);
+    sendServerError(res, error);
+  }
+};
+
+// Doctor's income by month: what was charged, received and is still owed
+const getDoctorEarnings = async (req, res) => {
+  try {
+    const visits = await appointmentModel.find({ docId: req.docId }).sort({ slotDate: -1, slotTime: -1 });
+    const months = new Map();
+    const totals = { received: 0, owed: 0, refunded: 0, paidVisits: 0 };
+    const rows = [];
+    for (const visit of visits) {
+      const { net, held, refunded, balance, status } = visit.billing;
+      // Unpaid future visits and cancelled ones without money aren't income yet.
+      const owed = visit.isCompleted ? balance : 0;
+      if (held === 0 && refunded === 0 && owed === 0) continue;
+      const key = String(visit.slotDate).slice(0, 7);
+      const month = months.get(key) || { month: key, received: 0, owed: 0, visits: 0 };
+      // Money held on a cancelled visit is going back to the patient.
+      const received = visit.cancelled ? 0 : held;
+      month.received += received;
+      month.owed += owed;
+      month.visits += visit.cancelled ? 0 : 1;
+      months.set(key, month);
+      totals.received += received;
+      totals.owed += owed;
+      totals.refunded += refunded;
+      totals.paidVisits += !visit.cancelled && balance === 0 ? 1 : 0;
+      rows.push({
+        _id: visit._id,
+        bookingRef: visit.bookingRef,
+        patientName: visit.userData?.name || 'Patient',
+        slotDate: visit.slotDate,
+        net,
+        received,
+        owed,
+        status,
+      });
+    }
+    res.json({
+      success: true,
+      earnings: { totals, months: [...months.values()].slice(0, 12), visits: rows.slice(0, 100) },
+    });
+  } catch (error) {
+    console.error('Error in getDoctorEarnings:', error.message);
     sendServerError(res, error);
   }
 };
@@ -321,6 +367,7 @@ const cancelDoctorAppointment = async (req, res) => {
       docName: appointment.docData?.name,
       excludeUserId: appointment.userId,
     });
+    expireOpenCheckout(appointment._id);
     sendAppointmentCancelledEmail(appointment, 'cancelled by doctor').catch(() => {});
     sendAppointmentCancelledWhatsApp(appointment, 'cancelled by doctor').catch(() => {});
     notificationModel
@@ -556,6 +603,7 @@ export {
   getActiveAnnouncements,
   loginDoctor,
   getDoctorDashboard,
+  getDoctorEarnings,
   getDoctorAppointments,
   completeDoctorAppointment,
   cancelDoctorAppointment,
